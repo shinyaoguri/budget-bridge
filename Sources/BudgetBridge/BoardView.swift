@@ -3,6 +3,7 @@ import SwiftUI
 
 /// 段階ごとのカンバン。完了と見送りは畳んでおく
 struct BoardView: View {
+    @Environment(LedgerStore.self) private var store
     let board: Board
     /// まだ中を読めていないフォルダがあるか
     let hasUnread: Bool
@@ -18,16 +19,23 @@ struct BoardView: View {
                     ForEach(board.columns) { column in
                         if isFolded(column) {
                             FoldedColumn(column: column) { opened.insert(column.id) }
+                                .caseDropTarget { move($0, to: column) }
                         } else {
                             ColumnView(
                                 column: column, selectedCase: $selectedCase,
-                                fold: canFold(column) ? { opened.remove(column.id) } : nil)
+                                fold: canFold(column) ? { opened.remove(column.id) } : nil
+                            )
+                            .caseDropTarget { move($0, to: column) }
                         }
                     }
                 }
                 .padding(16)
             }
         }
+    }
+
+    private func move(_ item: FolderPath, to column: Board.Column) {
+        Task { await store.move(item, to: column.id) }
     }
 
     private func canFold(_ column: Board.Column) -> Bool { [.completed, .dismissed].contains(column.phase) }
@@ -101,6 +109,8 @@ private struct ColumnView: View {
                             CardView(card: card, isSelected: selectedCase == card.id)
                         }
                         .buttonStyle(.plain)
+                        .draggable(CaseReference(card.id))
+                        .contextMenu { MoveMenu(card: card) }
                     }
                 }
             }
@@ -126,7 +136,11 @@ private struct CardView: View {
                     Text("金額なし").foregroundStyle(.secondary)
                 }
                 Spacer()
-                if let date = name.date { Text(date.text).foregroundStyle(.secondary).monospacedDigit() }
+                if let date = name.date {
+                    Text(date.text).foregroundStyle(.secondary).monospacedDigit()
+                } else if card.item.isMissingDate {
+                    Text("日付なし").foregroundStyle(.orange)
+                }
             }
             .font(.callout)
             HStack(spacing: 6) {

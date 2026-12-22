@@ -11,8 +11,8 @@ enum BudgetSelection: Hashable {
 struct ContentView: View {
     @Environment(LedgerStore.self) private var store
     @Binding var isChoosingRoot: Bool
+    @Environment(\.undoManager) private var undoManager
     @State private var selection: BudgetSelection? = .all
-    @State private var selectedCase: FolderPath?
 
     var body: some View {
         Group {
@@ -20,7 +20,7 @@ struct ContentView: View {
                 ContentUnavailableView {
                     Label("管理するフォルダを選んでください", systemImage: "folder")
                 } description: {
-                    Text("予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。中身は変更しません。")
+                    Text("予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。フォルダが変わるのは、案件を動かしたときだけです。")
                 } actions: {
                     Button("フォルダを選ぶ…") { isChoosingRoot = true }
                         .buttonStyle(.borderedProminent)
@@ -32,9 +32,9 @@ struct ContentView: View {
         .fileImporter(isPresented: $isChoosingRoot, allowedContentTypes: [.folder]) { result in
             guard case .success(let url) = result else { return }
             selection = .all
-            selectedCase = nil
             Task { await store.choose(url) }
         }
+        .onChange(of: undoManager, initial: true) { store.undoManager = undoManager }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
             _ in
             Task { await store.refresh() }
@@ -55,7 +55,8 @@ struct ContentView: View {
     }
 
     private var main: some View {
-        NavigationSplitView {
+        @Bindable var store = store
+        return NavigationSplitView {
             SidebarView(selection: $selection)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 270)
         } detail: {
@@ -65,7 +66,7 @@ struct ContentView: View {
                     Divider()
                     BoardView(
                         board: Board(budgets: budgets(in: ledger)), hasUnread: !ledger.unread.isEmpty,
-                        selectedCase: $selectedCase)
+                        selectedCase: $store.selectedCase)
                 } else if let failure = store.failure {
                     ContentUnavailableView {
                         Label("フォルダを読めません", systemImage: "exclamationmark.triangle")
@@ -86,7 +87,7 @@ struct ContentView: View {
         }
         .inspector(isPresented: .constant(selectedItem != nil)) {
             if let selectedItem {
-                CaseDetailView(card: selectedItem) { selectedCase = nil }
+                CaseDetailView(card: selectedItem) { store.selectedCase = nil }
                     .inspectorColumnWidth(min: 260, ideal: 310, max: 460)
             }
         }
@@ -103,7 +104,7 @@ struct ContentView: View {
     private func budgets(in ledger: Ledger) -> [Budget] { selectedBudget.map { [$0] } ?? ledger.budgets }
 
     private var selectedItem: Board.Card? {
-        guard let selectedCase, let ledger = store.ledger else { return nil }
+        guard let selectedCase = store.selectedCase, let ledger = store.ledger else { return nil }
         return Board(budgets: budgets(in: ledger)).columns.lazy.flatMap(\.cards).first {
             $0.id == selectedCase
         }

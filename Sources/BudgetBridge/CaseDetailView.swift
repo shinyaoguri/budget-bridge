@@ -21,6 +21,10 @@ struct CaseDetailView: View {
                     Label(issue.message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(
                         .orange)
                 }
+                if card.item.isMissingDate {
+                    Label(Review.Reason.missingDate.message, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                }
             }
             Section {
                 LabeledContent("予算", value: card.budgetName)
@@ -36,6 +40,7 @@ struct CaseDetailView: View {
                     LabeledContent("ラベル", value: name.labels.map { "#\($0)" }.joined(separator: " "))
                 }
             }
+            Section { MoveMenu(card: card) }
             Section("中の書類") { fileList }
         }
         .formStyle(.grouped)

@@ -1,0 +1,95 @@
+import Foundation
+import Testing
+
+@testable import BudgetBridgeFiles
+
+/// 本物のフォルダを一時的に作って変更する
+@Suite final class FolderWriterTests {
+    private let root: URL
+    private let manager = FileManager.default
+
+    init() throws {
+        root = manager.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
+        for stage in ["10_検討中", "20_発注済"] {
+            try manager.createDirectory(
+                at: root.appending(path: stage), withIntermediateDirectories: true)
+        }
+    }
+
+    deinit { try? FileManager.default.removeItem(at: root) }
+
+    private func item(_ path: String, text: String = "書類") throws -> URL {
+        let url = root.appending(path: path, directoryHint: .isDirectory)
+        try manager.createDirectory(at: url, withIntermediateDirectories: false)
+        try Data(text.utf8).write(to: url.appending(path: "請求書.txt"))
+        return url
+    }
+
+    /// 中にあるものすべての、位置と中身
+    private func snapshot() throws -> [String: Data?] {
+        var found: [String: Data?] = [:]
+        for path in try manager.subpathsOfDirectory(atPath: root.path) {
+            found[path] = manager.contents(atPath: root.appending(path: path).path)
+        }
+        return found
+    }
+
+    @Test("中の書類ごと移し、元には何も残さない", arguments: ["電球_500円", "A4:B5 用紙_500円", "Café が_500円"])
+    func move(name: String) throws {
+        let source = try item("10_検討中/\(name)")
+        try FolderWriter.move(source, to: root.appending(path: "20_発注済/\(name)"))
+        #expect(
+            try snapshot() == [
+                "10_検討中": nil, "20_発注済": nil, "20_発注済/\(name)": nil,
+                "20_発注済/\(name)/請求書.txt": Data("書類".utf8),
+            ])
+    }
+
+    @Test("移動先に同じ名前があれば、どちらも変えない", arguments: [true, false])
+    func nameTaken(isEmpty: Bool) throws {
+        let source = try item("10_検討中/電球_500円")
+        let taken = root.appending(path: "20_発注済/電球_500円")
+        if isEmpty {
+            try manager.createDirectory(at: taken, withIntermediateDirectories: false)
+        } else {
+            _ = try item("20_発注済/電球_500円", text: "先客")
+        }
+        let before = try snapshot()
+        #expect(throws: FolderWriteError.nameTaken) { try FolderWriter.move(source, to: taken) }
+        #expect(try snapshot() == before)
+    }
+
+    @Test("元と移動先の、どちらが無いのかを区別する")
+    func missing() throws {
+        let source = try item("10_検討中/電球_500円")
+        #expect(throws: FolderWriteError.destinationMissing) {
+            try FolderWriter.move(source, to: root.appending(path: "30_受取済/電球_500円"))
+        }
+        #expect(throws: FolderWriteError.sourceMissing) {
+            try FolderWriter.move(
+                root.appending(path: "10_検討中/無い"), to: root.appending(path: "20_発注済/無い"))
+        }
+        #expect(try snapshot().count == 4)
+    }
+
+    @Test("権限が無ければ、何も変えない")
+    func notPermitted() throws {
+        let source = try item("10_検討中/電球_500円")
+        let stage = root.appending(path: "20_発注済")
+        try manager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: stage.path)
+        defer { try? manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stage.path) }
+        #expect(throws: FolderWriteError.notPermitted) {
+            try FolderWriter.move(source, to: stage.appending(path: "電球_500円"))
+        }
+        #expect(manager.fileExists(atPath: source.path))
+    }
+
+    @Test("大文字と小文字だけの違いでも改名できる")
+    func caseOnly() throws {
+        let source = try item("10_検討中/acme 電球_500円")
+        try FolderWriter.move(source, to: root.appending(path: "10_検討中/Acme 電球_500円"))
+        #expect(
+            try manager.contentsOfDirectory(atPath: root.appending(path: "10_検討中").path)
+                == ["Acme 電球_500円"])
+    }
+}

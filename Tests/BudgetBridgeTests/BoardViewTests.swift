@@ -1,4 +1,5 @@
 import BudgetBridgeCore
+import Foundation
 import SwiftUI
 import Testing
 
@@ -17,10 +18,13 @@ import Testing
     }
 
     @Test("列が無くても与えられた広さを埋め、上の帯の位置を動かさない", arguments: [true, false])
-    func emptyBoardFillsSpace(hasUnread: Bool) {
+    func emptyBoardFillsSpace(hasUnread: Bool) throws {
         let space = CGSize(width: 800, height: 600)
+        let defaults = try #require(UserDefaults(suiteName: "BoardViewTests-\(UUID().uuidString)"))
         let view = BoardView(
-            board: Board(budgets: []), hasUnread: hasUnread, selectedCase: .constant(nil))
+            board: Board(budgets: []), hasUnread: hasUnread, selectedCase: .constant(nil)
+        )
+        .environment(LedgerStore(defaults: defaults))
         #expect(NSHostingController(rootView: view).sizeThatFits(in: space) == space)
     }
 }

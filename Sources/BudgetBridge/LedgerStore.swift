@@ -7,6 +7,7 @@ import Observation
 @MainActor @Observable
 final class LedgerStore {
     typealias Scan = @Sendable (_ root: URL, _ fetching: Bool) throws -> FolderScan
+    typealias MoveFolder = @Sendable (_ source: URL, _ destination: URL) throws -> Void
 
     private(set) var root: URL?
     /// 一度も読めていなければ `nil`。読み直せなくなっても、前の結果を残す
@@ -16,23 +17,40 @@ final class LedgerStore {
     /// ルートを読めないときの理由
     private(set) var failure: String?
     private(set) var lastRead: Date?
+    /// 直前の操作ができなかった理由。次の操作ができるか、人が閉じるまで残す
+    var problem: String?
+    /// 詳細を開いている案件。移したら、移した先を追う
+    var selectedCase: FolderPath?
+    /// 移動を取り消すための記録先。ウィンドウが持つものを使う
+    @ObservationIgnored weak var undoManager: UndoManager?
 
     @ObservationIgnored private var isReadingLocal = false
     /// ルートを選び直したら増やし、前のルートの読み取り結果を捨てる
     @ObservationIgnored private var generation = 0
     /// 取得を待っている間に、手元の分を読み直した回数
     @ObservationIgnored private var localReads = 0
+    /// 変更を始めた回数。変更より前に始めた読み取りの結果を捨てるために使う
+    @ObservationIgnored private var changes = 0
+    /// まだ終わっていない変更の数
+    @ObservationIgnored private var pendingChanges = 0
+    @ObservationIgnored private var lastChange: Task<Bool, Never>?
+    /// 変更した後、まだ画面に出していないもの
+    @ObservationIgnored private var unshownChanges: [FolderChange] = []
+    @ObservationIgnored private var undoTargets: [UndoTarget] = []
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let scan: Scan
+    @ObservationIgnored private let moveFolder: MoveFolder
 
     private static let rootKey = "rootPath"
 
     init(
         defaults: UserDefaults = .standard,
-        scan: @escaping Scan = { try FolderScanner.scan($0, fetching: $1) }
+        scan: @escaping Scan = { try FolderScanner.scan($0, fetching: $1) },
+        moveFolder: @escaping MoveFolder = { try FolderWriter.move($0, to: $1) }
     ) {
         self.defaults = defaults
         self.scan = scan
+        self.moveFolder = moveFolder
         root = defaults.string(forKey: Self.rootKey).map { URL(filePath: $0, directoryHint: .isDirectory) }
     }
 
@@ -44,6 +62,11 @@ final class LedgerStore {
         urls = [:]
         failure = nil
         lastRead = nil
+        problem = nil
+        selectedCase = nil
+        unshownChanges = []
+        for target in undoTargets { undoManager?.removeAllActions(withTarget: target) }
+        undoTargets = []
         isReadingLocal = false
         isFetching = false
         await refresh()
@@ -53,19 +76,25 @@ final class LedgerStore {
     ///
     /// 取得はオフラインだと長く止まることがある。止まっている間も、手元の分の読み直しは続ける。
     func refresh() async {
-        guard let root, !isReadingLocal else { return }
+        // 変更の途中は読まない。終わったら読み直す
+        guard let root, !isReadingLocal, pendingChanges == 0 else { return }
         let current = generation
+        let changesBefore = changes
         isReadingLocal = true
         let local = await run(root, fetching: false)
         guard current == generation else { return }
         isReadingLocal = false
+        // 読んでいる間に変更した。古い結果を見せると、動かしたカードが元の列へ戻って見える
+        guard changesBefore == changes else { return await refresh() }
         localReads += 1
 
         if case .success(let found) = local {
             let ledger = Ledger.read(root: found.root)
             // 前に見えていた場所が一瞬「未取得」に戻らないよう、取得を待てるときは待つ
             let known = Set(self.ledger?.unread ?? [])
-            if self.ledger == nil || isFetching || known.isSuperset(of: ledger.unread) {
+            if self.ledger == nil || isFetching || !unshownChanges.isEmpty
+                || known.isSuperset(of: ledger.unread)
+            {
                 show(ledger, urls: found.urls)
             }
             if ledger.unread.isEmpty { return }
@@ -79,7 +108,7 @@ final class LedgerStore {
         isFetching = false
         switch fetched {
         case .success(let found):
-            if localReads == startedAt {
+            if localReads == startedAt, changesBefore == changes {
                 show(Ledger.read(root: found.root), urls: found.urls)
             } else {
                 // 待っている間に新しい状態を読んでいるので、古い結果で上書きしない
@@ -93,6 +122,8 @@ final class LedgerStore {
     private func show(_ ledger: Ledger, urls: [FolderPath: URL]) {
         failure = nil
         lastRead = .now
+        for change in unshownChanges where selectedCase == change.from { selectedCase = change.to }
+        unshownChanges = []
         if self.ledger != ledger { self.ledger = ledger }
         if self.urls != urls { self.urls = urls }
     }
@@ -104,6 +135,109 @@ final class LedgerStore {
             Thread.detachNewThread {
                 continuation.resume(returning: Result { try scan(root, fetching) })
             }
+        }
+    }
+}
+
+/// フォルダを 1 つ動かした記録。取り消すときは逆向きに使う
+struct FolderChange: Sendable {
+    let source: URL
+    let destination: URL
+    let from: FolderPath
+    let to: FolderPath
+
+    var reversed: FolderChange {
+        FolderChange(source: destination, destination: source, from: to, to: from)
+    }
+}
+
+/// 取り消しの記録 1 つ分の目印。うまくいかなかったものだけを、後から外せるようにする
+private final class UndoTarget {}
+
+extension LedgerStore {
+    /// 案件を、ある予算の、ある列の段階へ移す
+    ///
+    /// - Parameter budget: `nil` なら、今と同じ予算
+    func move(_ item: FolderPath, to column: Board.Column.ID, inBudget budget: FolderPath? = nil) async {
+        guard let ledger else { return }
+        do {
+            guard let move = try ledger.move(item, to: column, inBudget: budget) else { return }
+            await apply(move)
+        } catch {
+            problem = error.message
+        }
+    }
+
+    func apply(_ move: Move) async {
+        guard let source = urls[move.item], let stage = urls[move.stage] else {
+            problem = MoveProblem.notFound.message
+            return
+        }
+        let current = generation
+        // 画面の名前ではなく、ディスク上の名前をそのまま使う
+        let change = FolderChange(
+            source: source,
+            destination: stage.appending(component: source.lastPathComponent, directoryHint: .isDirectory),
+            from: move.item, to: move.result)
+        if await enqueue(change).value, current == generation { registerUndo(of: change) }
+    }
+
+    /// 変更は 1 つずつ、頼まれた順に行う
+    private func enqueue(_ change: FolderChange) -> Task<Bool, Never> {
+        changes += 1
+        pendingChanges += 1
+        let previous = lastChange
+        let task = Task {
+            _ = await previous?.value
+            return await perform(change)
+        }
+        lastChange = task
+        return task
+    }
+
+    private func perform(_ change: FolderChange) async -> Bool {
+        let current = generation
+        let moveFolder = moveFolder
+        let result: Result<Void, any Error> = await withCheckedContinuation { continuation in
+            Thread.detachNewThread {
+                continuation.resume(
+                    returning: Result { try moveFolder(change.source, change.destination) })
+            }
+        }
+        pendingChanges -= 1
+        // 取得を待って長く止まることがあるので、読み直しの終わりは待たない
+        defer { Task { await refresh() } }
+        switch result {
+        case .success:
+            if current == generation {
+                problem = nil
+                unshownChanges.append(change)
+            }
+            return true
+        case .failure(let error):
+            problem = (error as? FolderWriteError)?.message ?? error.localizedDescription
+            return false
+        }
+    }
+
+    @discardableResult
+    private func registerUndo(of change: FolderChange) -> UndoTarget {
+        let target = UndoTarget()
+        undoTargets.append(target)
+        undoManager?.registerUndo(withTarget: target) { [weak self] _ in
+            MainActor.assumeIsolated { self?.undo(change) }
+        }
+        undoManager?.setActionName("案件の移動")
+        return target
+    }
+
+    /// 取り消しとやり直しの両方で呼ばれる
+    private func undo(_ change: FolderChange) {
+        // 逆向きの記録は、呼ばれているうちに登録しないと「やり直す」にならない
+        let target = registerUndo(of: change.reversed)
+        let task = enqueue(change.reversed)
+        Task {
+            if await !task.value { undoManager?.removeAllActions(withTarget: target) }
         }
     }
 }

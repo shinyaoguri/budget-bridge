@@ -77,7 +77,9 @@ private struct LedgerReader {
             ledger.reviews.append(Review(path: path, reason: .noCompletedStage))
         }
         let (budget, flow) = budgetIndex(forStagesAt: path)
-        ledger.budgets[budget].stages += stages.map(\.stage)
+        ledger.budgets[budget].stages += stages.map {
+            StageFolder(path: path.appending($0.folder.name), stage: $0.stage, flow: flow)
+        }
         for (folder, stage) in stages {
             let stagePath = path.appending(folder.name)
             if folder.content == .unreadFolder { ledger.unread.append(stagePath) }
@@ -92,10 +94,12 @@ private struct LedgerReader {
                 }
                 let reading = CaseName.read(child.name)
                 ledger.reviews += reading.issues.map { Review(path: childPath, reason: .name($0)) }
-                ledger.budgets[budget].cases.append(
-                    Case(
-                        path: childPath, stage: stage, flow: flow, name: reading.name,
-                        issues: reading.issues))
+                let item = Case(
+                    path: childPath, stage: stage, flow: flow, name: reading.name, issues: reading.issues)
+                if item.isMissingDate {
+                    ledger.reviews.append(Review(path: childPath, reason: .missingDate))
+                }
+                ledger.budgets[budget].cases.append(item)
             }
         }
     }
