@@ -1,3 +1,4 @@
+import AppKit
 import BudgetBridgeCore
 import SwiftUI
 
@@ -24,9 +25,9 @@ struct BoardView: View {
                                 .caseDropTarget { move($0, to: column) }
                         } else {
                             ColumnView(
-                                column: column, selectedCase: $selectedCase,
+                                column: column, selectedCase: $selectedCase, shownCase: shownCase,
                                 create: { create(column.id) },
-                                fold: canFold(column) ? { opened.remove(column.id) } : nil
+                                fold: canFold(column) ? { fold(column) } : nil
                             )
                             .caseDropTarget { move($0, to: column) }
                         }
@@ -37,8 +38,20 @@ struct BoardView: View {
         }
     }
 
-    private func move(_ item: FolderPath, to column: Board.Column) {
-        Task { await store.move(item, to: column.id) }
+    private func move(_ items: [FolderPath], to column: Board.Column) {
+        Task { await store.move(items, to: column.id) }
+    }
+
+    /// 詳細を開いている案件。この画面にカードが見えていなければ `nil`
+    private var shownCase: FolderPath? {
+        board.columns.contains { !isFolded($0) && $0.cards.contains { $0.id == selectedCase } }
+            ? selectedCase : nil
+    }
+
+    private func fold(_ column: Board.Column) {
+        opened.remove(column.id)
+        // 見えないものを、選んだままにしない
+        store.selection.remove(column.cards.map(\.id))
     }
 
     private func canFold(_ column: Board.Column) -> Bool { [.completed, .dismissed].contains(column.phase) }
@@ -90,6 +103,8 @@ private struct ColumnView: View {
     @Environment(LedgerStore.self) private var store
     let column: Board.Column
     @Binding var selectedCase: FolderPath?
+    /// 詳細を開いていて、カードも見えている案件
+    let shownCase: FolderPath?
     let create: () -> Void
     /// 畳めない列では `nil`
     let fold: (() -> Void)?
@@ -112,23 +127,76 @@ private struct ColumnView: View {
                 LazyVStack(spacing: 8) {
                     ForEach(column.cards) { card in
                         Button {
-                            selectedCase = card.id
+                            click(card)
                         } label: {
-                            CardView(card: card, isSelected: selectedCase == card.id)
+                            CardView(card: card, isSelected: isSelected(card))
                         }
                         .buttonStyle(.plain)
-                        .draggable(CaseReference(card.id))
-                        .contextMenu {
-                            MoveMenu(card: card)
-                            Divider()
-                            Button("管理の対象にしない") { Task { await store.setExcluded(true, card.id) } }
+                        .accessibilityAddTraits(isSelected(card) ? .isSelected : [])
+                        .accessibilityAction(
+                            named: store.selection.items.contains(card.id) ? "選択から外す" : "選択に加える"
+                        ) { store.selection.toggle(card.id, opened: shownCase) }
+                        .draggable(CaseReference(dragged(with: card))) {
+                            DragPreview(card: card, count: dragged(with: card).count)
                         }
+                        .contextMenu { menu(for: card) }
                     }
                 }
             }
         }
         .padding(12).frame(width: 250)
         .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
+    }
+}
+
+extension ColumnView {
+    /// ⌘ で 1 件ずつ、⇧ で範囲を選ぶ。どちらも、開いている詳細には触れない
+    private func click(_ card: Board.Card) {
+        let modifiers = NSApp.currentEvent?.modifierFlags ?? []
+        if modifiers.contains(.command) {
+            store.selection.toggle(card.id, opened: shownCase)
+        } else if modifiers.contains(.shift) {
+            store.selection.extend(to: card.id, in: column.cards.map(\.id), opened: shownCase)
+        } else {
+            store.selection.clear()
+            selectedCase = card.id
+        }
+    }
+
+    private func isSelected(_ card: Board.Card) -> Bool {
+        store.selection.isEmpty ? selectedCase == card.id : store.selection.items.contains(card.id)
+    }
+
+    /// 選んだものをドラッグしたら、選んだもの全部を運ぶ
+    private func dragged(with card: Board.Card) -> [FolderPath] {
+        guard store.selection.items.contains(card.id) else { return [card.id] }
+        return (store.ledger?.cards ?? []).map(\.id).filter { store.selection.items.contains($0) }
+    }
+
+    @ViewBuilder private func menu(for card: Board.Card) -> some View {
+        let items = store.selection.items
+        if items.count > 1, items.contains(card.id) {
+            Section("選んだ \(items.count) 件") { MoveManyMenu(items: items) }
+        } else {
+            MoveMenu(card: card)
+            Divider()
+            Button("管理の対象にしない") { Task { await store.setExcluded(true, card.id) } }
+        }
+    }
+}
+
+private struct DragPreview: View {
+    let card: Board.Card
+    let count: Int
+
+    var body: some View {
+        CardView(card: card, isSelected: true).frame(width: 226)
+            .overlay(alignment: .topTrailing) {
+                if count > 1 {
+                    Text("\(count)").font(.callout.bold()).foregroundStyle(.white)
+                        .padding(.horizontal, 7).padding(.vertical, 2).background(.red, in: .capsule)
+                }
+            }
     }
 }
 

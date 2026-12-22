@@ -28,6 +28,8 @@ final class LedgerStore {
     private(set) var edit: CaseEdit?
     /// 保存していない入力があるので、まだ応じていない選択
     private(set) var heldSelection: HeldSelection?
+    /// まとめて動かすために選んだ案件
+    var selection = CaseSelection()
     /// 作成・移動・改名を取り消すための記録先。ウィンドウが持つものを使う
     @ObservationIgnored weak var undoManager: UndoManager?
 
@@ -41,7 +43,7 @@ final class LedgerStore {
     @ObservationIgnored private var changes = 0
     /// まだ終わっていない変更の数
     @ObservationIgnored private var pendingChanges = 0
-    @ObservationIgnored private var lastChange: Task<Bool, Never>?
+    @ObservationIgnored private var lastChange: Task<Void, Never>?
     /// 変更した後、まだ画面に出していないもの
     @ObservationIgnored private var unshownChanges: [FolderChange] = []
     /// 作ったばかりで、読み直したら詳細を開く案件
@@ -84,6 +86,7 @@ final class LedgerStore {
         template = .loading
         edit = nil
         heldSelection = nil
+        selection.clear()
         identifiers = [:]
         unshownChanges = []
         createdCase = nil
@@ -153,6 +156,7 @@ final class LedgerStore {
         failure = nil
         lastRead = .now
         followEdit(in: ledger, identifiers: scan.identifiers)
+        selection.follow(renamed: unshownChanges.map { ($0.from, $0.to) }, in: ledger.cards)
         unshownChanges = []
         identifiers = scan.identifiers
         if self.ledger != ledger { self.ledger = ledger }
@@ -235,7 +239,7 @@ extension LedgerStore {
             _ = await previous?.value
             return await onOwnThread { try FolderWriter.saveMemo(text, in: folder, replacing: memo.base) }
         }
-        lastChange = Task { (try? await task.value.get()) != nil }
+        lastChange = Task { _ = await task.value }
         let result = await task.value
         memoChanges += 1
         updateEdit(edit.id) { $0.memo.edit?.isSaving = false }
@@ -397,8 +401,19 @@ struct FolderChange: Sendable {
     }
 }
 
-/// 取り消しの記録 1 つ分の目印。うまくいかなかったものだけを、後から外せるようにする
-private final class UndoTarget {}
+/// 取り消しの記録 1 つ分。まとめて行った変更は、1 回で取り消す
+@MainActor private final class UndoTarget {
+    /// うまくいかなかったものは、後から外す
+    var changes: [FolderChange]
+
+    init(_ changes: [FolderChange]) { self.changes = changes }
+}
+
+/// できなかった変更と、その理由
+private struct ChangeFailure {
+    let item: FolderPath
+    let reason: String
+}
 
 extension LedgerStore {
     /// 案件のフォルダを作り、詳細を開く
@@ -423,30 +438,55 @@ extension LedgerStore {
     }
 
     /// 案件を、ある予算の、ある列の段階へ移す
+    func move(_ item: FolderPath, to column: Board.Column.ID?, inBudget budget: FolderPath? = nil) async {
+        await move([item], to: column, inBudget: budget)
+    }
+
+    /// 案件をまとめて移す。移せないものがあっても、ほかは移す
     ///
-    /// - Parameter budget: `nil` なら、今と同じ予算
-    func move(_ item: FolderPath, to column: Board.Column.ID, inBudget budget: FolderPath? = nil) async {
+    /// - Parameters:
+    ///   - column: `nil` なら、それぞれの今と同じ段階
+    ///   - budget: `nil` なら、それぞれの今と同じ予算
+    func move(_ items: [FolderPath], to column: Board.Column.ID?, inBudget budget: FolderPath? = nil) async {
         guard let ledger else { return }
-        do {
-            guard let move = try ledger.move(item, to: column, inBudget: budget) else { return }
-            await apply(move)
-        } catch {
-            problem = error.message
+        var changes: [FolderChange] = []
+        var failures: [ChangeFailure] = []
+        let stages = Dictionary(
+            ledger.cards.map { ($0.id, $0.item.stage) }, uniquingKeysWith: { first, _ in first })
+        for item in items {
+            do throws(MoveProblem) {
+                guard let column = column ?? stages[item].map(Board.Column.ID.init) else { throw .notFound }
+                guard let move = try ledger.move(item, to: column, inBudget: budget) else { continue }
+                guard let change = change(for: move) else { throw .notFound }
+                changes.append(change)
+            } catch {
+                failures.append(ChangeFailure(item: item, reason: error.message))
+            }
         }
+        guard !changes.isEmpty || !failures.isEmpty else { return }
+        // 移せたものを、移った先で選んだままにしない
+        selection.remove(items)
+        let total = changes.count + failures.count
+        failures += await run(changes)
+        report(failures, of: total)
+        if items.count > 1, selection.isEmpty { selection.add(failures.map(\.item)) }
     }
 
     func apply(_ move: Move) async {
-        guard let source = urls[move.item], let stage = urls[move.stage] else {
+        guard let change = change(for: move) else {
             problem = MoveProblem.notFound.message
             return
         }
+        await run(change)
+    }
+
+    private func change(for move: Move) -> FolderChange? {
+        guard let source = urls[move.item], let stage = urls[move.stage] else { return nil }
         // 画面の名前ではなく、ディスク上の名前をそのまま使う
-        await run(
-            FolderChange(
-                operation: .move, source: source,
-                destination: stage.appending(
-                    component: source.lastPathComponent, directoryHint: .isDirectory),
-                from: move.item, to: move.result))
+        return FolderChange(
+            operation: .move, source: source,
+            destination: stage.appending(component: source.lastPathComponent, directoryHint: .isDirectory),
+            from: move.item, to: move.result)
     }
 
     /// 管理の対象から外す・対象に戻す。フォルダには触れず、ルートの一覧だけを書き換える
@@ -458,17 +498,59 @@ extension LedgerStore {
                 to: item))
     }
 
-    /// 変更を行い、できたら取り消せるようにする
+    /// 変更を行い、できたら取り消せるようにする。できなければ `problem` に理由を残す
     @discardableResult
     private func run(_ change: FolderChange) async -> Bool {
+        let failures = await run([change])
+        report(failures, of: 1)
+        return failures.isEmpty
+    }
+
+    /// 変更をまとめて行い、できた分を 1 回で取り消せるようにする
+    private func run(_ changes: [FolderChange]) async -> [ChangeFailure] {
         let current = generation
-        let isDone = await enqueue(change).value
-        if isDone, current == generation { registerUndo(of: change) }
-        return isDone
+        let (done, failures) = await finish(changes)
+        if !done.isEmpty, current == generation { registerUndo(of: done) }
+        return failures
+    }
+
+    private func finish(_ changes: [FolderChange]) async -> (done: [FolderChange], failures: [ChangeFailure])
+    {
+        // 間にほかの変更が入らないよう、先に全部並べる
+        let tasks = changes.map { (change: $0, task: enqueue($0)) }
+        var done: [FolderChange] = []
+        var failures: [ChangeFailure] = []
+        for (change, task) in tasks {
+            if let reason = await task.value {
+                failures.append(ChangeFailure(item: change.from, reason: reason))
+            } else {
+                done.append(change)
+            }
+        }
+        return (done, failures)
+    }
+
+    /// できなかった理由を残す。すべてできていれば、前の理由を消す
+    private func report(_ failures: [ChangeFailure], of total: Int) {
+        guard total > 1, !failures.isEmpty else {
+            problem = failures.first?.reason
+            return
+        }
+        // 同じ理由のものは 1 行にまとめる
+        var reasons: [String] = []
+        for failure in failures where !reasons.contains(failure.reason) { reasons.append(failure.reason) }
+        let lines = reasons.map { reason in
+            let names = failures.filter { $0.reason == reason }.map { "「\($0.item.name ?? "")」" }
+            return names.joined() + ": " + reason
+        }
+        problem =
+            (["\(total) 件のうち \(failures.count) 件は、変えられませんでした"] + lines).joined(separator: "\n")
     }
 
     /// 変更は 1 つずつ、頼まれた順に行う
-    private func enqueue(_ change: FolderChange) -> Task<Bool, Never> {
+    ///
+    /// - Returns: できなければ、その理由を返すもの
+    private func enqueue(_ change: FolderChange) -> Task<String?, Never> {
         changes += 1
         pendingChanges += 1
         let previous = lastChange
@@ -476,11 +558,11 @@ extension LedgerStore {
             _ = await previous?.value
             return await perform(change)
         }
-        lastChange = task
+        lastChange = Task { _ = await task.value }
         return task
     }
 
-    private func perform(_ change: FolderChange) async -> Bool {
+    private func perform(_ change: FolderChange) async -> String? {
         let current = generation
         let moveFolder = moveFolder
         let result = await onOwnThread {
@@ -498,36 +580,36 @@ extension LedgerStore {
         switch result {
         case .success:
             if current == generation {
-                problem = nil
                 unshownChanges.append(change)
                 if change.operation == .create { createdCase = change.to }
             }
-            return true
+            return nil
         case .failure(let error):
-            problem =
-                (error as? FolderWriteError)?.message(for: change.operation) ?? error.localizedDescription
-            return false
+            return (error as? FolderWriteError)?.message(for: change.operation) ?? error.localizedDescription
         }
     }
 
     @discardableResult
-    private func registerUndo(of change: FolderChange) -> UndoTarget {
-        let target = UndoTarget()
+    private func registerUndo(of changes: [FolderChange]) -> UndoTarget {
+        let target = UndoTarget(changes)
         undoTargets.append(target)
-        undoManager?.registerUndo(withTarget: target) { [weak self] _ in
-            MainActor.assumeIsolated { self?.undo(change) }
+        undoManager?.registerUndo(withTarget: target) { [weak self] target in
+            MainActor.assumeIsolated { self?.undo(target.changes) }
         }
-        undoManager?.setActionName(change.operation.undoName)
+        undoManager?.setActionName(changes.first?.operation.undoName ?? "")
         return target
     }
 
     /// 取り消しとやり直しの両方で呼ばれる
-    private func undo(_ change: FolderChange) {
+    private func undo(_ changes: [FolderChange]) {
+        let reversed = changes.reversed().map(\.reversed)
         // 逆向きの記録は、呼ばれているうちに登録しないと「やり直す」にならない
-        let target = registerUndo(of: change.reversed)
-        let task = enqueue(change.reversed)
+        let target = registerUndo(of: reversed)
         Task {
-            if await !task.value { undoManager?.removeAllActions(withTarget: target) }
+            let (done, failures) = await finish(reversed)
+            report(failures, of: reversed.count)
+            target.changes = done
+            if done.isEmpty { undoManager?.removeAllActions(withTarget: target) }
         }
     }
 }

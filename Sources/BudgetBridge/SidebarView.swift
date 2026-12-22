@@ -24,10 +24,8 @@ struct SidebarView: View {
     }
 
     /// 段階はそのままで、予算だけを変える
-    private func move(_ item: FolderPath, to budget: Budget) {
-        let cases = store.ledger?.budgets.lazy.flatMap(\.cases)
-        guard let stage = cases?.first(where: { $0.path == item })?.stage else { return }
-        Task { await store.move(item, to: Board.Column.ID(stage), inBudget: budget.path) }
+    private func move(_ items: [FolderPath], to budget: Budget) {
+        Task { await store.move(items, to: nil, inBudget: budget.path) }
     }
 
     private func periods(in ledger: Ledger) -> [(path: FolderPath, budgets: [Budget])] {

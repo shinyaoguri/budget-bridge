@@ -5,11 +5,11 @@ import UniformTypeIdentifiers
 
 /// ドラッグで運ぶ、案件の位置
 struct CaseReference: Codable, Transferable {
-    let components: [String]
+    let items: [[String]]
 
-    init(_ path: FolderPath) { components = path.components }
+    init(_ paths: [FolderPath]) { items = paths.map(\.components) }
 
-    var path: FolderPath { FolderPath(components) }
+    var paths: [FolderPath] { items.map { FolderPath($0) } }
 
     static var transferRepresentation: some TransferRepresentation {
         CodableRepresentation(contentType: .budgetBridgeCase)
@@ -57,6 +57,57 @@ struct MoveMenu: View {
     }
 }
 
+/// 選んだ案件の、段階と予算をまとめて変えるメニュー
+struct MoveManyMenu: View {
+    @Environment(LedgerStore.self) private var store
+    let items: Set<FolderPath>
+
+    var body: some View {
+        Menu("段階を変える") {
+            ForEach(columns) { column in
+                Button(column.name) { move(to: column.id) }
+                    .disabled(cards.allSatisfy { Board.Column.ID($0.item.stage) == column.id })
+            }
+        }
+        Menu("予算を変える") {
+            ForEach(store.ledger?.budgets ?? [], id: \.path) { budget in
+                Button(budget.title) { move(to: nil, inBudget: budget.path) }
+                    .disabled(cards.allSatisfy { $0.budgetPath == budget.path })
+            }
+        }
+    }
+
+    private func move(to column: Board.Column.ID?, inBudget budget: FolderPath? = nil) {
+        // 画面と同じ並びで動かす
+        let ordered = cards.map(\.id)
+        Task { await store.move(ordered, to: column, inBudget: budget) }
+    }
+
+    private var cards: [Board.Card] { (store.ledger?.cards ?? []).filter { items.contains($0.id) } }
+
+    /// 選んだ案件のある予算の、すべての段階
+    private var columns: [Board.Column] {
+        let paths = Set(cards.map(\.budgetPath))
+        return Board(budgets: (store.ledger?.budgets ?? []).filter { paths.contains($0.path) }).columns
+    }
+}
+
+/// 選んでいる件数と、まとめて行う操作
+struct SelectionBar: View {
+    @Environment(LedgerStore.self) private var store
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("\(store.selection.items.count) 件を選択中").font(.headline)
+            MoveManyMenu(items: store.selection.items).fixedSize()
+            Spacer()
+            Button("選択をやめる") { store.selection.clear() }.keyboardShortcut(.cancelAction)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .background(.tint.opacity(0.12))
+    }
+}
+
 extension Budget {
     /// 年度が違うだけの同じ名前の予算を見分けられるようにした名前
     var title: String { [period, name].compactMap(\.self).joined(separator: " / ") }
@@ -64,14 +115,14 @@ extension Budget {
 
 extension View {
     /// 案件を落とせる場所にする。落とせるときは縁を出す
-    func caseDropTarget(cornerRadius: CGFloat = 10, move: @escaping (FolderPath) -> Void) -> some View {
+    func caseDropTarget(cornerRadius: CGFloat = 10, move: @escaping ([FolderPath]) -> Void) -> some View {
         modifier(CaseDropTarget(cornerRadius: cornerRadius, move: move))
     }
 }
 
 private struct CaseDropTarget: ViewModifier {
     let cornerRadius: CGFloat
-    let move: (FolderPath) -> Void
+    let move: ([FolderPath]) -> Void
     @State private var isTargeted = false
 
     func body(content: Content) -> some View {
@@ -82,8 +133,9 @@ private struct CaseDropTarget: ViewModifier {
                 }
             }
             .dropDestination(for: CaseReference.self) { items, _ in
-                guard let item = items.first else { return false }
-                move(item.path)
+                let paths = items.flatMap(\.paths)
+                guard !paths.isEmpty else { return false }
+                move(paths)
                 return true
             } isTargeted: {
                 isTargeted = $0
