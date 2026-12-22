@@ -11,7 +11,10 @@ public enum MemoWriteError: Error, Hashable, Sendable {
 extension FolderScanner {
     /// 案件のメモを読む。手元に無ければ、取得を待って長く止まることがある
     public static func memo(in folder: URL) throws -> MemoFile {
-        let url = folder.appending(component: Memo.fileName, directoryHint: .notDirectory)
+        try textFile(at: folder.appending(component: Memo.fileName, directoryHint: .notDirectory))
+    }
+
+    static func textFile(at url: URL) throws -> MemoFile {
         var found = stat()
         guard lstat(url.path, &found) == 0 else {
             if errno == ENOENT { return .missing }
@@ -52,7 +55,7 @@ extension FolderWriter {
         var refusal: NSError?
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &refusal) { url in
             do {
-                try replaceMemo(at: url, with: Data(text.utf8), expected: expected)
+                try replaceText(at: url, with: Data(text.utf8), expected: expected)
                 failure = nil
             } catch let error as MemoWriteError {
                 failure = error
@@ -64,12 +67,13 @@ extension FolderWriter {
         if let failure { throw failure }
     }
 
-    private static func replaceMemo(at url: URL, with data: Data, expected: String?) throws {
+    /// 今の中身が `expected` とバイト単位で同じときだけ置き換える
+    static func replaceText(at url: URL, with data: Data, expected: String?) throws {
         let folder = url.deletingLastPathComponent()
         var found = stat()
         guard lstat(folder.path, &found) == 0 else { throw MemoWriteError.failed(.sourceMissing) }
 
-        let current = try FolderScanner.memo(in: folder)
+        let current = try FolderScanner.textFile(at: url)
         switch (current, expected) {
         case (.missing, nil): break
         // `==` は、文字の表し方が違うだけの文を同じとみなすので、バイトで比べる
@@ -78,11 +82,11 @@ extension FolderWriter {
         }
 
         try withTemporaryFolder(near: folder) { temporary in
-            let new = temporary.appending(component: Memo.fileName, directoryHint: .notDirectory)
+            let new = temporary.appending(component: url.lastPathComponent, directoryHint: .notDirectory)
             try data.write(to: new)
             if expected == nil {
                 guard renamex_np(new.path, url.path, UInt32(RENAME_EXCL)) != 0 else { return }
-                if errno == EEXIST { throw MemoWriteError.changed(try FolderScanner.memo(in: folder)) }
+                if errno == EEXIST { throw MemoWriteError.changed(try FolderScanner.textFile(at: url)) }
                 throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
             }
             // `Data` の `.atomic` で書くと、Google Drive で別のファイルとして扱われるおそれがある (#13)

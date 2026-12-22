@@ -87,6 +87,7 @@ private struct FoldedColumn: View {
 }
 
 private struct ColumnView: View {
+    @Environment(LedgerStore.self) private var store
     let column: Board.Column
     @Binding var selectedCase: FolderPath?
     let create: () -> Void
@@ -117,7 +118,11 @@ private struct ColumnView: View {
                         }
                         .buttonStyle(.plain)
                         .draggable(CaseReference(card.id))
-                        .contextMenu { MoveMenu(card: card) }
+                        .contextMenu {
+                            MoveMenu(card: card)
+                            Divider()
+                            Button("管理の対象にしない") { Task { await store.setExcluded(true, card.id) } }
+                        }
                     }
                 }
             }

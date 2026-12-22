@@ -33,6 +33,16 @@ extension NameIssue {
     }
 }
 
+extension Review.Reason {
+    /// 管理の対象にしないことで片付くか。書類や予算そのものについての知らせでは出さない
+    var allowsExclusion: Bool {
+        switch self {
+        case .name, .caseOutsideStage, .stageWithoutNumber, .singleStage: true
+        case .duplicateName, .noBudgetAmount, .missingDate, .noCompletedStage, .looseDocument: false
+        }
+    }
+}
+
 extension Ledger {
     /// 残額に数えられなかった理由
     func uncountedReason(at path: FolderPath) -> String {
@@ -73,7 +83,12 @@ extension FolderWriteError {
             case .rename: "名前を変えませんでした"
             case .create: "作りませんでした"
             case .removeEmpty: "作成を取り消しませんでした"
+            case .exclude: "対象外にしませんでした"
+            case .include: "対象に戻しませんでした"
             }
+        if [.exclude, .include].contains(operation), self == .sourceMissing || self == .destinationMissing {
+            return "管理するフォルダが見つからないので、\(kept)"
+        }
         let isMove = operation == .move
         return switch self {
         case .nameTaken: "\(isMove ? "移動先" : "同じ段階")に同じ名前の案件があるので、\(kept)"
