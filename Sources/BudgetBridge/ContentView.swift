@@ -21,19 +21,20 @@ struct ContentView: View {
     @Environment(\.undoManager) private var undoManager
 
     var body: some View {
-        VStack(spacing: 0) {
-            // フォルダを選ぶ前や、読めないときにも知らせる
-            UpdateBar()
+        Group {
             if store.root == nil {
-                ContentUnavailableView {
-                    Label("管理するフォルダを選んでください", systemImage: "folder")
-                } description: {
-                    Text("予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。中のものが変わるのは、案件を作るか動かすか、内容や対象外の一覧を保存したときだけです。")
-                } actions: {
-                    Button("フォルダを選ぶ…") { isChoosingRoot = true }
-                        .buttonStyle(.borderedProminent)
+                VStack(spacing: 0) {
+                    UpdateBar()
+                    ContentUnavailableView {
+                        Label("管理するフォルダを選んでください", systemImage: "folder")
+                    } description: {
+                        Text("予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。中のものが変わるのは、案件を作るか動かすか、内容や対象外の一覧を保存したときだけです。")
+                    } actions: {
+                        Button("フォルダを選ぶ…") { isChoosingRoot = true }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    .frame(maxHeight: .infinity)
                 }
-                .frame(maxHeight: .infinity)
             } else {
                 main
             }
@@ -82,6 +83,7 @@ struct ContentView: View {
                 .navigationSplitViewColumnWidth(min: 220, ideal: 270)
         } detail: {
             VStack(spacing: 0) {
+                UpdateBar()
                 if let ledger = store.ledger {
                     NoticeBar(ledger: ledger, scope: scope)
                     Divider()
