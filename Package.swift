@@ -5,7 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "BudgetBridge",
-    // 件名の要約に macOS 内蔵の言語モデルを使う見込みのため 26 以上にする (docs/decisions/0002)
+    // 件名の案に macOS 内蔵の言語モデルを使うため 26 以上にする (docs/decisions/0002)
     platforms: [.macOS(.v26)],
     products: [
         .executable(name: "BudgetBridge", targets: ["BudgetBridge"]),
