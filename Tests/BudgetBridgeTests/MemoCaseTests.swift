@@ -1,3 +1,4 @@
+import AppKit
 import BudgetBridgeCore
 import BudgetBridgeFiles
 import Foundation
@@ -209,6 +210,44 @@ import Testing
         store.discardAndSelect()
         #expect(store.selectedCase == Self.tool)
         #expect(try written() == "種別: 消耗品\n\n文\n")
+    }
+
+    @Test("保存していない入力があるときだけ、終了する前に確かめる", arguments: [true, false])
+    func confirmsQuit(discards: Bool) async throws {
+        let store = try await store()
+        var asked: [String] = []
+        let delegate = AppDelegate()
+        delegate.store = store
+        delegate.confirm = {
+            asked.append($0)
+            return discards
+        }
+        #expect(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateNow)
+        await store.readMemo()
+        #expect(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateNow)
+        #expect(asked == [])
+
+        try edit(store, body: "自分の文")
+        #expect(
+            delegate.applicationShouldTerminate(NSApplication.shared)
+                == (discards ? .terminateNow : .terminateCancel))
+        #expect(asked == ["電球_500円"])
+        #expect(draft(store) == "種別: 消耗品\n\n自分の文")
+
+        // ウィンドウを閉じるときに捨てた後は、続く終了で聞かない
+        store.discardInput()
+        #expect(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateNow)
+        #expect(asked.count == 1)
+    }
+
+    @Test("名前だけを直しているときも、終了する前に確かめる")
+    func confirmsQuitForName() async throws {
+        let store = try await store()
+        store.updateEdit(try #require(store.edit).id) { $0.draft.title = "LED 電球" }
+        let delegate = AppDelegate()
+        delegate.store = store
+        delegate.confirm = { _ in false }
+        #expect(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateCancel)
     }
 
     @Test("メモの入力の途中で案件を動かしても、入力を残し、動かした先へ保存する")

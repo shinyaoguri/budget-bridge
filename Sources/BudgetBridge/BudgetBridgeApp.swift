@@ -3,10 +3,17 @@ import SwiftUI
 
 @main
 struct BudgetBridgeApp: App {
-    @State private var store = LedgerStore()
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+    @State private var store: LedgerStore
     @State private var isChoosingRoot = false
     @State private var selection: BudgetSelection? = .all
     @State private var newCase: NewCase?
+
+    init() {
+        let store = LedgerStore()
+        _store = State(initialValue: store)
+        delegate.store = store
+    }
 
     var body: some Scene {
         Window("BudgetBridge", id: "main") {

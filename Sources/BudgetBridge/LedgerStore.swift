@@ -293,6 +293,17 @@ extension LedgerStore {
 
     func keepEditing() { heldSelection = nil }
 
+    /// 開いている案件の入力を失う操作の前に呼ぶ。保存していない入力があるときだけ `confirm` で確かめる
+    func mayDiscardInput(_ confirm: (_ folderName: String) -> Bool) -> Bool {
+        guard let edit, edit.hasUnsavedInput else { return true }
+        return confirm(edit.card.folderName)
+    }
+
+    func discardInput() {
+        guard let edit else { return }
+        updateEdit(edit.id) { $0.discardAll() }
+    }
+
     /// - Parameter id: 入力を受けた画面が開いている編集。もう別の案件を開いていれば、何もしない
     func updateEdit(_ id: CaseEdit.ID, _ change: (inout CaseEdit) -> Void) {
         guard edit?.id == id else { return }
