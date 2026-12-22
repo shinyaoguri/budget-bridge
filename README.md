@@ -2,7 +2,7 @@
 
 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリです。専用のデータベースを持たないので、アプリが無くても Finder だけで同じ管理を続けられます。
 
-> 開発中です。まだ画面はありません。設計は [#2](https://github.com/shinyaoguri/budget-bridge/issues/2) と [ADR 0002](docs/decisions/0002-folders-as-the-only-record.md) にあります。
+> 開発中です。今あるのは見るだけのアプリで、フォルダの移動や改名は Finder で行います。設計は [#2](https://github.com/shinyaoguri/budget-bridge/issues/2) と [ADR 0002](docs/decisions/0002-folders-as-the-only-record.md) にあります。
 
 ## 考え方
 
@@ -24,12 +24,18 @@
 macOS 26 以上と Xcode 26 以上が必要です。
 
 ```bash
-./scripts/check.sh
+./scripts/check.sh       # 整形の検査・ビルド・テスト
+./scripts/build-app.sh   # build/BudgetBridge.app を作る
+open build/BudgetBridge.app
 ```
+
+最初に開いたとき、予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。アプリはフォルダの中身を変更しません。
 
 | パス | 内容 |
 |---|---|
 | [Sources/BudgetBridgeCore/](Sources/BudgetBridgeCore/) | 名前の解釈と計算 |
+| [Sources/BudgetBridgeFiles/](Sources/BudgetBridgeFiles/) | 実際のフォルダの読み取り |
+| [Sources/BudgetBridge/](Sources/BudgetBridge/) | 画面 |
 | [docs/folder-format.md](docs/folder-format.md) | 置き方と名前の規則の正本 |
 | [AGENTS.md](AGENTS.md) | 開発規約の正本 (`CLAUDE.md` はこれを取り込むだけ) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 変更の出し方 |

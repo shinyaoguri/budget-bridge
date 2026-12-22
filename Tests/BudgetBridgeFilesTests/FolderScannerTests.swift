@@ -1,0 +1,154 @@
+import BudgetBridgeCore
+import Foundation
+import Testing
+
+@testable import BudgetBridgeFiles
+
+/// 本物のフォルダを一時的に作って読む
+@Suite final class FolderScannerTests {
+    private let root: URL
+    private let manager = FileManager.default
+
+    init() throws {
+        root = manager.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)/研究費")
+        try manager.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+
+    deinit { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+
+    @discardableResult
+    private func folder(_ path: String) throws -> URL {
+        let url = root.appending(path: path)
+        try manager.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private func file(_ path: String) throws {
+        try Data().write(to: root.appending(path: path))
+    }
+
+    private func ledger() throws -> Ledger {
+        Ledger.read(root: try FolderScanner.scan(root, fetching: false).root)
+    }
+
+    @Test("本物のフォルダから残額が出る", arguments: [true, false])
+    func balance(fetching: Bool) throws {
+        try folder("2026年度/科研費A_120万円/10_検討中/本棚_5000円")
+        try folder("2026年度/科研費A_120万円/20_発注済/2026-12-22_Acme フィラメント_12800円")
+        try folder("2026年度/科研費A_120万円/80_完了/Acme 部品_15000円+500円")
+        try folder("2026年度/科研費A_120万円/出張/20_申請済/宿_約30000円")
+        try folder("2026年度/科研費A_120万円/出張/80_精算済")
+
+        let scan = try FolderScanner.scan(root, fetching: fetching)
+        let ledger = Ledger.read(root: scan.root)
+        let budget = try #require(ledger.budgets.first)
+        let balance = try #require(ledger.balance(of: budget))
+        #expect(balance.settled == 15_500)
+        #expect(balance.pending == 42_800)
+        #expect(balance.remaining == 1_141_700)
+        #expect(!balance.isIncomplete)
+        #expect(ledger.unread.isEmpty)
+        for item in ledger.budgets.flatMap(\.cases) {
+            let url = try #require(scan.urls[item.path])
+            #expect(manager.fileExists(atPath: url.path))
+        }
+    }
+
+    @Test("権限の無いフォルダは未取得になり、残額は不完全になる")
+    func unreadable() throws {
+        let locked = try folder("科研費A_10万円/20_発注済")
+        try folder("科研費A_10万円/20_発注済/Acme 電球_500円")
+        try folder("科研費A_10万円/80_完了")
+        try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        defer { try? manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+
+        let ledger = try ledger()
+        #expect(ledger.unread == [FolderPath(["科研費A_10万円", "20_発注済"])])
+        #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == true)
+    }
+
+    @Test("ルートを読めなければ、空の結果ではなくエラーになる")
+    func missingRoot() {
+        #expect(throws: (any Error).self) {
+            try FolderScanner.scan(self.root.appending(path: "無い"), fetching: true)
+        }
+    }
+
+    @Test("案件の中は読まない")
+    func skipsCaseContents() throws {
+        try folder("科研費A_10万円/20_発注済/Acme 電球_500円/控え")
+        try folder("科研費A_10万円/80_完了")
+        let scan = try FolderScanner.scan(root, fetching: false)
+        #expect(!scan.urls.keys.contains { $0.name == "控え" })
+        #expect(Ledger.read(root: scan.root).unread.isEmpty)
+    }
+
+    @Test("番号を付け忘れた段階を、中の書類から見つける")
+    func stageWithoutNumber() throws {
+        try folder("2026年度/科研費A_10万円/出張/80_精算済")
+        try folder("2026年度/科研費A_10万円/出張/20_申請済")
+        try folder("2026年度/科研費A_10万円/出張/受取済/宿")
+        try file("2026年度/科研費A_10万円/出張/受取済/宿/領収書.pdf")
+        #expect(try ledger().reviews.map(\.reason) == [.stageWithoutNumber])
+    }
+
+    @Test("リンクの先はたどらない。リンクされた段階は未取得にする")
+    func symbolicLinks() throws {
+        try folder("科研費A_10万円/20_発注済")
+        try folder("科研費A_10万円/80_完了")
+        let elsewhere = try folder("別の場所/Acme 電球_500円").deletingLastPathComponent()
+        for name in ["30_受取済", "資料"] {
+            try manager.createSymbolicLink(
+                at: root.appending(path: "科研費A_10万円/\(name)"), withDestinationURL: elsewhere)
+        }
+        // 自分の上を指すリンクがあっても終わる
+        try manager.createSymbolicLink(at: root.appending(path: "輪"), withDestinationURL: root)
+
+        let ledger = try ledger()
+        #expect(ledger.unread == [FolderPath(["科研費A_10万円", "30_受取済"])])
+        #expect(ledger.others.contains(FolderPath(["科研費A_10万円", "資料"])))
+        #expect(ledger.budgets.count == 1)
+    }
+
+    @Test("パッケージと隠しファイルは案件にしない")
+    func packages() throws {
+        try folder("科研費A_10万円/20_発注済/見積.app")
+        try folder("科研費A_10万円/20_発注済/.隠し")
+        try folder("科研費A_10万円/80_完了")
+        #expect(try ledger().budgets[0].cases.isEmpty)
+    }
+
+    @Test("ディスク上の : を、Finder と同じ / に直す")
+    func slash() throws {
+        try folder("科研費A_10万円/20_発注済/A4:B5 用紙_500円")
+        try folder("科研費A_10万円/80_完了")
+        #expect(try ledger().budgets[0].cases.map(\.name.title) == ["A4/B5 用紙"])
+    }
+
+    @Test("案件の中の書類とフォルダを 1 階層だけ返す")
+    func files() throws {
+        let item = try folder("科研費A_10万円/20_発注済/Acme 電球_500円")
+        try folder("科研費A_10万円/20_発注済/Acme 電球_500円/控え/古い")
+        try file("科研費A_10万円/20_発注済/Acme 電球_500円/請求書.pdf")
+        let files = try FolderScanner.files(in: item)
+        #expect(Set(files.map(\.name)) == ["控え", "請求書.pdf"])
+        #expect(files.filter(\.isFolder).map(\.name) == ["控え"])
+    }
+
+    @Test("読んでも、中身も更新日時も変わらない")
+    func readOnly() throws {
+        try folder("科研費A_10万円/20_発注済/Acme 電球_500円")
+        try folder("科研費A_10万円/80_完了")
+        func snapshot() throws -> [String: Date] {
+            var found: [String: Date] = [:]
+            for path in try manager.subpathsOfDirectory(atPath: root.path) {
+                let attributes = try manager.attributesOfItem(atPath: root.appending(path: path).path)
+                found[path] = attributes[.modificationDate] as? Date
+            }
+            return found
+        }
+        let before = try snapshot()
+        _ = try FolderScanner.scan(root, fetching: true)
+        #expect(try snapshot() == before)
+    }
+}

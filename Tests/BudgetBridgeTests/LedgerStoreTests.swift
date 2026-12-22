@@ -1,0 +1,175 @@
+import BudgetBridgeCore
+import BudgetBridgeFiles
+import Foundation
+import Synchronization
+import Testing
+
+@testable import BudgetBridge
+
+/// 決めた結果を順に返す、偽のフォルダ
+private final class FakeFolder: Sendable {
+    struct Offline: Error {}
+
+    private let local: Mutex<[FolderNode?]>
+    private let remote: Mutex<[FolderNode?]>
+    /// 取得が始まったら、開けるまで待たせる
+    let gate: DispatchSemaphore?
+
+    /// `nil` は読めないことを表す。最後の 1 つは使い回す
+    init(local: [FolderNode?], remote: [FolderNode?] = [nil], gate: DispatchSemaphore? = nil) {
+        self.local = Mutex(local)
+        self.remote = Mutex(remote)
+        self.gate = gate
+    }
+
+    func scan(_ root: URL, fetching: Bool) throws -> FolderScan {
+        if fetching { gate?.wait() }
+        let take = { (rest: inout [FolderNode?]) in rest.count > 1 ? rest.removeFirst() : rest[0] }
+        let next = fetching ? remote.withLock { take(&$0) } : local.withLock { take(&$0) }
+        guard let next else { throw Offline() }
+        return FolderScan(root: next, urls: [:])
+    }
+}
+
+@MainActor @Suite struct LedgerStoreTests {
+    private static let url = URL(filePath: "/ダミー/研究費")
+
+    private static func tree(_ title: String, unread: Bool = false) -> FolderNode {
+        .folder(
+            "研究費",
+            [
+                .folder(
+                    "科研費A_10万円",
+                    [
+                        .folder("20_発注済", [.folder("\(title)_500円")]),
+                        unread ? .unreadFolder("80_完了") : .folder("80_完了"),
+                    ])
+            ])
+    }
+
+    private func store(_ folder: FakeFolder) throws -> (LedgerStore, UserDefaults) {
+        let defaults = try #require(UserDefaults(suiteName: "LedgerStoreTests-\(UUID().uuidString)"))
+        return (LedgerStore(defaults: defaults, scan: { try folder.scan($0, fetching: $1) }), defaults)
+    }
+
+    private func titles(_ store: LedgerStore) -> [String]? {
+        store.ledger?.budgets.flatMap(\.cases).map(\.name.title)
+    }
+
+    private func wait(until condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !condition() {
+            try #require(ContinuousClock.now < deadline)
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    @Test("選んだルートを、次に起動したときも開く")
+    func remembersRoot() async throws {
+        let (store, defaults) = try store(FakeFolder(local: [Self.tree("電球")]))
+        #expect(store.root == nil)
+        await store.choose(Self.url)
+        #expect(titles(store) == ["電球"])
+        #expect(LedgerStore(defaults: defaults).root?.path == Self.url.path)
+    }
+
+    @Test("ルートを読めなくなっても、前の結果を残して知らせる")
+    func keepsLastResult() async throws {
+        let (store, _) = try store(FakeFolder(local: [Self.tree("電球"), nil, Self.tree("工具")]))
+        await store.choose(Self.url)
+        await store.refresh()
+        #expect(titles(store) == ["電球"])
+        #expect(store.failure != nil)
+
+        await store.refresh()
+        #expect(titles(store) == ["工具"])
+        #expect(store.failure == nil)
+    }
+
+    @Test("取得を待つ間は手元の分を見せ、終わったら置き換える")
+    func showsLocalFirst() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let (store, _) = try store(
+            FakeFolder(
+                local: [Self.tree("電球", unread: true)], remote: [Self.tree("電球")], gate: gate))
+        let reading = Task { await store.choose(Self.url) }
+        try await wait { store.isFetching }
+        #expect(titles(store) == ["電球"])
+        #expect(store.ledger?.unread.count == 1)
+
+        gate.signal()
+        await reading.value
+        #expect(store.ledger?.unread.isEmpty == true)
+        #expect(!store.isFetching)
+    }
+
+    @Test("取得が止まっている間も読み直し、後から届いた古い結果で上書きしない")
+    func refreshesWhileFetching() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let (store, _) = try store(
+            FakeFolder(
+                local: [Self.tree("古い", unread: true), Self.tree("新しい")], remote: [Self.tree("古い")],
+                gate: gate))
+        let reading = Task { await store.choose(Self.url) }
+        try await wait { store.isFetching }
+        await store.refresh()
+        #expect(titles(store) == ["新しい"])
+
+        gate.signal()
+        await reading.value
+        #expect(titles(store) == ["新しい"])
+    }
+
+    @Test("ルートを選び直したら、読み込みの途中に届いた前のルートの結果を捨てる")
+    func discardsPreviousRoot() async throws {
+        let next = URL(filePath: "/ダミー/別")
+        let (oldGate, newGate) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
+        let old = FakeFolder(local: [Self.tree("前", unread: true)], remote: [Self.tree("前")], gate: oldGate)
+        let new = FakeFolder(local: [Self.tree("後")])
+        let defaults = try #require(UserDefaults(suiteName: "LedgerStoreTests-\(UUID().uuidString)"))
+        let store = LedgerStore(defaults: defaults) { root, fetching in
+            if root.path == next.path {
+                newGate.wait()
+                return try new.scan(root, fetching: fetching)
+            }
+            return try old.scan(root, fetching: fetching)
+        }
+        let first = Task { await store.choose(Self.url) }
+        try await wait { store.isFetching }
+        let second = Task { await store.choose(next) }
+        try await wait { store.root?.path == next.path }
+
+        oldGate.signal()
+        await first.value
+        #expect(store.ledger == nil)
+
+        newGate.signal()
+        await second.value
+        #expect(titles(store) == ["後"])
+    }
+}
+
+@Suite struct ReviewTextTests {
+    @Test("残額に数えられなかった理由を、場所ごとに示す")
+    func uncountedReasons() throws {
+        let root = FolderNode.folder(
+            "科研費A_10万円",
+            [
+                .folder("20_発注済", [.folder("電球"), .folder("工具_12800"), .folder("本棚_500円のコピー")]),
+                .unreadFolder("80_完了"),
+            ])
+        let ledger = Ledger.read(root: root)
+        let balance = try #require(ledger.balance(of: ledger.budgets[0]))
+        let reasons = Dictionary(
+            uniqueKeysWithValues: balance.uncounted.map { ($0.name ?? "", ledger.uncountedReason(at: $0)) })
+        #expect(reasons["電球"] == "円の金額がありません")
+        #expect(reasons["工具_12800"]?.contains("12800") == true)
+        #expect(reasons["本棚_500円のコピー"]?.contains("複製") == true)
+        #expect(reasons["80_完了"] == "まだ中を読めていません (未取得)")
+    }
+
+    @Test("金額はカンマを付け、内訳と約を残す")
+    func amountDisplay() throws {
+        #expect(try #require(Amount(text: "約15000円+500円")).display == "約15,000円 + 500円")
+    }
+}

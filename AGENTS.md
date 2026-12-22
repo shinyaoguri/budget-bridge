@@ -24,12 +24,15 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 ## 現状
 
 - 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリ。専用のデータベースは持たない ([ADR 0002](docs/decisions/0002-folders-as-the-only-record.md))
-- 画面はまだ無い。名前の解釈と計算を担う `Sources/BudgetBridgeCore/` から作っている。ここには画面とファイルシステムに触れるコードを置かない
+- 今あるのは見るだけのアプリ。フォルダを変更する機能はまだ無い
+- コードは 3 つに分ける。`Sources/BudgetBridgeCore/` は名前の解釈と計算で、画面とファイルシステムに触れるコードを置かない。`Sources/BudgetBridgeFiles/` は実際のフォルダの読み取り。`Sources/BudgetBridge/` は画面
+- アプリは `./scripts/build-app.sh` で `build/BudgetBridge.app` に組み立てる ([ADR 0007](docs/decisions/0007-swiftpm-app-without-sandbox.md))。ダミーのフォルダで試すときは `open build/BudgetBridge.app --args -rootPath <フォルダ>` とすると、選んである場所を変えずに開ける
 - 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト)。CI の `swift` も同じものを呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
 
 ## 非自明な注意
 
 - 名前の規則の正本は [docs/folder-format.md](docs/folder-format.md)。`BudgetBridgeCore` の解釈を変えたら同じ PR で直す
+- フォルダの読み取りは、Google Drive の取得を待って長く止まることがある。画面のスレッドからも、Swift の並行処理のスレッドからも直接呼ばない
 - 数字の判定に `isNumber` や正規表現の `\d` を使わない。「万」や「一」にも当てはまる。`Character.isDigit` と `[0-9]` を使う
 - 公開リポジトリなので、実在の予算・口座・取引のデータを、テスト用データや Issue にも載せない。例が要るときはダミー値を作る
 - `main` は署名の無いコミットを受け付けない (ruleset `repo-core`)

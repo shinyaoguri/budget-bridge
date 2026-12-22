@@ -54,5 +54,5 @@ public struct FolderPath: Hashable, Sendable, CustomStringConvertible {
     func appending(_ name: String) -> FolderPath { FolderPath(components + [name]) }
 
     /// 自分自身も含む
-    func isInside(_ ancestor: FolderPath) -> Bool { components.starts(with: ancestor.components) }
+    public func isInside(_ ancestor: FolderPath) -> Bool { components.starts(with: ancestor.components) }
 }
