@@ -19,11 +19,17 @@ public struct CaseName: Hashable, Sendable {
         self.labels = labels
     }
 
-    /// 標準の形のフォルダ名。
+    /// 標準の形のフォルダ名。書けない形なら `nil`
+    public var folderName: String? { try? standardFolderName() }
+
+    /// 標準の形のフォルダ名を作る。
     ///
-    /// 読み直しても同じ内容にならないとき (件名が金額で終わる、など) は `nil`。
+    /// 読み直しても同じ内容にならないとき (件名が金額で終わる、など) は作らない。
     /// 書いた名前が別の意味に読まれることを防ぐ。
-    public var folderName: String? {
+    public func standardFolderName() throws(CaseNameProblem) -> String {
+        guard !title.isEmpty else { throw .missingTitle }
+        // 日付が付いていれば隠れないが、日付を外したときに消えて見えるので、先に断る
+        guard !title.hasPrefix(".") else { throw .hiddenTitle }
         var fields: [String] = []
         if let date { fields.append(date.text) }
         fields.append(title)
@@ -31,9 +37,32 @@ public struct CaseName: Hashable, Sendable {
         if let amount { fields.append(amount.text) }
         if !labels.isEmpty { fields.append(labels.map { "#\($0)" }.joined(separator: " ")) }
         let name = fields.joined(separator: "_")
+        // `:` は Finder で `/` と見える文字。改行などは見えないまま名前に残る
+        let unusable = CharacterSet.controlCharacters.union(.newlines).union([":"])
+        guard name.rangeOfCharacter(from: unusable) == nil else { throw .unusableCharacter }
         let reading = Self.read(name)
-        return reading.issues.isEmpty && reading.name == self ? name : nil
+        guard reading.issues.isEmpty, reading.name == self else { throw .misread(reading) }
+        return name
     }
+
+    /// 問題なく読めるのに標準の形と違う名前を、標準の形に直したもの。直すところが無ければ `nil`
+    public static func tidied(_ folderName: String) -> String? {
+        let reading = read(folderName)
+        guard reading.issues.isEmpty, let standard = reading.name.folderName, standard != folderName
+        else { return nil }
+        return standard
+    }
+}
+
+/// 標準の形のフォルダ名を作れない理由。
+public enum CaseNameProblem: Error, Hashable, Sendable {
+    case missingTitle
+    /// `.` で始まる。隠しフォルダになり、一覧から消える
+    case hiddenTitle
+    /// `:` や改行など、フォルダ名に使えない文字がある
+    case unusableCharacter
+    /// 書いた名前を読み直すと、別の内容になるか、決めきれない
+    case misread(CaseName.Reading)
 }
 
 /// 名前だけでは決められず、人に確かめたいこと。

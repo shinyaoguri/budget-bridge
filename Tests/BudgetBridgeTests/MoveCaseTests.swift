@@ -94,7 +94,7 @@ import Testing
 
         undoManager.undo()
         try await wait { store.problem != nil && shown(store) == ["完了"] }
-        #expect(store.problem == FolderWriteError.sourceMissing.message)
+        #expect(store.problem == FolderWriteError.sourceMissing.message(for: .move))
         try await wait { !undoManager.canRedo }
         #expect(exists("80_完了/電球_500円"))
     }
@@ -106,7 +106,7 @@ import Testing
         try FileManager.default.createDirectory(
             at: root.appending(path: "科研費A_10万円/20_発注済/電球_500円"), withIntermediateDirectories: false)
         await store.move(Self.bulb, to: try column("20_発注済"))
-        #expect(store.problem == FolderWriteError.nameTaken.message)
+        #expect(store.problem == FolderWriteError.nameTaken.message(for: .move))
         #expect(!undoManager.canUndo)
         #expect(exists("10_検討中/電球_500円"))
 
