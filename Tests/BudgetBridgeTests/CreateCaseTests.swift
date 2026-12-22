@@ -1,0 +1,148 @@
+import BudgetBridgeCore
+import BudgetBridgeFiles
+import Foundation
+import Testing
+
+@testable import BudgetBridge
+
+/// 一時的に作った本物のフォルダで、新しい案件の作成を試す
+@MainActor @Suite final class CreateCaseTests {
+    private let root: URL
+    private let undoManager = UndoManager()
+    private static let stage = ["科研費A_10万円", "10_検討中"]
+    private static let bulb = FolderPath(stage + ["電球_500円"])
+    private static let desk = FolderPath(stage + ["机_700円"])
+
+    init() throws {
+        root = FileManager.default.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
+        for path in ["10_検討中/電球_500円", "20_発注済", "80_完了"] {
+            try FileManager.default.createDirectory(
+                at: root.appending(path: "科研費A_10万円/\(path)"), withIntermediateDirectories: true)
+        }
+    }
+
+    deinit { try? FileManager.default.removeItem(at: root) }
+
+    private func store() async throws -> LedgerStore {
+        let defaults = try #require(UserDefaults(suiteName: "CreateCaseTests-\(UUID().uuidString)"))
+        let store = LedgerStore(defaults: defaults)
+        store.undoManager = undoManager
+        await store.choose(root)
+        return store
+    }
+
+    private func newCase(_ store: LedgerStore, title: String = "机", amount: String = "700円") throws -> NewCase
+    {
+        var new = NewCase(in: try #require(store.ledger))
+        new.draft.title = title
+        new.draft.amount = amount
+        return new
+    }
+
+    private func names() throws -> Set<String> {
+        Set(
+            try FileManager.default.contentsOfDirectory(
+                atPath: root.appending(path: "科研費A_10万円/10_検討中").path
+            )
+            .map(\.precomposedStringWithCanonicalMapping))
+    }
+
+    private func shown(_ store: LedgerStore) -> Set<String> {
+        Set(store.ledger?.cards.map(\.folderName) ?? [])
+    }
+
+    private func wait(until condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !condition() {
+            try #require(ContinuousClock.now < deadline)
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    @Test("作ると、フォルダができて詳細が開く。⌘Z で消え、やり直すとまたできる")
+    func createAndUndo() async throws {
+        let store = try await store()
+        store.problem = "前の失敗"
+        #expect(await store.create(try newCase(store)))
+        try await wait { store.selectedCase == Self.desk }
+        #expect(try names() == ["電球_500円", "机_700円"])
+        #expect(store.problem == nil)
+        #expect(undoManager.undoActionName == "案件の作成")
+
+        undoManager.undo()
+        try await wait { shown(store) == ["電球_500円"] }
+        #expect(try names() == ["電球_500円"])
+        #expect(undoManager.redoActionName == "案件の作成")
+
+        undoManager.redo()
+        try await wait { shown(store) == ["電球_500円", "机_700円"] }
+        #expect(try names() == ["電球_500円", "机_700円"])
+    }
+
+    @Test("作った後に書類が入っていれば、取り消さずに残して知らせる")
+    func undoWithDocument() async throws {
+        let store = try await store()
+        #expect(await store.create(try newCase(store)))
+        try await wait { store.selectedCase == Self.desk }
+        let document = root.appending(path: "科研費A_10万円/10_検討中/机_700円/請求書.pdf")
+        try Data("書類".utf8).write(to: document)
+
+        undoManager.undo()
+        try await wait { store.problem != nil }
+        #expect(store.problem == FolderWriteError.notEmpty.message(for: .removeEmpty))
+        #expect(try Data(contentsOf: document) == Data("書類".utf8))
+        try await wait { !undoManager.canRedo }
+    }
+
+    @Test("作った後に改名しても、順に取り消せる")
+    func undoAfterRename() async throws {
+        let store = try await store()
+        #expect(await store.create(try newCase(store)))
+        try await wait { store.selectedCase == Self.desk }
+        // 操作ごとに分けて取り消せるように、記録が閉じるのを待つ
+        try await wait { undoManager.groupingLevel == 0 }
+        store.updateEdit(try #require(store.edit).id) { $0.draft.amount = "900円" }
+        await store.save()
+        try await wait { shown(store) == ["電球_500円", "机_900円"] }
+
+        undoManager.undo()
+        if undoManager.canUndo { undoManager.undo() }
+        try await wait { shown(store) == ["電球_500円"] }
+        #expect(store.problem == nil)
+    }
+
+    @Test("読み込んだ後に、ほかで同じ名前が作られていれば、作らずに知らせる")
+    func createdElsewhere() async throws {
+        let store = try await store()
+        let new = try newCase(store)
+        let taken = root.appending(path: "科研費A_10万円/10_検討中/机_700円")
+        try FileManager.default.createDirectory(at: taken, withIntermediateDirectories: false)
+        #expect(await !store.create(new))
+        #expect(store.problem == FolderWriteError.nameTaken.message(for: .create))
+        #expect(!undoManager.canUndo)
+        // 読み直した後は、案を出せる
+        try await wait { shown(store).contains("机_700円") }
+        #expect(new.suggestedTitle(in: try #require(store.ledger)) == "机 2")
+    }
+
+    @Test("作れない内容なら、何も変えずに理由を残す")
+    func refused() async throws {
+        let store = try await store()
+        #expect(await !store.create(try newCase(store, title: "電球", amount: "500円")))
+        #expect(store.problem == NewCaseProblem.nameTaken(Self.bulb).message)
+        #expect(try names() == ["電球_500円"])
+        #expect(!undoManager.canUndo)
+    }
+
+    @Test("別の案件に入力の途中なら、作っても詳細を切り替えない")
+    func keepsEditing() async throws {
+        let store = try await store()
+        store.selectedCase = Self.bulb
+        store.updateEdit(try #require(store.edit).id) { $0.draft.amount = "600円" }
+        #expect(await store.create(try newCase(store)))
+        try await wait { shown(store).contains("机_700円") }
+        #expect(store.selectedCase == Self.bulb)
+        #expect(store.edit?.draft.amount == "600円")
+        #expect(store.heldSelection == nil)
+    }
+}

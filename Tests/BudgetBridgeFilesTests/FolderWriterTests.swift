@@ -113,4 +113,59 @@ import Testing
         }
         #expect(try snapshot() == before)
     }
+
+    @Test("空のフォルダを作る。画面に出る `/` は、ディスク上では `:` にする")
+    func create() throws {
+        let stage = root.appending(path: "10_検討中")
+        try FolderWriter.create(FolderWriter.child(of: stage, named: "A4/B5 用紙_500円"))
+        #expect(
+            try snapshot() == ["10_検討中": nil, "20_発注済": nil, "10_検討中/A4:B5 用紙_500円": nil])
+    }
+
+    @Test("同じ名前があれば作らず、先客も変えない")
+    func createTaken() throws {
+        let taken = try item("10_検討中/電球_500円")
+        let before = try snapshot()
+        #expect(throws: FolderWriteError.nameTaken) { try FolderWriter.create(taken) }
+        #expect(try snapshot() == before)
+    }
+
+    @Test("段階のフォルダが無ければ、補わずに失敗する")
+    func createWithoutStage() throws {
+        let before = try snapshot()
+        #expect(throws: FolderWriteError.destinationMissing) {
+            try FolderWriter.create(root.appending(path: "30_受取済/電球"))
+        }
+        #expect(try snapshot() == before)
+    }
+
+    @Test("長すぎる名前と、権限の無い場所には作らない")
+    func createRefused() throws {
+        let stage = root.appending(path: "10_検討中")
+        #expect(throws: FolderWriteError.nameTooLong) {
+            try FolderWriter.create(
+                FolderWriter.child(of: stage, named: String(repeating: "あ", count: 300)))
+        }
+        try manager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: stage.path)
+        defer { try? manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stage.path) }
+        #expect(throws: FolderWriteError.notPermitted) {
+            try FolderWriter.create(stage.appending(path: "電球"))
+        }
+        #expect(try snapshot() == ["10_検討中": nil, "20_発注済": nil])
+    }
+
+    @Test("空のフォルダだけを取り除く。見えないファイルが 1 つあっても残す", arguments: ["請求書.pdf", ".DS_Store"])
+    func removeEmpty(file: String) throws {
+        let folder = root.appending(path: "10_検討中/電球")
+        try FolderWriter.create(folder)
+        try Data("中身".utf8).write(to: folder.appending(path: file))
+        let before = try snapshot()
+        #expect(throws: FolderWriteError.notEmpty) { try FolderWriter.removeEmpty(folder) }
+        #expect(try snapshot() == before)
+
+        try manager.removeItem(at: folder.appending(path: file))
+        try FolderWriter.removeEmpty(folder)
+        #expect(try snapshot() == ["10_検討中": nil, "20_発注済": nil])
+        #expect(throws: FolderWriteError.sourceMissing) { try FolderWriter.removeEmpty(folder) }
+    }
 }

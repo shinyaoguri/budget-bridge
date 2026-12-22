@@ -7,6 +7,9 @@ public struct Ledger: Hashable, Sendable {
     public var others: [FolderPath] = []
     /// 中を読めていないフォルダ
     public var unread: [FolderPath] = []
+
+    /// 何も見つかっていない状態
+    public init() {}
 }
 
 public struct Budget: Hashable, Sendable {

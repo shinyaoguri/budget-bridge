@@ -37,7 +37,7 @@ struct MoveMenu: View {
         }
         Menu("予算を変える") {
             ForEach(budgets, id: \.path) { budget in
-                Button(title(of: budget)) {
+                Button(budget.title) {
                     Task {
                         await store.move(card.id, to: Board.Column.ID(card.item.stage), inBudget: budget.path)
                     }
@@ -55,11 +55,11 @@ struct MoveMenu: View {
         return own.filter { $0.flow == card.item.flow }
             .sorted { ($0.stage.number, $0.stage.name) < ($1.stage.number, $1.stage.name) }
     }
+}
 
-    /// 年度が違うだけの同じ名前の予算を見分けられるようにする
-    private func title(of budget: Budget) -> String {
-        [budget.period, budget.name].compactMap(\.self).joined(separator: " / ")
-    }
+extension Budget {
+    /// 年度が違うだけの同じ名前の予算を見分けられるようにした名前
+    var title: String { [period, name].compactMap(\.self).joined(separator: " / ") }
 }
 
 extension View {

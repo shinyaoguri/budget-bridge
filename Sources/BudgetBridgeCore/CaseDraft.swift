@@ -21,6 +21,9 @@ public struct CaseDraft: Hashable, Sendable {
     /// 複製の印が付いているか
     public let looksCopied: Bool
 
+    /// 何も書かれていないところから始める
+    public init() { self.init(folderName: "") }
+
     /// 今の名前を読んだところから始める。決めきれないところは、空か、書かれたままにする
     public init(folderName: String) {
         let reading = CaseName.read(folderName)

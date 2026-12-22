@@ -6,13 +6,19 @@ import SwiftUI
 enum BudgetSelection: Hashable {
     case all
     case budget(FolderPath)
+
+    var budget: FolderPath? {
+        if case .budget(let path) = self { path } else { nil }
+    }
 }
 
 struct ContentView: View {
     @Environment(LedgerStore.self) private var store
     @Binding var isChoosingRoot: Bool
+    @Binding var selection: BudgetSelection?
+    /// 作ろうとしている案件。あればシートを出す
+    @Binding var newCase: NewCase?
     @Environment(\.undoManager) private var undoManager
-    @State private var selection: BudgetSelection? = .all
 
     var body: some View {
         Group {
@@ -20,7 +26,7 @@ struct ContentView: View {
                 ContentUnavailableView {
                     Label("管理するフォルダを選んでください", systemImage: "folder")
                 } description: {
-                    Text("予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。フォルダが変わるのは、案件を動かすか、内容を保存したときだけです。")
+                    Text("予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。フォルダが変わるのは、案件を作るか動かすか、内容を保存したときだけです。")
                 } actions: {
                     Button("フォルダを選ぶ…") { isChoosingRoot = true }
                         .buttonStyle(.borderedProminent)
@@ -66,7 +72,10 @@ struct ContentView: View {
                     Divider()
                     BoardView(
                         board: Board(budgets: budgets(in: ledger)), hasUnread: !ledger.unread.isEmpty,
-                        selectedCase: $store.selectedCase)
+                        selectedCase: $store.selectedCase
+                    ) { column in
+                        newCase = NewCase(in: ledger, budget: selection?.budget, column: column)
+                    }
                 } else if let failure = store.failure {
                     ContentUnavailableView {
                         Label("フォルダを読めません", systemImage: "exclamationmark.triangle")
@@ -92,6 +101,12 @@ struct ContentView: View {
                     .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
             }
         }
+        .sheet(item: $newCase) { new in
+            NewCaseView(new: new) { budget in
+                // 見ている予算の外に作ったら、作ったものが見えるようにする
+                if selection != .all, selection?.budget != budget { selection = .budget(budget) }
+            }
+        }
         .confirmationDialog(
             "保存していない入力があります", isPresented: isHoldingSelection, presenting: store.heldSelection
         ) { _ in
@@ -104,7 +119,7 @@ struct ContentView: View {
 
     /// 選んだ予算。フォルダが改名されて見つからなければ、すべてを出す
     private var selectedBudget: Budget? {
-        guard case .budget(let path) = selection else { return nil }
+        guard let path = selection?.budget else { return nil }
         return store.ledger?.budgets.first { $0.path == path }
     }
 

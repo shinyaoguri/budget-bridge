@@ -2,7 +2,7 @@
 
 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリです。専用のデータベースを持たないので、アプリが無くても Finder だけで同じ管理を続けられます。
 
-> 開発中です。今できるのは、残額とカンバンを見ること、案件を別の段階や予算へ動かすこと、日付・件名・金額・ラベルを直すことです。案件の作成は Finder で行います。設計は [#2](https://github.com/shinyaoguri/budget-bridge/issues/2) と [ADR 0002](docs/decisions/0002-folders-as-the-only-record.md) にあります。
+> 開発中です。今できるのは、残額とカンバンを見ること、案件を作ること、別の段階や予算へ動かすこと、日付・件名・金額・ラベルを直すことです。書類は Finder で案件のフォルダに入れます。設計は [#2](https://github.com/shinyaoguri/budget-bridge/issues/2) と [ADR 0002](docs/decisions/0002-folders-as-the-only-record.md) にあります。
 
 ## 考え方
 
@@ -29,7 +29,7 @@ macOS 26 以上と Xcode 26 以上が必要です。
 open build/BudgetBridge.app
 ```
 
-最初に開いたとき、予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。アプリがフォルダを変えるのは、案件を動かしたときと、内容を保存したときだけです。同じ名前のものがあれば上書きせずに知らせ、変えた後は ⌘Z で戻せます ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))。
+最初に開いたとき、予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。アプリがフォルダを変えるのは、案件を作ったとき・動かしたときと、内容を保存したときだけです。同じ名前のものがあれば上書きせずに知らせ、変えた後は ⌘Z で戻せます ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))。
 
 | パス | 内容 |
 |---|---|

@@ -67,16 +67,38 @@ extension MoveProblem {
 
 extension FolderWriteError {
     func message(for operation: FolderChange.Operation) -> String {
+        let kept =
+            switch operation {
+            case .move: "移しませんでした"
+            case .rename: "名前を変えませんでした"
+            case .create: "作りませんでした"
+            case .removeEmpty: "作成を取り消しませんでした"
+            }
         let isMove = operation == .move
-        let kept = isMove ? "移しませんでした" : "名前を変えませんでした"
         return switch self {
         case .nameTaken: "\(isMove ? "移動先" : "同じ段階")に同じ名前の案件があるので、\(kept)"
         case .sourceMissing: "案件のフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
-        case .destinationMissing: "移動先の段階のフォルダが見つからないので、\(kept)"
+        case .destinationMissing: "\(isMove ? "移動先の" : "")段階のフォルダが見つからないので、\(kept)"
         case .notPermitted: "変更する権限が無いので、\(kept)"
         case .notDownloaded: "\(isMove ? "移動先" : "フォルダ")を取得できないので、\(kept)。接続を確かめてください"
         case .nameTooLong: "名前が長すぎるので、\(kept)"
+        case .notEmpty: "案件のフォルダの中に何か入っているので、\(kept)"
         case .other(let reason): "\(kept): \(reason)"
+        }
+    }
+}
+
+extension NewCaseProblem {
+    /// 間違いではなく、まだ入れていないだけか
+    var isUnfilled: Bool { [.noBudget, .noStage, .draft(.name(.missingTitle))].contains(self) }
+
+    /// 何をすれば作れるか
+    var message: String {
+        switch self {
+        case .noBudget: "予算を選んでください"
+        case .noStage: "段階を選んでください"
+        case .draft(let problem): problem.message
+        case .nameTaken(let path): "同じ名前の案件が「\(path.parent)」にあります。件名を変えてください"
         }
     }
 }
