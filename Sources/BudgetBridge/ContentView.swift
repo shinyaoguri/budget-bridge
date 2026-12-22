@@ -36,9 +36,21 @@ struct ContentView: View {
             }
         }
         .fileImporter(isPresented: $isChoosingRoot, allowedContentTypes: [.folder]) { result in
-            guard case .success(let url) = result else { return }
+            guard case .success(let url) = result,
+                store.mayDiscardInput({ DiscardAlert.run(folderName: $0, discard: "入力を捨てて選び直す") })
+            else { return }
             selection = .all
             Task { await store.choose(url) }
+        }
+        // 閉じた後に終了を止めても画面は戻らないので、閉じる前に確かめる
+        .dismissalConfirmationDialog(
+            DiscardAlert.title, shouldPresent: store.edit?.hasUnsavedInput == true
+        ) {
+            // 続く終了で、もう一度聞かない
+            Button("入力を捨てて閉じる", role: .destructive) { store.discardInput() }
+            Button("編集を続ける", role: .cancel) {}
+        } message: {
+            Text(DiscardAlert.message(folderName: store.edit?.card.folderName ?? ""))
         }
         .onChange(of: undoManager, initial: true) { store.undoManager = undoManager }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
@@ -108,12 +120,12 @@ struct ContentView: View {
             }
         }
         .confirmationDialog(
-            "保存していない入力があります", isPresented: isHoldingSelection, presenting: store.heldSelection
+            DiscardAlert.title, isPresented: isHoldingSelection, presenting: store.heldSelection
         ) { _ in
             Button("入力を捨てる", role: .destructive) { store.discardAndSelect() }
             Button("編集を続ける", role: .cancel) { store.keepEditing() }
         } message: { _ in
-            Text("「\(store.edit?.card.folderName ?? "")」に入力した内容は、まだ保存していません。")
+            Text(DiscardAlert.message(folderName: store.edit?.card.folderName ?? ""))
         }
     }
 
