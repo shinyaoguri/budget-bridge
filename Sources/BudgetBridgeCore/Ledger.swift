@@ -14,6 +14,8 @@ public struct Budget: Hashable, Sendable {
     public let name: String
     /// 無ければ残額を計算しない
     public let amount: Amount?
+    /// 見つけた段階。案件の無いものと、流れごとの同じ段階も含む
+    public var stages: [Stage] = []
     public var cases: [Case] = []
 
     /// 予算を置いているまとまり。省略されていれば `nil`

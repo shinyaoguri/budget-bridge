@@ -8,15 +8,18 @@ let package = Package(
     // 件名の要約に macOS 内蔵の言語モデルを使う見込みのため 26 以上にする (docs/decisions/0002)
     platforms: [.macOS(.v26)],
     products: [
-        .library(name: "BudgetBridgeCore", targets: ["BudgetBridgeCore"])
+        .executable(name: "BudgetBridge", targets: ["BudgetBridge"])
     ],
     targets: [
         // 名前の解釈と計算。画面にもファイルシステムにも触れない
         .target(name: "BudgetBridgeCore"),
-        .testTarget(
-            name: "BudgetBridgeCoreTests",
-            dependencies: ["BudgetBridgeCore"]
-        ),
+        // 実際のフォルダを読む。書き込みはしない
+        .target(name: "BudgetBridgeFiles", dependencies: ["BudgetBridgeCore"]),
+        // 画面
+        .executableTarget(name: "BudgetBridge", dependencies: ["BudgetBridgeCore", "BudgetBridgeFiles"]),
+        .testTarget(name: "BudgetBridgeCoreTests", dependencies: ["BudgetBridgeCore"]),
+        .testTarget(name: "BudgetBridgeFilesTests", dependencies: ["BudgetBridgeFiles"]),
+        .testTarget(name: "BudgetBridgeTests", dependencies: ["BudgetBridge"]),
     ],
     swiftLanguageModes: [.v6]
 )

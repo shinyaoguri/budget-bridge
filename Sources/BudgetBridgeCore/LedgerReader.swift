@@ -1,6 +1,9 @@
 import Foundation
 
 extension Ledger {
+    /// まとまり・予算・流れの 3 階層より深くは、段階を探さない
+    public static let maxDepth = 3
+
     /// フォルダの木から、予算と案件を見つける。
     ///
     /// 名前の意味は見ない。2 桁の番号で始まる段階が並ぶ場所を手がかりに、
@@ -17,9 +20,6 @@ private struct LedgerReader {
     let rootName: String
     let excluded: Set<FolderPath>
     private var ledger = Ledger()
-
-    /// まとまり・予算・流れの 3 階層より深くは、段階を探さない
-    private static let maxDepth = 3
 
     init(rootName: String, excluded: Set<FolderPath>) {
         self.rootName = rootName
@@ -58,7 +58,7 @@ private struct LedgerReader {
             let child = path.appending(folder.name)
             if holdsStages, Self.looksLikeStage(folder) {
                 ledger.reviews.append(Review(path: child, reason: .stageWithoutNumber))
-            } else if path.components.count < Self.maxDepth, visit(folder, at: child) {
+            } else if path.components.count < Ledger.maxDepth, visit(folder, at: child) {
                 isRelevant = true
             } else if Self.looksLikeCase(folder) {
                 ledger.reviews.append(Review(path: child, reason: .caseOutsideStage))
@@ -77,6 +77,7 @@ private struct LedgerReader {
             ledger.reviews.append(Review(path: path, reason: .noCompletedStage))
         }
         let (budget, flow) = budgetIndex(forStagesAt: path)
+        ledger.budgets[budget].stages += stages.map(\.stage)
         for (folder, stage) in stages {
             let stagePath = path.appending(folder.name)
             if folder.content == .unreadFolder { ledger.unread.append(stagePath) }

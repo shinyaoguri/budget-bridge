@@ -19,6 +19,7 @@ tmp/
 
 # Swift / Xcode
 .build/
+build/
 .swiftpm/
 DerivedData/
 xcuserdata/
