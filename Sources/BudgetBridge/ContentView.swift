@@ -88,6 +88,8 @@ struct ContentView: View {
                     ) { column in
                         newCase = NewCase(in: ledger, budget: selection?.budget, column: column)
                     }
+                    // 上に出すとカードがずれ、続けて選ぼうとしたものと違うカードを押してしまう
+                    if !store.selection.isEmpty { SelectionBar() }
                 } else if let failure = store.failure {
                     ContentUnavailableView {
                         Label("フォルダを読めません", systemImage: "exclamationmark.triangle")
@@ -113,6 +115,8 @@ struct ContentView: View {
                     .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
             }
         }
+        // 見えなくなるものを、選んだままにしない
+        .onChange(of: selection) { store.selection.clear() }
         .sheet(item: $newCase) { new in
             NewCaseView(new: new) { budget in
                 // 見ている予算の外に作ったら、作ったものが見えるようにする
