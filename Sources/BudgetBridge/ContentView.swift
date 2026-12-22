@@ -21,7 +21,9 @@ struct ContentView: View {
     @Environment(\.undoManager) private var undoManager
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            // フォルダを選ぶ前や、読めないときにも知らせる
+            UpdateBar()
             if store.root == nil {
                 ContentUnavailableView {
                     Label("管理するフォルダを選んでください", systemImage: "folder")
@@ -31,6 +33,7 @@ struct ContentView: View {
                     Button("フォルダを選ぶ…") { isChoosingRoot = true }
                         .buttonStyle(.borderedProminent)
                 }
+                .frame(maxHeight: .infinity)
             } else {
                 main
             }

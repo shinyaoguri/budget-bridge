@@ -28,6 +28,12 @@
 	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。</string>
 	<key>NSFileProviderDomainUsageDescription</key>
 	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。</string>
+	<key>SUFeedURL</key>
+	<string>https://github.com/shinyaoguri/budget-bridge/releases/latest/download/appcast.xml</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
