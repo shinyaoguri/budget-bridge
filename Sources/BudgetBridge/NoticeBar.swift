@@ -26,7 +26,9 @@ struct NoticeBar: View {
 
     private var notices: some View {
         HStack(spacing: 12) {
-            let notices = Notices(ledger: ledger, scope: scope)
+            let notices = Notices(
+                ledger: ledger, scope: scope, exclusions: store.exclusions ?? [],
+                exists: { store.urls[$0] != nil })
             NoticeButton(
                 "確認が必要", systemImage: "exclamationmark.triangle.fill", color: .orange,
                 rows: notices.reviews)
@@ -37,6 +39,7 @@ struct NoticeBar: View {
             if notices.isEmpty {
                 Label("確認が必要なものはありません", systemImage: "checkmark.circle").foregroundStyle(.secondary)
             }
+            NoticeButton("対象外", systemImage: "eye.slash", color: .secondary, rows: notices.excluded)
             if let failure = store.failure {
                 Label("読み直せません。前の結果を表示しています", systemImage: "wifi.exclamationmark")
                     .foregroundStyle(.red).help(failure)
@@ -48,8 +51,11 @@ struct NoticeBar: View {
 /// 範囲の中の知らせを、一覧の行にしたもの
 struct Notices {
     struct Row: Hashable, Identifiable {
+        enum Action { case exclude, include }
+
         let path: FolderPath
         let message: String?
+        var action: Action?
         var id: Self { self }
     }
 
@@ -57,20 +63,44 @@ struct Notices {
     var unread: [Row]
     var uncounted: [Row]
     var others: [Row]
+    /// 人が管理の対象から外したもの。確かめてほしいことではないので、`isEmpty` には含めない
+    var excluded: [Row]
 
     var isEmpty: Bool { reviews.isEmpty && unread.isEmpty && uncounted.isEmpty && others.isEmpty }
 
-    init(ledger: Ledger, scope: FolderPath) {
-        func rows(_ paths: [FolderPath]) -> [Row] {
-            paths.filter { $0.isInside(scope) }.map { Row(path: $0, message: nil) }
-        }
+    /// - Parameter exists: その場所に、フォルダが見つかっているか
+    init(
+        ledger: Ledger, scope: FolderPath, exclusions: [FolderPath] = [],
+        exists: (FolderPath) -> Bool = { _ in true }
+    ) {
         reviews = ledger.reviews.filter { $0.path.isInside(scope) }
-            .map { Row(path: $0.path, message: $0.reason.message) }
-        unread = rows(ledger.unread)
-        others = rows(ledger.others)
+            .map {
+                // ルート自身は対象外にできない
+                let canExclude = $0.reason.allowsExclusion && !$0.path.components.isEmpty
+                return Row(path: $0.path, message: $0.reason.message, action: canExclude ? .exclude : nil)
+            }
+        // 一覧を読めていないことは、どの予算を見ていても関わる
+        let list = FolderPath([ExclusionList.fileName])
+        unread = ledger.unread.filter { $0 == list || $0.isInside(scope) }
+            .map { Row(path: $0, message: $0 == list ? "読めていないので、対象外にしたものも混ざっているかもしれません" : nil) }
+        others = ledger.others.filter { $0.isInside(scope) }
+            .map { Row(path: $0, message: nil, action: .exclude) }
+        excluded = exclusions.filter { $0.isInside(scope) }
+            .map { path in
+                // まだ中を読めていない場所なら、無いとは言えない
+                let isMissing = !exists(path) && !ledger.unread.contains { path.isInside($0) }
+                return Row(
+                    path: path, message: isMissing ? "見つかりません。名前が変わったか、動かされたかもしれません" : nil,
+                    action: .include)
+            }
+        let cases = Set(ledger.budgets.flatMap(\.cases).map(\.path))
         uncounted = ledger.budgets.filter { $0.path.isInside(scope) }
             .flatMap { ledger.balance(of: $0)?.uncounted ?? [] }
-            .map { Row(path: $0, message: ledger.uncountedReason(at: $0)) }
+            .map { path in
+                let isCase = cases.contains(path)
+                return Row(
+                    path: path, message: ledger.uncountedReason(at: path), action: isCase ? .exclude : nil)
+            }
     }
 }
 
@@ -115,6 +145,14 @@ private struct NoticeButton: View {
                             }
                         }
                         Spacer(minLength: 16)
+                        if let action = row.action {
+                            Button(action == .exclude ? "対象外にする" : "対象に戻す") {
+                                Task { await store.setExcluded(action == .exclude, row.path) }
+                            }
+                            .help(
+                                action == .exclude
+                                    ? "フォルダはそのままで、一覧と残額に出さなくします" : "もう一度、一覧と残額に出します")
+                        }
                         if let url = store.urls[row.path] {
                             Button("Finder で表示", systemImage: "magnifyingglass") {
                                 NSWorkspace.shared.activateFileViewerSelecting([url])

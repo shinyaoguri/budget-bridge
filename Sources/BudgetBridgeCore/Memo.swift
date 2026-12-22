@@ -29,9 +29,9 @@ public struct Memo: Hashable, Sendable {
     /// 項目が 1 つも無ければ、全体を自由な文章とみなす
     public init(text: String = "") {
         var remaining = text[...]
-        while let next = Self.takeLine(&remaining) {
-            if next.content.allSatisfy(\.isWhitespace) {
-                gap = next.content + next.ending
+        while let next = TextLine.take(from: &remaining) {
+            if next.isBlank {
+                gap = next.text
                 break
             }
             lines.append(Line(next.content, ending: next.ending))
@@ -86,8 +86,7 @@ public struct Memo: Hashable, Sendable {
         self = Memo(text: text)
     }
 
-    /// 足す行に使う改行。もとの文に合わせる
-    private var newline: String { text.contains("\r\n") ? "\r\n" : "\n" }
+    private var newline: String { TextLine.newline(for: text) }
 
     private mutating func endLastLine() {
         guard let last = lines.indices.last, !Self.isEnded(lines[last].ending) else { return }
@@ -95,15 +94,6 @@ public struct Memo: Hashable, Sendable {
     }
 
     private static func isEnded(_ text: String) -> Bool { text.last?.isNewline == true }
-
-    /// 先頭の 1 行を取り出す。残りが無ければ `nil`
-    private static func takeLine(_ text: inout Substring) -> (content: String, ending: String)? {
-        guard !text.isEmpty else { return nil }
-        let content = text.prefix { !$0.isNewline }
-        let ending = text[content.endIndex...].prefix(1)
-        text = text[ending.endIndex...]
-        return (String(content), String(ending))
-    }
 }
 
 extension Memo.Line {

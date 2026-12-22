@@ -8,11 +8,17 @@ public struct FolderScan: Sendable {
     public let urls: [FolderPath: URL]
     /// ディスク上での番号。名前や場所が変わっても同じなので、ほかで改名されたフォルダを追える
     public let identifiers: [FolderPath: UInt64]
+    /// 管理の対象にしないフォルダ。一覧のファイルがあるのに読めなければ `nil`
+    public let exclusions: [FolderPath]?
 
-    public init(root: FolderNode, urls: [FolderPath: URL], identifiers: [FolderPath: UInt64] = [:]) {
+    public init(
+        root: FolderNode, urls: [FolderPath: URL], identifiers: [FolderPath: UInt64] = [:],
+        exclusions: [FolderPath]? = []
+    ) {
         self.root = root
         self.urls = urls
         self.identifiers = identifiers
+        self.exclusions = exclusions
     }
 }
 
@@ -41,7 +47,8 @@ public enum FolderScanner {
             return FolderScan(
                 root: .folder(displayName(of: root), children),
                 urls: reader.urls.merging([FolderPath(): root]) { found, _ in found },
-                identifiers: reader.identifiers)
+                identifiers: reader.identifiers,
+                exclusions: exclusions(in: root))
         }
     }
 

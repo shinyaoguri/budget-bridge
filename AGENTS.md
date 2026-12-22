@@ -24,7 +24,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 ## 現状
 
 - 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリ。専用のデータベースは持たない ([ADR 0002](docs/decisions/0002-folders-as-the-only-record.md))
-- フォルダを変更する機能は、案件の作成・移動、内容の編集による改名、`メモ.txt` の保存
+- フォルダを変更する機能は、案件の作成・移動、内容の編集による改名、`メモ.txt` の保存、`はじめにお読みください.txt` にある対象外の一覧の変更
 - コードは 3 つに分ける。`Sources/BudgetBridgeCore/` は名前とメモの解釈と計算で、画面とファイルシステムに触れるコードを置かない。`Sources/BudgetBridgeFiles/` は実際のフォルダの読み取りと変更。`Sources/BudgetBridge/` は画面
 - アプリは `./scripts/build-app.sh` で `build/BudgetBridge.app` に組み立てる ([ADR 0007](docs/decisions/0007-swiftpm-app-without-sandbox.md))。ダミーのフォルダで試すときは `open build/BudgetBridge.app --args -rootPath <フォルダ>` とすると、選んである場所を変えずに開ける
 - 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト)。CI の `swift` も同じものを呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
@@ -33,7 +33,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 
 - 名前の規則の正本は [docs/folder-format.md](docs/folder-format.md)。`BudgetBridgeCore` の解釈を変えたら同じ PR で直す
 - フォルダを変更するコードは `FolderWriter` だけに置き、上書きと、中身のあるフォルダの削除をしない ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
-- `メモ.txt` の保存に `Data` の `.atomic` を使わない。Google Drive で別のファイルとして扱われるおそれがある ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
+- `メモ.txt` などの保存に `Data` の `.atomic` を使わない。Google Drive で別のファイルとして扱われるおそれがある ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
 - 案件の名前は `CaseName.standardFolderName` だけで作る。別の意味に読まれる形や隠しフォルダになる形を、ここで断っている
 - フォルダの読み取りと変更は、Google Drive の取得を待って長く止まることがある。画面のスレッドからも、Swift の並行処理のスレッドからも直接呼ばない
 - 数字の判定に `isNumber` や正規表現の `\d` を使わない。「万」や「一」にも当てはまる。`Character.isDigit` と `[0-9]` を使う

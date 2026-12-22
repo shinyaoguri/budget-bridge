@@ -14,6 +14,8 @@ final class LedgerStore {
     /// 一度も読めていなければ `nil`。読み直せなくなっても、前の結果を残す
     private(set) var ledger: Ledger?
     private(set) var urls: [FolderPath: URL] = [:]
+    /// 管理の対象にしないフォルダ。一度も読めていなければ `nil`
+    private(set) var exclusions: [FolderPath]?
     private(set) var isFetching = false
     /// ルートを読めないときの理由
     private(set) var failure: String?
@@ -75,6 +77,7 @@ final class LedgerStore {
         root = url
         ledger = nil
         urls = [:]
+        exclusions = nil
         failure = nil
         lastRead = nil
         problem = nil
@@ -108,7 +111,7 @@ final class LedgerStore {
         localReads += 1
 
         if case .success(let found) = local {
-            let ledger = Ledger.read(root: found.root)
+            let ledger = read(found)
             // 前に見えていた場所が一瞬「未取得」に戻らないよう、取得を待てるときは待つ
             let known = Set(self.ledger?.unread ?? [])
             if self.ledger == nil || isFetching || !unshownChanges.isEmpty
@@ -116,7 +119,7 @@ final class LedgerStore {
             {
                 show(ledger, of: found)
             }
-            if ledger.unread.isEmpty { return }
+            if ledger.unread.isEmpty, found.exclusions != nil { return }
         }
         guard !isFetching else { return }
 
@@ -128,7 +131,7 @@ final class LedgerStore {
         switch fetched {
         case .success(let found):
             if localReads == startedAt, changesBefore == changes {
-                show(Ledger.read(root: found.root), of: found)
+                show(read(found), of: found)
             } else {
                 // 待っている間に新しい状態を読んでいるので、古い結果で上書きしない
                 await refresh()
@@ -136,6 +139,14 @@ final class LedgerStore {
         case .failure(let error):
             failure = error.localizedDescription
         }
+    }
+
+    private func read(_ scan: FolderScan) -> Ledger {
+        // 読めなければ前の一覧を使う。それも無ければ、対象外のはずのものが混ざっているかもしれないと知らせる
+        let excluded = scan.exclusions ?? exclusions
+        var ledger = Ledger.read(root: scan.root, excluded: Set(excluded ?? []))
+        if excluded == nil { ledger.unread.append(FolderPath([ExclusionList.fileName])) }
+        return ledger
     }
 
     private func show(_ ledger: Ledger, of scan: FolderScan) {
@@ -146,6 +157,7 @@ final class LedgerStore {
         identifiers = scan.identifiers
         if self.ledger != ledger { self.ledger = ledger }
         if urls != scan.urls { urls = scan.urls }
+        if let found = scan.exclusions, exclusions != found { exclusions = found }
         // 別の案件に入力の途中なら、そのまま続けてもらう
         if let createdCase, edit?.hasUnsavedInput != true { open(createdCase) }
         createdCase = nil
@@ -346,12 +358,16 @@ struct FolderChange: Sendable {
         case create
         /// 作ったフォルダを、空のときだけ取り除く。元と先は同じ場所にする
         case removeEmpty
+        /// 管理の対象にしないフォルダの一覧に足す・一覧から外す。元と先はルートにする
+        case exclude, include
 
         var reversed: Operation {
             switch self {
             case .move, .rename: self
             case .create: .removeEmpty
             case .removeEmpty: .create
+            case .exclude: .include
+            case .include: .exclude
             }
         }
 
@@ -361,6 +377,7 @@ struct FolderChange: Sendable {
             case .move: "案件の移動"
             case .rename: "案件の名前の変更"
             case .create, .removeEmpty: "案件の作成"
+            case .exclude, .include: "対象外の変更"
             }
         }
     }
@@ -432,6 +449,15 @@ extension LedgerStore {
                 from: move.item, to: move.result))
     }
 
+    /// 管理の対象から外す・対象に戻す。フォルダには触れず、ルートの一覧だけを書き換える
+    func setExcluded(_ isExcluded: Bool, _ item: FolderPath) async {
+        guard let root else { return }
+        await run(
+            FolderChange(
+                operation: isExcluded ? .exclude : .include, source: root, destination: root, from: item,
+                to: item))
+    }
+
     /// 変更を行い、できたら取り消せるようにする
     @discardableResult
     private func run(_ change: FolderChange) async -> Bool {
@@ -462,6 +488,8 @@ extension LedgerStore {
             case .move, .rename: try moveFolder(change.source, change.destination)
             case .create: try FolderWriter.create(change.destination, memo: change.memo)
             case .removeEmpty: try FolderWriter.removeEmpty(change.source, memo: change.memo)
+            case .exclude: try FolderWriter.setExcluded(true, change.from, in: change.source)
+            case .include: try FolderWriter.setExcluded(false, change.from, in: change.source)
             }
         }
         pendingChanges -= 1

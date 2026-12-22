@@ -26,7 +26,7 @@ struct ContentView: View {
                 ContentUnavailableView {
                     Label("管理するフォルダを選んでください", systemImage: "folder")
                 } description: {
-                    Text("予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。フォルダが変わるのは、案件を作るか動かすか、内容を保存したときだけです。")
+                    Text("予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。中のものが変わるのは、案件を作るか動かすか、内容や対象外の一覧を保存したときだけです。")
                 } actions: {
                     Button("フォルダを選ぶ…") { isChoosingRoot = true }
                         .buttonStyle(.borderedProminent)
