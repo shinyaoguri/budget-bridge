@@ -16,6 +16,8 @@ struct CaseDetailView: View {
     var body: some View {
         Form {
             CaseEditSections(edit: edit, close: close)
+            // 見つからなくなっても、書きかけの文は写し取れるように残す
+            if !edit.isMissing || edit.memo.edit?.isDirty == true { MemoSection(edit: edit) }
             if !edit.isMissing {
                 Section {
                     LabeledContent("予算", value: card.budgetName)
@@ -36,6 +38,7 @@ struct CaseDetailView: View {
         }
         // 読み直すたびに、開いている案件の中も読み直す
         .task(id: Reading(url: url, at: store.lastRead)) { await readFiles() }
+        .task(id: Reading(url: url, at: store.lastRead)) { await store.readMemo() }
     }
 
     private struct Reading: Hashable {

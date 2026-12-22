@@ -8,6 +8,7 @@ import Observation
 final class LedgerStore {
     typealias Scan = @Sendable (_ root: URL, _ fetching: Bool) throws -> FolderScan
     typealias MoveFolder = @Sendable (_ source: URL, _ destination: URL) throws -> Void
+    typealias ReadMemo = @Sendable (_ folder: URL) throws -> MemoFile
 
     private(set) var root: URL?
     /// 一度も読めていなければ `nil`。読み直せなくなっても、前の結果を残す
@@ -19,6 +20,8 @@ final class LedgerStore {
     private(set) var lastRead: Date?
     /// 直前の操作ができなかった理由。次の操作ができるか、人が閉じるまで残す
     var problem: String?
+    /// 新しい案件に入れるメモ
+    private(set) var template = MemoTemplate.loading
     /// 詳細を開いている案件と、保存していない入力。移動や改名をしても追い続ける
     private(set) var edit: CaseEdit?
     /// 保存していない入力があるので、まだ応じていない選択
@@ -41,21 +44,28 @@ final class LedgerStore {
     @ObservationIgnored private var unshownChanges: [FolderChange] = []
     /// 作ったばかりで、読み直したら詳細を開く案件
     @ObservationIgnored private var createdCase: FolderPath?
+    /// メモを読んでいる途中の案件。取得を待っている間に、同じものを重ねて読まない
+    @ObservationIgnored private var memoReads: Set<URL> = []
+    /// メモの保存を始めたか終えた回数。保存より前に始めた読み取りの結果を捨てるために使う
+    @ObservationIgnored private var memoChanges = 0
     @ObservationIgnored private var undoTargets: [UndoTarget] = []
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let scan: Scan
     @ObservationIgnored private let moveFolder: MoveFolder
+    @ObservationIgnored private let readMemoFile: ReadMemo
 
     private static let rootKey = "rootPath"
 
     init(
         defaults: UserDefaults = .standard,
         scan: @escaping Scan = { try FolderScanner.scan($0, fetching: $1) },
-        moveFolder: @escaping MoveFolder = { try FolderWriter.move($0, to: $1) }
+        moveFolder: @escaping MoveFolder = { try FolderWriter.move($0, to: $1) },
+        readMemo: @escaping ReadMemo = { try FolderScanner.memo(in: $0) }
     ) {
         self.defaults = defaults
         self.scan = scan
         self.moveFolder = moveFolder
+        readMemoFile = readMemo
         root = defaults.string(forKey: Self.rootKey).map { URL(filePath: $0, directoryHint: .isDirectory) }
     }
 
@@ -68,6 +78,7 @@ final class LedgerStore {
         failure = nil
         lastRead = nil
         problem = nil
+        template = .loading
         edit = nil
         heldSelection = nil
         identifiers = [:]
@@ -136,7 +147,7 @@ final class LedgerStore {
         if self.ledger != ledger { self.ledger = ledger }
         if urls != scan.urls { urls = scan.urls }
         // 別の案件に入力の途中なら、そのまま続けてもらう
-        if let createdCase, edit?.isDirty != true { open(createdCase) }
+        if let createdCase, edit?.hasUnsavedInput != true { open(createdCase) }
         createdCase = nil
     }
 
@@ -152,14 +163,100 @@ final class LedgerStore {
         self.edit?.follow(found, folderID: found.flatMap { identifiers[$0.id] })
     }
 
-    /// 取得で長く止まることがあるので、Swift の並行処理が使うスレッドを塞がない
     private func run(_ root: URL, fetching: Bool) async -> Result<FolderScan, any Error> {
         let scan = scan
-        return await withCheckedContinuation { continuation in
-            Thread.detachNewThread {
-                continuation.resume(returning: Result { try scan(root, fetching) })
+        return await onOwnThread { try scan(root, fetching) }
+    }
+}
+
+/// 取得で長く止まることがあるので、Swift の並行処理が使うスレッドを塞がない
+private func onOwnThread<Value: Sendable>(
+    _ body: @escaping @Sendable () throws -> Value
+) async -> Result<Value, any Error> {
+    await withCheckedContinuation { continuation in
+        Thread.detachNewThread { continuation.resume(returning: Result { try body() }) }
+    }
+}
+
+/// 新しい案件に入れるメモの、読み取りの状態
+enum MemoTemplate: Equatable {
+    case loading
+    /// 置いていない
+    case none
+    case ready(Data)
+    /// 読めないので、メモなしで作る
+    case failed
+}
+
+extension LedgerStore {
+    /// 開いている案件のメモを読む。保存していない文は消さない
+    func readMemo() async {
+        guard let edit, !edit.isMissing, edit.memo.edit?.isSaving != true, let folder = urls[edit.card.id],
+            memoReads.insert(folder).inserted
+        else { return }
+        let changesBefore = memoChanges
+        let read = readMemoFile
+        let result = await onOwnThread { try read(folder) }
+        memoReads.remove(folder)
+        // 読んでいる間に保存した。古い中身と比べると、ほかで書き換えられたように見える
+        guard changesBefore == memoChanges else { return await readMemo() }
+        // 待っている間に、別の案件を開いたか、改名した
+        guard let now = self.edit, urls[now.card.id] == folder else { return }
+        updateEdit(now.id) {
+            switch result {
+            case .success(let found): $0.memo.follow(found)
+            case .failure(let error): $0.memo.fail(error.localizedDescription)
             }
         }
+    }
+
+    func saveMemo() async {
+        guard let edit, !edit.isMissing, !edit.isSaving, let memo = edit.memo.edit,
+            let text = memo.textToSave,
+            let folder = urls[edit.card.id]
+        else { return }
+        updateEdit(edit.id) { $0.memo.edit?.isSaving = true }
+        memoChanges += 1
+        // 移動や改名の途中で保存しないよう、同じ順番待ちに並ぶ
+        let previous = lastChange
+        let task = Task {
+            _ = await previous?.value
+            return await onOwnThread { try FolderWriter.saveMemo(text, in: folder, replacing: memo.base) }
+        }
+        lastChange = Task { (try? await task.value.get()) != nil }
+        let result = await task.value
+        memoChanges += 1
+        updateEdit(edit.id) { $0.memo.edit?.isSaving = false }
+        switch result {
+        case .success:
+            problem = nil
+            updateEdit(edit.id) { $0.memo.edit?.saved(text) }
+        case .failure(MemoWriteError.changed(.unsupported)):
+            problem = "メモが、ほかで UTF-8 ではない形に書き換えられたので、保存しませんでした。入力は残してあります"
+        case .failure(MemoWriteError.changed(let found)):
+            updateEdit(edit.id) { $0.memo.follow(found) }
+        case .failure(MemoWriteError.failed(let reason)):
+            problem = reason.memoMessage
+        case .failure(let error):
+            problem = error.localizedDescription
+        }
+        // 新しくできたメモを、中の書類にも出す
+        Task { await refresh() }
+    }
+
+    /// 新しい案件に入れるひな形を読む
+    func readTemplate() async {
+        guard let root else { return }
+        let current = generation
+        template = .loading
+        let result = await onOwnThread { try FolderScanner.memoTemplate(in: root) }
+        guard current == generation else { return }
+        template =
+            switch result {
+            case .success(let data?): .ready(data)
+            case .success(nil): .none
+            case .failure: .failed
+            }
     }
 }
 
@@ -175,7 +272,11 @@ extension LedgerStore {
         get { edit?.card.id }
         set {
             guard newValue != selectedCase else { return }
-            if edit?.isDirty == true { heldSelection = HeldSelection(item: newValue) } else { open(newValue) }
+            if edit?.hasUnsavedInput == true {
+                heldSelection = HeldSelection(item: newValue)
+            } else {
+                open(newValue)
+            }
         }
     }
 
@@ -258,10 +359,13 @@ struct FolderChange: Sendable {
     let destination: URL
     let from: FolderPath
     let to: FolderPath
+    /// 作るときに入れる `メモ.txt` の中身
+    var memo: Data?
 
     var reversed: FolderChange {
         FolderChange(
-            operation: operation.reversed, source: destination, destination: source, from: to, to: from)
+            operation: operation.reversed, source: destination, destination: source, from: to, to: from,
+            memo: memo)
     }
 }
 
@@ -284,8 +388,10 @@ extension LedgerStore {
             return false
         }
         let folder = FolderWriter.child(of: stage, named: name)
+        let memo: Data? = if case .ready(let data) = template { data } else { nil }
         return await run(
-            FolderChange(operation: .create, source: folder, destination: folder, from: path, to: path))
+            FolderChange(
+                operation: .create, source: folder, destination: folder, from: path, to: path, memo: memo))
     }
 
     /// 案件を、ある予算の、ある列の段階へ移す
@@ -340,16 +446,11 @@ extension LedgerStore {
     private func perform(_ change: FolderChange) async -> Bool {
         let current = generation
         let moveFolder = moveFolder
-        let result: Result<Void, any Error> = await withCheckedContinuation { continuation in
-            Thread.detachNewThread {
-                continuation.resume(
-                    returning: Result {
-                        switch change.operation {
-                        case .move, .rename: try moveFolder(change.source, change.destination)
-                        case .create: try FolderWriter.create(change.destination)
-                        case .removeEmpty: try FolderWriter.removeEmpty(change.source)
-                        }
-                    })
+        let result = await onOwnThread {
+            switch change.operation {
+            case .move, .rename: try moveFolder(change.source, change.destination)
+            case .create: try FolderWriter.create(change.destination, memo: change.memo)
+            case .removeEmpty: try FolderWriter.removeEmpty(change.source, memo: change.memo)
             }
         }
         pendingChanges -= 1

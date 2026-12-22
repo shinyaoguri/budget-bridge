@@ -11,6 +11,8 @@ public struct CaseEdit: Identifiable, Sendable {
     /// ディスク上でのフォルダの番号。名前が変わっても同じ
     public private(set) var folderID: UInt64?
     public var draft: CaseDraft
+    /// 案件の中の `メモ.txt`。一覧や残額とは別に、開いた後で読む
+    public var memo = MemoState.loading
     /// 保存を始めてから、結果を読み直すまで
     public var isSaving = false
     /// 編集中に、ほかで名前が変わった。どうするかを人が選ぶまで保存しない
@@ -28,6 +30,9 @@ public struct CaseEdit: Identifiable, Sendable {
 
     /// 保存していない変更があるか。書き方が違うだけで、同じ名前になるものは数えない
     public var isDirty: Bool { draft != original && (try? draft.folderName()) != card.folderName }
+
+    /// 名前とメモのどちらかに、保存していない入力があるか
+    public var hasUnsavedInput: Bool { isDirty || memo.edit?.isDirty == true }
 
     /// 保存するときの新しい名前。まだ保存できなければ `nil`
     public var nameToSave: String? {
@@ -68,6 +73,12 @@ public struct CaseEdit: Identifiable, Sendable {
     public mutating func discardDraft() {
         draft = original
         isRenamedElsewhere = false
+    }
+
+    /// メモも含めて、保存していない入力をすべて捨てる
+    public mutating func discardAll() {
+        discardDraft()
+        memo.edit?.discardDraft()
     }
 }
 

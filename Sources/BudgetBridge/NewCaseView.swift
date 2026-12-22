@@ -45,6 +45,7 @@ struct NewCaseView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("できあがるフォルダ名").font(.headline)
                 result
+                templateNote.font(.callout)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding([.horizontal, .top], 20)
@@ -61,6 +62,7 @@ struct NewCaseView: View {
         }
         .frame(width: 480, height: 620)
         .onChange(of: new.draft) { failure = nil }
+        .task { await store.readTemplate() }
     }
 
     @ViewBuilder private var result: some View {
@@ -77,6 +79,17 @@ struct NewCaseView: View {
             Button("件名を「\(title)」にする") { new.draft.title = title }
         }
         if let failure { Label(failure, systemImage: "xmark.octagon.fill").foregroundStyle(.red) }
+    }
+
+    @ViewBuilder private var templateNote: some View {
+        switch store.template {
+        case .none: EmptyView()
+        case .loading: Text("メモのひな形を確かめています…").foregroundStyle(.secondary)
+        case .ready: Text("「\(Memo.templateFileName)」の内容をメモに入れます").foregroundStyle(.secondary)
+        case .failed:
+            Label("メモのひな形を読めないので、メモなしで作ります", systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+        }
     }
 
     /// 選んだ予算の段階。番号の順
