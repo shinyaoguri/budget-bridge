@@ -1,0 +1,18 @@
+# 秘密情報・ローカル設定
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# エージェントのローカル状態
+.claude/settings.local.json
+.claude/worktrees/
+
+# OS・エディタ
+.DS_Store
+*.swp
+
+# ログ・一時ファイル
+*.log
+tmp/
