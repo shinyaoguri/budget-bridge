@@ -27,7 +27,8 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - フォルダを変更する機能は、案件の作成・移動、内容の編集による改名、`メモ.txt` の保存、`はじめにお読みください.txt` にある対象外の一覧の変更
 - コードは 3 つに分ける。`Sources/BudgetBridgeCore/` は名前とメモの解釈と計算で、画面とファイルシステムに触れるコードを置かない。`Sources/BudgetBridgeFiles/` は実際のフォルダの読み取りと変更。`Sources/BudgetBridge/` は画面
 - アプリは `./scripts/build-app.sh` で `build/BudgetBridge.app` に組み立てる ([ADR 0007](docs/decisions/0007-swiftpm-app-without-sandbox.md))。ダミーのフォルダで試すときは `open build/BudgetBridge.app --args -rootPath <フォルダ>` とすると、選んである場所を変えずに開ける
-- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト)。CI の `swift` も同じものを呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
+- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト)。CI の `swift` は、これと `./scripts/build-app.sh` を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
+- 機能を足す・変える PR には、その振る舞いのテストを含める。失敗する場合か境界の値を 1 つ以上入れ、実装を一時的に壊してテストが落ちることを確かめる。画面の部品 (View) は自動ではほとんどテストしていないので、処理は `LedgerStore` か `BudgetBridgeCore` に置いてテストし、画面で確かめたことと確かめていないことを PR の「確認方法」に書く
 
 ## 非自明な注意
 
