@@ -11,11 +11,12 @@ struct BoardView: View {
     @Binding var selectedCase: FolderPath?
     /// この列に新しい案件を作る
     let create: (Board.Column.ID) -> Void
+    let createBudget: () -> Void
     @State private var opened: Set<Board.Column.ID> = []
 
     var body: some View {
         if board.columns.isEmpty {
-            EmptyBoardView(hasUnread: hasUnread)
+            EmptyBoardView(hasUnread: hasUnread, createBudget: createBudget)
         } else {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 12) {
@@ -61,20 +62,26 @@ struct BoardView: View {
 /// 列が 1 つも無いときの案内
 struct EmptyBoardView: View {
     let hasUnread: Bool
+    var createBudget: () -> Void = {}
 
     var title: String { hasUnread ? "まだ取得できていないフォルダがあります" : "段階のフォルダが見つかりません" }
 
     var explanation: String {
         hasUnread
             ? "取得が終わると、ここに段階が並びます。上の「未取得」を押すと、どのフォルダかが分かります。"
-            : "予算のフォルダの中に「10_検討中」「20_発注済」「80_完了」のようなフォルダを作ると、ここに並びます。"
+            : "予算を作ると、「10_検討中」「20_発注済」「80_完了」のような段階のフォルダもでき、ここに並びます。Finder で作ったものも読めます。"
     }
 
     var body: some View {
-        ContentUnavailableView(
-            title, systemImage: hasUnread ? "icloud.and.arrow.down" : "rectangle.split.3x1",
-            description: Text(explanation)
-        )
+        ContentUnavailableView {
+            Label(title, systemImage: hasUnread ? "icloud.and.arrow.down" : "rectangle.split.3x1")
+        } description: {
+            Text(explanation)
+        } actions: {
+            if !hasUnread {
+                Button("予算を作る…", action: createBudget).buttonStyle(.borderedProminent)
+            }
+        }
         // 広げないと、上の帯ごと画面の中ほどへ寄せられる
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

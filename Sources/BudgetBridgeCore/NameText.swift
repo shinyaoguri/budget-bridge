@@ -17,6 +17,12 @@ enum NameText {
             .filter { !$0.isEmpty }
     }
 
+    /// フォルダ名に使えない文字があるか。`:` は Finder で `/` と見える文字。改行などは見えないまま名前に残る
+    static func hasUnusableCharacter(_ name: String) -> Bool {
+        let unusable = CharacterSet.controlCharacters.union(.newlines).union([":"])
+        return name.rangeOfCharacter(from: unusable) != nil
+    }
+
     /// 最初の空白で 2 つに分ける。空白が無ければ `nil`
     static func splitFirstWord(_ text: String) -> (word: String, rest: String)? {
         guard let space = text.firstIndex(where: \.isWhitespace) else { return nil }

@@ -8,6 +8,7 @@ struct BudgetBridgeApp: App {
     @State private var isChoosingRoot = false
     @State private var selection: BudgetSelection? = .all
     @State private var newCase: NewCase?
+    @State private var newBudget: NewBudget?
 
     init() {
         let store = LedgerStore()
@@ -15,11 +16,16 @@ struct BudgetBridgeApp: App {
         delegate.store = store
     }
 
+    private var isShowingSheet: Bool { newCase != nil || newBudget != nil }
+
     var body: some Scene {
         Window("BudgetBridge", id: "main") {
-            ContentView(isChoosingRoot: $isChoosingRoot, selection: $selection, newCase: $newCase)
-                .environment(store)
-                .frame(minWidth: 900, minHeight: 500)
+            ContentView(
+                isChoosingRoot: $isChoosingRoot, selection: $selection, newCase: $newCase,
+                newBudget: $newBudget
+            )
+            .environment(store)
+            .frame(minWidth: 900, minHeight: 500)
         }
         .defaultSize(width: 1280, height: 760)
         .commands {
@@ -29,7 +35,13 @@ struct BudgetBridgeApp: App {
                 }
                 .keyboardShortcut("n")
                 .disabled(
-                    store.ledger?.budgets.isEmpty != false || newCase != nil || store.heldSelection != nil)
+                    store.ledger?.budgets.isEmpty != false || isShowingSheet || store.heldSelection != nil)
+                Button("新しい予算…") {
+                    if let ledger = store.ledger {
+                        newBudget = NewBudget(in: ledger, like: selection?.budget, today: .today)
+                    }
+                }
+                .disabled(store.ledger == nil || isShowingSheet || store.heldSelection != nil)
                 Button("管理するフォルダを選ぶ…") { isChoosingRoot = true }
                     .keyboardShortcut("o")
             }

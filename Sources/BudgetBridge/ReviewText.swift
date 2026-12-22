@@ -82,12 +82,22 @@ extension FolderWriteError {
             case .move: "移しませんでした"
             case .rename: "名前を変えませんでした"
             case .create: "作りませんでした"
-            case .removeEmpty: "作成を取り消しませんでした"
+            case .createBudget: "予算を作りませんでした"
+            case .removeEmpty, .discardBudget: "作成を取り消しませんでした"
             case .exclude: "対象外にしませんでした"
             case .include: "対象に戻しませんでした"
             }
         if [.exclude, .include].contains(operation), self == .sourceMissing || self == .destinationMissing {
             return "管理するフォルダが見つからないので、\(kept)"
+        }
+        if [.createBudget, .discardBudget].contains(operation) {
+            switch self {
+            case .nameTaken: return "同じ名前のフォルダがあるので、\(kept)"
+            case .sourceMissing: return "作ったフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
+            case .destinationMissing: return "作る場所のフォルダが見つからないので、\(kept)"
+            case .notEmpty: return "作ったフォルダの中が、作ったときと違うので、\(kept)"
+            default: break
+            }
         }
         let isMove = operation == .move
         return switch self {
@@ -129,6 +139,28 @@ extension NewCaseProblem {
         case .noStage: "段階を選んでください"
         case .draft(let problem): problem.message
         case .nameTaken(let path): "同じ名前の案件が「\(path.parent)」にあります。件名を変えてください"
+        }
+    }
+}
+
+extension NewBudgetProblem {
+    /// 間違いではなく、まだ入れていないだけか
+    var isUnfilled: Bool { self == .missingName }
+
+    /// 何をすれば作れるか
+    var message: String {
+        switch self {
+        case .missingName: "予算の名前を入力してください"
+        case .unreadableAmount: "金額は「120万円」や「1200000円」のように入力してください"
+        case .unreadableStage(let name): "段階「\(name)」は「10_検討中」のように、10〜99 の番号と名前にしてください"
+        case .repeatedStage(let name): "段階「\(name)」が 2 つあります"
+        case .tooFewStages: "段階は 2 つ以上必要です"
+        case .noCompletedStage: "完了を表す段階 (80〜89 番) を 1 つ以上入れてください"
+        case .hiddenName: "「.」で始まる名前は使えません。フォルダが隠れてしまいます"
+        case .unusableCharacter: "「:」や改行は、フォルダ名に使えません"
+        case .nameTaken(let path): "「\(path)」は、すでにあります"
+        case .excluded: "この場所は管理の対象から外してあります。名前を変えるか、対象に戻してください"
+        case .misread: "このままでは、入力したとおりの予算として読まれません。まとまりや予算の名前から、金額や番号を外してください"
         }
     }
 }
