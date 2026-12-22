@@ -19,6 +19,10 @@
 
 請求書や領収書 1 枚につきフォルダを 1 つ作り、手続きが進んだら次の段階のフォルダへ移します。残額は、予算と案件の名前に書いた金額から計算します。詳しい規則は [docs/folder-format.md](docs/folder-format.md) にあります。
 
+## 入れ方
+
+[Release](https://github.com/shinyaoguri/budget-bridge/releases) から `BudgetBridge-*.zip` をダウンロードして開き、`BudgetBridge.app` を「アプリケーション」へ移します。macOS 26 以上の Apple Silicon の Mac で動きます。新しい版は週 1 回、変更があったときに出ます。
+
 ## 開発
 
 macOS 26 以上と Xcode 26 以上が必要です。
@@ -51,6 +55,7 @@ swift run -c release measure-documents <管理しているフォルダ>
 | [Sources/BudgetBridgeDocuments/](Sources/BudgetBridgeDocuments/) | PDF の文字の読み取りと件名の案 (実験中。アプリにはまだ入れていない) |
 | [Sources/MeasureDocuments/](Sources/MeasureDocuments/) | 読み取りの精度を測るコマンド |
 | [docs/folder-format.md](docs/folder-format.md) | 置き方・名前・メモの規則の正本 |
+| [docs/releasing.md](docs/releasing.md) | リリースの手順と、鍵の登録 |
 | [AGENTS.md](AGENTS.md) | 開発規約の正本 (`CLAUDE.md` はこれを取り込むだけ) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 変更の出し方 |
 | [docs/decisions/](docs/decisions/) | 設計判断の記録 (ADR) |

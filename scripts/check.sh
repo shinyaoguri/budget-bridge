@@ -6,5 +6,8 @@ cd "$(dirname "$0")/.."
 echo "== 整形の検査"
 swift format lint --strict --recursive Package.swift Sources Tests
 
+echo "== リリースの版とノートのテスト"
+./scripts/tests/release_test.sh
+
 echo "== ビルドとテスト"
 swift test

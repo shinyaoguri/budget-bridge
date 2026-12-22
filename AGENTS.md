@@ -28,7 +28,8 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - アプリのコードは 3 つに分ける。`Sources/BudgetBridgeCore/` は名前とメモの解釈と計算で、画面とファイルシステムに触れるコードを置かない。`Sources/BudgetBridgeFiles/` は実際のフォルダの読み取りと変更。`Sources/BudgetBridge/` は画面
 - 書類の読み取りは、アプリに入れる前に精度を測っている段階 ([#27](https://github.com/shinyaoguri/budget-bridge/issues/27))。`Sources/BudgetBridgeDocuments/` が PDF の文字と件名の案、`Sources/MeasureDocuments/` が精度を測るコマンド。金額・日付・種類を探す規則は `BudgetBridgeCore` の `DocumentFacts`
 - アプリは `./scripts/build-app.sh` で `build/BudgetBridge.app` に組み立てる ([ADR 0007](docs/decisions/0007-swiftpm-app-without-sandbox.md))。ダミーのフォルダで試すときは `open build/BudgetBridge.app --args -rootPath <フォルダ>` とすると、選んである場所を変えずに開ける
-- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト)。CI の `swift` は、これと `./scripts/build-app.sh` を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
+- リリースは週 1 回 `release.yml` が行う。版はタグだけで持ち、次の版とノートは PR タイトルの型から決まる ([ADR 0032](docs/decisions/0032-weekly-release.md)、手順は [docs/releasing.md](docs/releasing.md))
+- 検証は `./scripts/check.sh` (整形の検査・リリースのスクリプトのテスト・ビルド・テスト)。CI の `swift` は、これと `./scripts/build-app.sh` を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
 - 機能を足す・変える PR には、その振る舞いのテストを含める。失敗する場合か境界の値を 1 つ以上入れ、実装を一時的に壊してテストが落ちることを確かめる。画面の部品 (View) は自動ではほとんどテストしていないので、処理は `LedgerStore` か `BudgetBridgeCore` に置いてテストし、画面で確かめたことと確かめていないことを PR の「確認方法」に書く
 
 ## 非自明な注意

@@ -4,6 +4,8 @@
 !.env.example
 *.pem
 *.key
+*.p12
+*.p8
 
 # エージェントのローカル状態
 .claude/settings.local.json
