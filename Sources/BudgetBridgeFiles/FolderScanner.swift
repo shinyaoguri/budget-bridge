@@ -6,10 +6,13 @@ public struct FolderScan: Sendable {
     public let root: FolderNode
     /// 木の中の位置から、実際の場所を引く表。名前の文字をそろえてあるので、位置から場所を組み立て直さない
     public let urls: [FolderPath: URL]
+    /// ディスク上での番号。名前や場所が変わっても同じなので、ほかで改名されたフォルダを追える
+    public let identifiers: [FolderPath: UInt64]
 
-    public init(root: FolderNode, urls: [FolderPath: URL]) {
+    public init(root: FolderNode, urls: [FolderPath: URL], identifiers: [FolderPath: UInt64] = [:]) {
         self.root = root
         self.urls = urls
+        self.identifiers = identifiers
     }
 }
 
@@ -37,7 +40,8 @@ public enum FolderScanner {
             let children = try reader.children(of: root, at: FolderPath())
             return FolderScan(
                 root: .folder(displayName(of: root), children),
-                urls: reader.urls.merging([FolderPath(): root]) { found, _ in found })
+                urls: reader.urls.merging([FolderPath(): root]) { found, _ in found },
+                identifiers: reader.identifiers)
         }
     }
 
@@ -52,16 +56,21 @@ public enum FolderScanner {
         let url: URL
         let name: String
         let kind: Kind
+        let identifier: UInt64?
     }
 
     fileprivate static func entries(of folder: URL) throws -> [Entry] {
-        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey]
+        let keys: Set<URLResourceKey> = [
+            .isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .fileIdentifierKey,
+        ]
         return try FileManager.default
             .contentsOfDirectory(
                 at: folder, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles
             )
             .map { url in
-                Entry(url: url, name: displayName(of: url), kind: kind(of: url, keys: keys))
+                Entry(
+                    url: url, name: displayName(of: url), kind: kind(of: url, keys: keys),
+                    identifier: try? url.resourceValues(forKeys: keys).fileIdentifier)
             }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
@@ -97,6 +106,7 @@ public enum FolderScanner {
 
 private struct TreeReader {
     var urls: [FolderPath: URL] = [:]
+    var identifiers: [FolderPath: UInt64] = [:]
 
     /// 段階を探す範囲に加えて、番号を付け忘れた段階の中の案件が持つ書類までを見る
     private static let maxDepth = Ledger.maxDepth + 2
@@ -107,6 +117,7 @@ private struct TreeReader {
         for entry in try FolderScanner.entries(of: folder) {
             let child = FolderPath(path.components + [entry.name])
             urls[child] = entry.url
+            identifiers[child] = entry.identifier
             nodes.append(node(for: entry, at: child, inStage: inStage))
         }
         return nodes

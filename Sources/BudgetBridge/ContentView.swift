@@ -20,7 +20,7 @@ struct ContentView: View {
                 ContentUnavailableView {
                     Label("管理するフォルダを選んでください", systemImage: "folder")
                 } description: {
-                    Text("予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。フォルダが変わるのは、案件を動かしたときだけです。")
+                    Text("予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。フォルダが変わるのは、案件を動かすか、内容を保存したときだけです。")
                 } actions: {
                     Button("フォルダを選ぶ…") { isChoosingRoot = true }
                         .buttonStyle(.borderedProminent)
@@ -85,11 +85,20 @@ struct ContentView: View {
                 Button("読み直す", systemImage: "arrow.clockwise") { Task { await store.refresh() } }
             }
         }
-        .inspector(isPresented: .constant(selectedItem != nil)) {
-            if let selectedItem {
-                CaseDetailView(card: selectedItem) { store.selectedCase = nil }
-                    .inspectorColumnWidth(min: 260, ideal: 310, max: 460)
+        .inspector(isPresented: .constant(shownEdit != nil)) {
+            if let shownEdit {
+                CaseDetailView(edit: shownEdit) { store.selectedCase = nil }
+                    .id(shownEdit.id)
+                    .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
             }
+        }
+        .confirmationDialog(
+            "保存していない入力があります", isPresented: isHoldingSelection, presenting: store.heldSelection
+        ) { _ in
+            Button("入力を捨てる", role: .destructive) { store.discardAndSelect() }
+            Button("編集を続ける", role: .cancel) { store.keepEditing() }
+        } message: { _ in
+            Text("「\(store.edit?.card.folderName ?? "")」に入力した内容は、フォルダの名前にまだ反映していません。")
         }
     }
 
@@ -103,11 +112,15 @@ struct ContentView: View {
 
     private func budgets(in ledger: Ledger) -> [Budget] { selectedBudget.map { [$0] } ?? ledger.budgets }
 
-    private var selectedItem: Board.Card? {
-        guard let selectedCase = store.selectedCase, let ledger = store.ledger else { return nil }
-        return Board(budgets: budgets(in: ledger)).columns.lazy.flatMap(\.cards).first {
-            $0.id == selectedCase
-        }
+    /// 詳細に出す案件。保存していない入力があれば、選んだ予算の外へ動いても、見つからなくなっても出し続ける
+    private var shownEdit: CaseEdit? {
+        guard let edit = store.edit else { return nil }
+        let isInScope = selectedBudget.map { $0.path == edit.card.budgetPath } ?? true
+        return edit.isDirty || (isInScope && !edit.isMissing) ? edit : nil
+    }
+
+    private var isHoldingSelection: Binding<Bool> {
+        Binding(get: { store.heldSelection != nil }, set: { if !$0 { store.keepEditing() } })
     }
 
     private var title: String { selectedBudget?.name ?? "すべての予算" }

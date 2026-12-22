@@ -92,4 +92,25 @@ import Testing
             try manager.contentsOfDirectory(atPath: root.appending(path: "10_検討中").path)
                 == ["Acme 電球_500円"])
     }
+
+    @Test("画面に出る名前から、ディスク上の場所を決める")
+    func renamed() throws {
+        let source = try item("10_検討中/電球_500円")
+        let destination = FolderWriter.renamed(source, to: "A4/B5 用紙_500円")
+        try FolderWriter.move(source, to: destination)
+        #expect(
+            try manager.contentsOfDirectory(atPath: root.appending(path: "10_検討中").path)
+                == ["A4:B5 用紙_500円"])
+    }
+
+    @Test("長すぎる名前は、何も変えずに断る")
+    func nameTooLong() throws {
+        let source = try item("10_検討中/電球_500円")
+        let before = try snapshot()
+        #expect(throws: FolderWriteError.nameTooLong) {
+            try FolderWriter.move(
+                source, to: FolderWriter.renamed(source, to: String(repeating: "あ", count: 300)))
+        }
+        #expect(try snapshot() == before)
+    }
 }

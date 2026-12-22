@@ -66,14 +66,65 @@ extension MoveProblem {
 }
 
 extension FolderWriteError {
+    func message(for operation: FolderChange.Operation) -> String {
+        let isMove = operation == .move
+        let kept = isMove ? "移しませんでした" : "名前を変えませんでした"
+        return switch self {
+        case .nameTaken: "\(isMove ? "移動先" : "同じ段階")に同じ名前の案件があるので、\(kept)"
+        case .sourceMissing: "案件のフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
+        case .destinationMissing: "移動先の段階のフォルダが見つからないので、\(kept)"
+        case .notPermitted: "変更する権限が無いので、\(kept)"
+        case .notDownloaded: "\(isMove ? "移動先" : "フォルダ")を取得できないので、\(kept)。接続を確かめてください"
+        case .nameTooLong: "名前が長すぎるので、\(kept)"
+        case .other(let reason): "\(kept): \(reason)"
+        }
+    }
+}
+
+extension CaseDraftProblem {
+    /// 何を直せば保存できるか
     var message: String {
         switch self {
-        case .nameTaken: "移動先に同じ名前の案件があるので、移しませんでした"
-        case .sourceMissing: "案件のフォルダが見つからないので、移しませんでした。ほかで動かされたかもしれません"
-        case .destinationMissing: "移動先の段階のフォルダが見つからないので、移しませんでした"
-        case .notPermitted: "変更する権限が無いので、移しませんでした"
-        case .notDownloaded: "移動先を取得できないので、移しませんでした。接続を確かめてください"
-        case .other(let reason): "移せませんでした: \(reason)"
+        case .undecidedCopy: "複製されたものでなければ、「複製ではない」を選んでください"
+        case .undecidedAmount: "どの金額にするかを選ぶか、金額を入力してください"
+        case .undecidedForeignAmount: "どの外貨にするかを選ぶか、外貨を入力してください"
+        case .unreadableDate: "日付は「2026-12-22」のように入力してください"
+        case .impossibleDate: "暦に無い日付です"
+        case .unreadableAmount: "金額は「12800円」や「15000円+500円」のように入力してください"
+        case .unreadableForeignAmount: "外貨は「$120」や「99EUR」のように入力してください"
+        case .name(let problem): problem.message
         }
+    }
+}
+
+extension CaseNameProblem {
+    var message: String {
+        switch self {
+        case .missingTitle: "件名を入力してください"
+        case .hiddenTitle: "「.」で始まる件名は使えません。フォルダが隠れて、一覧から消えてしまいます"
+        case .unusableCharacter: "「:」や改行は、フォルダ名に使えません"
+        case .misread(let reading): Self.explain(reading)
+        }
+    }
+
+    /// 読み直すとどうなるか
+    private static func explain(_ reading: CaseName.Reading) -> String {
+        let issues = reading.issues.filter { $0 != .missingTitle }.map(\.message)
+        return issues.isEmpty
+            ? "このままでは、後で\(reading.name.summary)と読まれてしまいます。件名やラベルを書き換えてください"
+            : issues.joined(separator: "。") + "。件名を書き換えると保存できます"
+    }
+}
+
+extension CaseName {
+    /// 読み取った内容を 1 行にしたもの
+    fileprivate var summary: String {
+        var parts: [String] = []
+        if let date { parts.append("日付 \(date.text)") }
+        if !title.isEmpty { parts.append("件名「\(title)」") }
+        if let foreignAmount { parts.append("外貨 \(foreignAmount.text)") }
+        if let amount { parts.append("金額 \(amount.display)") }
+        if !labels.isEmpty { parts.append(labels.map { "#\($0)" }.joined(separator: " ")) }
+        return parts.joined(separator: "、")
     }
 }

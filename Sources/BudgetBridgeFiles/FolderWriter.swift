@@ -11,6 +11,7 @@ public enum FolderWriteError: Error, Hashable, Sendable {
     case notPermitted
     /// 手元に無く、取得もできない
     case notDownloaded
+    case nameTooLong
     case other(String)
 }
 
@@ -18,6 +19,12 @@ public enum FolderWriteError: Error, Hashable, Sendable {
 ///
 /// 上書きも削除もしない。終わるまで戻らないので、画面のスレッドから呼ばない。
 public enum FolderWriter {
+    /// 同じ場所で、画面に出る名前だけを変えたときの場所。Finder で `/` と見える文字は、ディスク上では `:` にする
+    public static func renamed(_ folder: URL, to name: String) -> URL {
+        folder.deletingLastPathComponent().appending(
+            component: name.replacingOccurrences(of: "/", with: ":"), directoryHint: .isDirectory)
+    }
+
     /// フォルダを移す・改名する。移動先に同じ名前があれば、何も変えずに失敗する。
     ///
     /// 改名 1 回で済ませるので、途中で止まって半端に残ることがない。
@@ -50,6 +57,7 @@ public enum FolderWriter {
             return lstat(source.path, &found) == 0 ? .destinationMissing : .sourceMissing
         case EACCES, EPERM, EROFS: return .notPermitted
         case EDEADLK: return .notDownloaded
+        case ENAMETOOLONG: return .nameTooLong
         default: return .other(String(cString: strerror(code)))
         }
     }

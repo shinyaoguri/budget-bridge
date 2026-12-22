@@ -19,11 +19,14 @@ final class LedgerStore {
     private(set) var lastRead: Date?
     /// 直前の操作ができなかった理由。次の操作ができるか、人が閉じるまで残す
     var problem: String?
-    /// 詳細を開いている案件。移したら、移した先を追う
-    var selectedCase: FolderPath?
-    /// 移動を取り消すための記録先。ウィンドウが持つものを使う
+    /// 詳細を開いている案件と、保存していない入力。移動や改名をしても追い続ける
+    private(set) var edit: CaseEdit?
+    /// 保存していない入力があるので、まだ応じていない選択
+    private(set) var heldSelection: HeldSelection?
+    /// 移動と改名を取り消すための記録先。ウィンドウが持つものを使う
     @ObservationIgnored weak var undoManager: UndoManager?
 
+    @ObservationIgnored private var identifiers: [FolderPath: UInt64] = [:]
     @ObservationIgnored private var isReadingLocal = false
     /// ルートを選び直したら増やし、前のルートの読み取り結果を捨てる
     @ObservationIgnored private var generation = 0
@@ -63,7 +66,9 @@ final class LedgerStore {
         failure = nil
         lastRead = nil
         problem = nil
-        selectedCase = nil
+        edit = nil
+        heldSelection = nil
+        identifiers = [:]
         unshownChanges = []
         for target in undoTargets { undoManager?.removeAllActions(withTarget: target) }
         undoTargets = []
@@ -95,7 +100,7 @@ final class LedgerStore {
             if self.ledger == nil || isFetching || !unshownChanges.isEmpty
                 || known.isSuperset(of: ledger.unread)
             {
-                show(ledger, urls: found.urls)
+                show(ledger, of: found)
             }
             if ledger.unread.isEmpty { return }
         }
@@ -109,7 +114,7 @@ final class LedgerStore {
         switch fetched {
         case .success(let found):
             if localReads == startedAt, changesBefore == changes {
-                show(Ledger.read(root: found.root), urls: found.urls)
+                show(Ledger.read(root: found.root), of: found)
             } else {
                 // 待っている間に新しい状態を読んでいるので、古い結果で上書きしない
                 await refresh()
@@ -119,13 +124,26 @@ final class LedgerStore {
         }
     }
 
-    private func show(_ ledger: Ledger, urls: [FolderPath: URL]) {
+    private func show(_ ledger: Ledger, of scan: FolderScan) {
         failure = nil
         lastRead = .now
-        for change in unshownChanges where selectedCase == change.from { selectedCase = change.to }
+        followEdit(in: ledger, identifiers: scan.identifiers)
         unshownChanges = []
+        identifiers = scan.identifiers
         if self.ledger != ledger { self.ledger = ledger }
-        if self.urls != urls { self.urls = urls }
+        if urls != scan.urls { urls = scan.urls }
+    }
+
+    private func followEdit(in ledger: Ledger, identifiers: [FolderPath: UInt64]) {
+        guard let edit else { return }
+        var path = edit.card.id
+        for change in unshownChanges where path == change.from { path = change.to }
+        let cards = ledger.cards
+        // 同じ名前の別のフォルダに入れ替わっていることもあるので、番号で先に探す
+        let found =
+            edit.folderID.flatMap { id in cards.first { identifiers[$0.id] == id } }
+            ?? cards.first { $0.id == path }
+        self.edit?.follow(found, folderID: found.flatMap { identifiers[$0.id] })
     }
 
     /// 取得で長く止まることがあるので、Swift の並行処理が使うスレッドを塞がない
@@ -139,15 +157,82 @@ final class LedgerStore {
     }
 }
 
-/// フォルダを 1 つ動かした記録。取り消すときは逆向きに使う
+/// 保存していない入力を捨ててよいと決まったら、次に開く案件
+struct HeldSelection: Hashable {
+    /// `nil` なら詳細を閉じる
+    let item: FolderPath?
+}
+
+extension LedgerStore {
+    /// 詳細を開いている案件。保存していない入力があれば、変える前に確かめる
+    var selectedCase: FolderPath? {
+        get { edit?.card.id }
+        set {
+            guard newValue != selectedCase else { return }
+            if edit?.isDirty == true { heldSelection = HeldSelection(item: newValue) } else { open(newValue) }
+        }
+    }
+
+    private func open(_ item: FolderPath?) {
+        edit = ledger?.cards.first { $0.id == item }.map { CaseEdit(card: $0, folderID: identifiers[$0.id]) }
+    }
+
+    /// 入力を捨てて、待たせていた選択に応じる
+    func discardAndSelect() {
+        guard let heldSelection else { return }
+        self.heldSelection = nil
+        open(heldSelection.item)
+    }
+
+    func keepEditing() { heldSelection = nil }
+
+    /// - Parameter id: 入力を受けた画面が開いている編集。もう別の案件を開いていれば、何もしない
+    func updateEdit(_ id: CaseEdit.ID, _ change: (inout CaseEdit) -> Void) {
+        guard edit?.id == id else { return }
+        change(&edit!)
+    }
+
+    /// 入力した内容で、案件のフォルダ名を変える
+    func save() async {
+        guard let edit, let name = edit.nameToSave else { return }
+        await rename(edit, to: name)
+    }
+
+    /// 内容は変えずに、名前の書き方だけを標準の形に直す
+    func tidy() async {
+        guard let edit, let name = edit.tidiedName else { return }
+        await rename(edit, to: name)
+    }
+
+    private func rename(_ edit: CaseEdit, to name: String) async {
+        let path = edit.card.id
+        guard let source = urls[path] else {
+            problem = FolderWriteError.sourceMissing.message(for: .rename)
+            return
+        }
+        updateEdit(edit.id) { $0.isSaving = true }
+        let isDone = await run(
+            FolderChange(
+                operation: .rename, source: source, destination: FolderWriter.renamed(source, to: name),
+                from: path, to: FolderPath(path.parent.components + [name])))
+        // うまくいったときは、読み直した結果が届くまで待つ
+        if !isDone { updateEdit(edit.id) { $0.isSaving = false } }
+    }
+}
+
+/// フォルダを 1 つ動かしたか、改名した記録。取り消すときは逆向きに使う
 struct FolderChange: Sendable {
+    enum Operation { case move, rename }
+
+    let operation: Operation
     let source: URL
     let destination: URL
     let from: FolderPath
     let to: FolderPath
 
     var reversed: FolderChange {
-        FolderChange(source: destination, destination: source, from: to, to: from)
+        FolderChange(
+            operation: operation, source: destination, destination: source, from: to, to: from)
     }
 }
 
@@ -173,13 +258,22 @@ extension LedgerStore {
             problem = MoveProblem.notFound.message
             return
         }
-        let current = generation
         // 画面の名前ではなく、ディスク上の名前をそのまま使う
-        let change = FolderChange(
-            source: source,
-            destination: stage.appending(component: source.lastPathComponent, directoryHint: .isDirectory),
-            from: move.item, to: move.result)
-        if await enqueue(change).value, current == generation { registerUndo(of: change) }
+        await run(
+            FolderChange(
+                operation: .move, source: source,
+                destination: stage.appending(
+                    component: source.lastPathComponent, directoryHint: .isDirectory),
+                from: move.item, to: move.result))
+    }
+
+    /// 変更を行い、できたら取り消せるようにする
+    @discardableResult
+    private func run(_ change: FolderChange) async -> Bool {
+        let current = generation
+        let isDone = await enqueue(change).value
+        if isDone, current == generation { registerUndo(of: change) }
+        return isDone
     }
 
     /// 変更は 1 つずつ、頼まれた順に行う
@@ -215,7 +309,8 @@ extension LedgerStore {
             }
             return true
         case .failure(let error):
-            problem = (error as? FolderWriteError)?.message ?? error.localizedDescription
+            problem =
+                (error as? FolderWriteError)?.message(for: change.operation) ?? error.localizedDescription
             return false
         }
     }
@@ -227,7 +322,7 @@ extension LedgerStore {
         undoManager?.registerUndo(withTarget: target) { [weak self] _ in
             MainActor.assumeIsolated { self?.undo(change) }
         }
-        undoManager?.setActionName("案件の移動")
+        undoManager?.setActionName(change.operation == .move ? "案件の移動" : "案件の名前の変更")
         return target
     }
 
