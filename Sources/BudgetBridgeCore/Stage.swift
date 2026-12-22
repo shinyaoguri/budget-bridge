@@ -35,7 +35,7 @@ public struct Stage: Hashable, Sendable {
     public init?(folderName: String) {
         let normalized = folderName.precomposedStringWithCompatibilityMapping
             .trimmingCharacters(in: .whitespaces)
-        let digits = normalized.prefix { $0.isASCII && $0.isNumber }
+        let digits = normalized.prefix(while: \.isDigit)
         guard digits.count == 2, let number = Int(digits), let phase = Phase(number: number)
         else { return nil }
 
@@ -46,7 +46,7 @@ public struct Stage: Hashable, Sendable {
         case "_", " ":
             name = rest.dropFirst()
         case "-", ".":
-            guard rest.dropFirst().first?.isNumber != true else { return nil }
+            guard rest.dropFirst().first?.isDigit != true else { return nil }
             name = rest.dropFirst()
         default:
             guard !Self.counters.contains(next) else { return nil }

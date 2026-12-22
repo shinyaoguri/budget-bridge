@@ -29,6 +29,8 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 
 ## 非自明な注意
 
+- 名前の規則の正本は [docs/folder-format.md](docs/folder-format.md)。`BudgetBridgeCore` の解釈を変えたら同じ PR で直す
+- 数字の判定に `isNumber` や正規表現の `\d` を使わない。「万」や「一」にも当てはまる。`Character.isDigit` と `[0-9]` を使う
 - 公開リポジトリなので、実在の予算・口座・取引のデータを、テスト用データや Issue にも載せない。例が要るときはダミー値を作る
 - `main` は署名の無いコミットを受け付けない (ruleset `repo-core`)
 - 上の「共通の核」の区間は写しなので手で直さない。CI が書き換えを検出して落とす

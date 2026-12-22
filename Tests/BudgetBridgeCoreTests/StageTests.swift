@@ -24,6 +24,12 @@ import Testing
         #expect(stage.name == "発注済")
     }
 
+    @Test("漢数字は番号とみなさない")
+    func kanjiNumerals() {
+        #expect(Stage(folderName: "30-一次発注")?.name == "一次発注")
+        #expect(Stage(folderName: "三十_発注済") == nil)
+    }
+
     @Test(
         "段階ではない名前は読まない",
         arguments: [

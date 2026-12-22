@@ -17,7 +17,7 @@
       90_見送り/
 ```
 
-請求書や領収書 1 枚につきフォルダを 1 つ作り、手続きが進んだら次の段階のフォルダへ移します。残額は、予算と案件の名前に書いた金額から計算します。
+請求書や領収書 1 枚につきフォルダを 1 つ作り、手続きが進んだら次の段階のフォルダへ移します。残額は、予算と案件の名前に書いた金額から計算します。詳しい規則は [docs/folder-format.md](docs/folder-format.md) にあります。
 
 ## 開発
 
@@ -30,6 +30,7 @@ macOS 26 以上と Xcode 26 以上が必要です。
 | パス | 内容 |
 |---|---|
 | [Sources/BudgetBridgeCore/](Sources/BudgetBridgeCore/) | 名前の解釈と計算 |
+| [docs/folder-format.md](docs/folder-format.md) | 置き方と名前の規則の正本 |
 | [AGENTS.md](AGENTS.md) | 開発規約の正本 (`CLAUDE.md` はこれを取り込むだけ) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 変更の出し方 |
 | [docs/decisions/](docs/decisions/) | 設計判断の記録 (ADR) |
