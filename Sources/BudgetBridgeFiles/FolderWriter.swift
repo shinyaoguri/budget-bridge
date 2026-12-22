@@ -1,3 +1,4 @@
+import BudgetBridgeCore
 import Foundation
 
 /// フォルダを変更できなかった理由。どれも、変更する前の状態のまま残っている。
@@ -32,22 +33,49 @@ public enum FolderWriter {
             component: name.replacingOccurrences(of: "/", with: ":"), directoryHint: .isDirectory)
     }
 
-    /// 空のフォルダを作る。同じ名前があれば、何も変えずに失敗する
-    public static func create(_ folder: URL) throws(FolderWriteError) {
+    /// フォルダを作る。同じ名前があれば、何も変えずに失敗する
+    ///
+    /// - Parameter memo: `メモ.txt` の中身。`nil` なら空のフォルダにする
+    public static func create(_ folder: URL, memo: Data? = nil) throws(FolderWriteError) {
         try coordinate(folder, options: []) { folder in
-            // 途中の階層は作らない。段階のフォルダが無ければ失敗させる
-            guard mkdir(folder.path, 0o777) != 0 else { return nil }
-            return errno == ENOENT ? .destinationMissing : error(for: errno, source: folder)
+            guard let memo else {
+                // 途中の階層は作らない。段階のフォルダが無ければ失敗させる
+                guard mkdir(folder.path, 0o777) != 0 else { return nil }
+                return errno == ENOENT ? .destinationMissing : error(for: errno, source: folder)
+            }
+            let stage = folder.deletingLastPathComponent()
+            do {
+                // メモの無いまま残ることがないよう、組み立ててから改名 1 回で置く
+                try withTemporaryFolder(near: stage) { temporary in
+                    let new = temporary.appending(component: "案件", directoryHint: .isDirectory)
+                    try FileManager.default.createDirectory(at: new, withIntermediateDirectories: false)
+                    try memo.write(to: new.appending(component: Memo.fileName))
+                    guard renamex_np(new.path, folder.path, UInt32(RENAME_EXCL)) != 0 else { return }
+                    throw error(for: errno, source: new)
+                }
+                return nil
+            } catch { return reason(for: error) }
         }
     }
 
     /// 作ったフォルダを、空のときだけ取り除く。
     ///
     /// 空かどうかは調べずに OS に任せる。調べてから消すと、その間に入れられた書類を失いうる。
-    public static func removeEmpty(_ folder: URL) throws(FolderWriteError) {
+    ///
+    /// - Parameter memo: 作ったときに入れた `メモ.txt` の中身。それだけが元のまま入っているなら、空とみなす
+    public static func removeEmpty(_ folder: URL, memo: Data? = nil) throws(FolderWriteError) {
         try coordinate(folder, options: .forDeleting) { folder in
+            let file = folder.appending(component: Memo.fileName)
+            let holdsOnlyMemo =
+                memo != nil
+                && (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) == [Memo.fileName]
+                && (try? Data(contentsOf: file)) == memo
+            if holdsOnlyMemo { unlink(file.path) }
             guard rmdir(folder.path) != 0 else { return nil }
-            return errno == ENOTEMPTY || errno == EEXIST ? .notEmpty : error(for: errno, source: folder)
+            let code = errno
+            // この間に書類が入れられたので、メモも元に戻す
+            if holdsOnlyMemo { try? memo?.write(to: file, options: .withoutOverwriting) }
+            return code == ENOTEMPTY || code == EEXIST ? .notEmpty : error(for: code, source: folder)
         }
     }
 

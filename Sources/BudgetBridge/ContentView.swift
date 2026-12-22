@@ -113,7 +113,7 @@ struct ContentView: View {
             Button("入力を捨てる", role: .destructive) { store.discardAndSelect() }
             Button("編集を続ける", role: .cancel) { store.keepEditing() }
         } message: { _ in
-            Text("「\(store.edit?.card.folderName ?? "")」に入力した内容は、フォルダの名前にまだ反映していません。")
+            Text("「\(store.edit?.card.folderName ?? "")」に入力した内容は、まだ保存していません。")
         }
     }
 
@@ -131,7 +131,7 @@ struct ContentView: View {
     private var shownEdit: CaseEdit? {
         guard let edit = store.edit else { return nil }
         let isInScope = selectedBudget.map { $0.path == edit.card.budgetPath } ?? true
-        return edit.isDirty || (isInScope && !edit.isMissing) ? edit : nil
+        return edit.hasUnsavedInput || (isInScope && !edit.isMissing) ? edit : nil
     }
 
     private var isHoldingSelection: Binding<Bool> {

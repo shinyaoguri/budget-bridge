@@ -75,7 +75,7 @@ struct CaseEditSections: View {
             )
             .foregroundStyle(.red)
             Button("入力を捨てて閉じる") {
-                store.updateEdit(edit.id) { $0.discardDraft() }
+                store.updateEdit(edit.id) { $0.discardAll() }
                 close()
             }
         } else {

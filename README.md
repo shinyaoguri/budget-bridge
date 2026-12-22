@@ -2,7 +2,7 @@
 
 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリです。専用のデータベースを持たないので、アプリが無くても Finder だけで同じ管理を続けられます。
 
-> 開発中です。今できるのは、残額とカンバンを見ること、案件を作ること、別の段階や予算へ動かすこと、日付・件名・金額・ラベルを直すことです。書類は Finder で案件のフォルダに入れます。設計は [#2](https://github.com/shinyaoguri/budget-bridge/issues/2) と [ADR 0002](docs/decisions/0002-folders-as-the-only-record.md) にあります。
+> 開発中です。今できるのは、残額とカンバンを見ること、案件を作ること、別の段階や予算へ動かすこと、日付・件名・金額・ラベルを直すこと、メモを読み書きすることです。書類は Finder で案件のフォルダに入れます。設計は [#2](https://github.com/shinyaoguri/budget-bridge/issues/2) と [ADR 0002](docs/decisions/0002-folders-as-the-only-record.md) にあります。
 
 ## 考え方
 
@@ -29,14 +29,14 @@ macOS 26 以上と Xcode 26 以上が必要です。
 open build/BudgetBridge.app
 ```
 
-最初に開いたとき、予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。アプリがフォルダを変えるのは、案件を作ったとき・動かしたときと、内容を保存したときだけです。同じ名前のものがあれば上書きせずに知らせ、変えた後は ⌘Z で戻せます ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))。
+最初に開いたとき、予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。アプリがフォルダを変えるのは、案件を作ったとき・動かしたときと、内容やメモを保存したときだけです。同じ名前のものがあれば上書きせずに知らせ、作成・移動・改名は ⌘Z で戻せます。メモは、開いている間にほかで書き換えられていたら上書きせず、両方を見せます ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))。
 
 | パス | 内容 |
 |---|---|
-| [Sources/BudgetBridgeCore/](Sources/BudgetBridgeCore/) | 名前の解釈と計算 |
+| [Sources/BudgetBridgeCore/](Sources/BudgetBridgeCore/) | 名前とメモの解釈、計算 |
 | [Sources/BudgetBridgeFiles/](Sources/BudgetBridgeFiles/) | 実際のフォルダの読み取りと変更 |
 | [Sources/BudgetBridge/](Sources/BudgetBridge/) | 画面 |
-| [docs/folder-format.md](docs/folder-format.md) | 置き方と名前の規則の正本 |
+| [docs/folder-format.md](docs/folder-format.md) | 置き方・名前・メモの規則の正本 |
 | [AGENTS.md](AGENTS.md) | 開発規約の正本 (`CLAUDE.md` はこれを取り込むだけ) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 変更の出し方 |
 | [docs/decisions/](docs/decisions/) | 設計判断の記録 (ADR) |

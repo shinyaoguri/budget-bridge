@@ -82,8 +82,23 @@ extension FolderWriteError {
         case .notPermitted: "変更する権限が無いので、\(kept)"
         case .notDownloaded: "\(isMove ? "移動先" : "フォルダ")を取得できないので、\(kept)。接続を確かめてください"
         case .nameTooLong: "名前が長すぎるので、\(kept)"
-        case .notEmpty: "案件のフォルダの中に何か入っているので、\(kept)"
+        case .notEmpty: "案件のフォルダに、作った後に加わったものがあるので、\(kept)"
         case .other(let reason): "\(kept): \(reason)"
+        }
+    }
+}
+
+extension FolderWriteError {
+    /// メモを保存できなかった理由
+    var memoMessage: String {
+        let kept = "メモを保存しませんでした。入力は残してあります"
+        return switch self {
+        case .sourceMissing, .destinationMissing:
+            "案件のフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
+        case .notPermitted: "変更する権限が無いので、\(kept)"
+        case .notDownloaded: "今のメモを取得できないので、\(kept)。接続を確かめてください"
+        case .other(let reason): "\(kept): \(reason)"
+        case .nameTaken, .nameTooLong, .notEmpty: kept
         }
     }
 }
