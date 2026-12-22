@@ -16,3 +16,9 @@
 # ログ・一時ファイル
 *.log
 tmp/
+
+# Swift / Xcode
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/

@@ -1,4 +1,4 @@
-# スタックが決まったら、そのエコシステムを足す (#2)
+# Swift の外部依存はまだ無い。足すときに package-ecosystem: swift も加える
 version: 2
 updates:
   - package-ecosystem: github-actions

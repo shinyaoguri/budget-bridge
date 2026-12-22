@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# 検証の実体。手元と CI (.github/workflows/ci.yml) で同じものを使う。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+echo "== 整形の検査"
+swift format lint --strict --recursive Package.swift Sources Tests
+
+echo "== ビルドとテスト"
+swift test
