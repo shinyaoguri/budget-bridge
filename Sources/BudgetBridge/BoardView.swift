@@ -69,19 +69,16 @@ private struct FoldedColumn: View {
     let open: () -> Void
 
     var body: some View {
-        VStack(spacing: 6) {
-            Image(systemName: "chevron.right")
-            Text(column.name).font(.headline)
-            Text("\(column.cards.count) 件").foregroundStyle(.secondary)
+        Button(action: open) {
+            VStack(spacing: 6) {
+                Image(systemName: "chevron.right")
+                Text(column.name).font(.headline)
+                Text("\(column.cards.count) 件").foregroundStyle(.secondary)
+            }
+            .padding(12).frame(minWidth: 90)
+            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
         }
-        .padding(12).frame(minWidth: 90)
-        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
-        .contentShape(.rect)
-        // Button にすると、案件を落とせない
-        .onTapGesture(perform: open)
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(.default, open)
+        .buttonStyle(.plain)
         .accessibilityLabel("\(column.name) \(column.cards.count) 件を開く")
     }
 }
@@ -106,14 +103,14 @@ private struct ColumnView: View {
             ScrollView {
                 LazyVStack(spacing: 8) {
                     ForEach(column.cards) { card in
-                        // Button にするとドラッグを始められない
-                        CardView(card: card, isSelected: selectedCase == card.id)
-                            .onTapGesture { selectedCase = card.id }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityAction { selectedCase = card.id }
-                            .draggable(CaseReference(card.id))
-                            .contextMenu { MoveMenu(card: card) }
+                        Button {
+                            selectedCase = card.id
+                        } label: {
+                            CardView(card: card, isSelected: selectedCase == card.id)
+                        }
+                        .buttonStyle(.plain)
+                        .draggable(CaseReference(card.id))
+                        .contextMenu { MoveMenu(card: card) }
                     }
                 }
             }
