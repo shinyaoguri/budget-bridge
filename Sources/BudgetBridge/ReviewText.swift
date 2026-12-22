@@ -83,7 +83,7 @@ extension FolderWriteError {
             case .rename: "名前を変えませんでした"
             case .create: "作りませんでした"
             case .createBudget: "予算を作りませんでした"
-            case .removeEmpty, .discardBudget: "作成を取り消しませんでした"
+            case .uncreate, .discardBudget: "作成を取り消しませんでした"
             case .exclude: "対象外にしませんでした"
             case .include: "対象に戻しませんでした"
             }
@@ -107,8 +107,24 @@ extension FolderWriteError {
         case .notPermitted: "変更する権限が無いので、\(kept)"
         case .notDownloaded: "\(isMove ? "移動先" : "フォルダ")を取得できないので、\(kept)。接続を確かめてください"
         case .nameTooLong: "名前が長すぎるので、\(kept)"
-        case .notEmpty: "案件のフォルダに、作った後に加わったものがあるので、\(kept)"
+        case .notEmpty: "案件のフォルダの中が、作ったときと違うので、\(kept)"
+        case .document(let name, let problem): "\(problem.message(for: name))。\(kept)"
         case .other(let reason): "\(kept): \(reason)"
+        }
+    }
+}
+
+extension DocumentProblem {
+    /// - Parameter name: ディスク上の名前
+    func message(for name: String) -> String {
+        let name = "「\(name.replacingOccurrences(of: ":", with: "/"))」"
+        return switch self {
+        case .isFolder: "\(name)はフォルダなので、書類として入れられません"
+        case .missing: "元の書類\(name)が見つかりません。動かされたか、消されたかもしれません"
+        case .notPermitted: "\(name)を読む権限がありません"
+        case .notDownloaded: "\(name)を取得できません。接続を確かめてください"
+        case .changed: "元の書類\(name)の中身が、画面で確かめたときと違います"
+        case .other(let reason): "\(name)を読めません: \(reason)"
         }
     }
 }
@@ -123,7 +139,7 @@ extension FolderWriteError {
         case .notPermitted: "変更する権限が無いので、\(kept)"
         case .notDownloaded: "今のメモを取得できないので、\(kept)。接続を確かめてください"
         case .other(let reason): "\(kept): \(reason)"
-        case .nameTaken, .nameTooLong, .notEmpty: kept
+        case .nameTaken, .nameTooLong, .notEmpty, .document: kept
         }
     }
 }

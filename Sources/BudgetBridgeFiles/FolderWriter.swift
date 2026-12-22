@@ -15,6 +15,8 @@ public enum FolderWriteError: Error, Hashable, Sendable {
     case nameTooLong
     /// 中に何かある
     case notEmpty
+    /// 中に入れる書類を写せない
+    case document(name: String, DocumentProblem)
     case other(String)
 }
 
@@ -35,21 +37,30 @@ public enum FolderWriter {
 
     /// フォルダを作る。同じ名前があれば、何も変えずに失敗する
     ///
-    /// - Parameter memo: `メモ.txt` の中身。`nil` なら空のフォルダにする
-    public static func create(_ folder: URL, memo: Data? = nil) throws(FolderWriteError) {
+    /// - Parameters:
+    ///   - memo: `メモ.txt` の中身。`nil` なら入れない
+    ///   - documents: 写しを入れる書類。1 つでも写せなければ、フォルダごと作らない
+    public static func create(
+        _ folder: URL, memo: Data? = nil, documents: [SourceDocument] = []
+    ) throws(FolderWriteError) {
         try coordinate(folder, options: []) { folder in
-            guard let memo else {
+            if memo == nil, documents.isEmpty {
                 // 途中の階層は作らない。段階のフォルダが無ければ失敗させる
                 guard mkdir(folder.path, 0o777) != 0 else { return nil }
                 return errno == ENOENT ? .destinationMissing : error(for: errno, source: folder)
             }
             let stage = folder.deletingLastPathComponent()
             do {
-                // メモの無いまま残ることがないよう、組み立ててから改名 1 回で置く
+                // メモや書類の足りないまま残ることがないよう、組み立ててから改名 1 回で置く
                 try withTemporaryFolder(near: stage) { temporary in
                     let new = temporary.appending(component: "案件", directoryHint: .isDirectory)
                     try FileManager.default.createDirectory(at: new, withIntermediateDirectories: false)
-                    try memo.write(to: new.appending(component: Memo.fileName))
+                    try memo?.write(to: new.appending(component: Memo.fileName))
+                    for document in documents {
+                        do throws(DocumentProblem) { try document.copy(into: new) } catch {
+                            throw FolderWriteError.document(name: document.name, error)
+                        }
+                    }
                     guard renamex_np(new.path, folder.path, UInt32(RENAME_EXCL)) != 0 else { return }
                     throw error(for: errno, source: new)
                 }

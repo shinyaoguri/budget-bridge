@@ -7,7 +7,8 @@ struct BudgetBridgeApp: App {
     @State private var store: LedgerStore
     @State private var isChoosingRoot = false
     @State private var selection: BudgetSelection? = .all
-    @State private var newCase: NewCase?
+    @State private var newCase: CaseEntry?
+    @State private var isChoosingDocuments = false
     @State private var newBudget: NewBudget?
 
     init() {
@@ -18,11 +19,15 @@ struct BudgetBridgeApp: App {
 
     private var isShowingSheet: Bool { newCase != nil || newBudget != nil }
 
+    private var canCreateCase: Bool {
+        store.ledger?.budgets.isEmpty == false && !isShowingSheet && store.heldSelection == nil
+    }
+
     var body: some Scene {
         Window("BudgetBridge", id: "main") {
             ContentView(
-                isChoosingRoot: $isChoosingRoot, selection: $selection, newCase: $newCase,
-                newBudget: $newBudget
+                isChoosingRoot: $isChoosingRoot, isChoosingDocuments: $isChoosingDocuments,
+                selection: $selection, newCase: $newCase, newBudget: $newBudget
             )
             .environment(store)
             .frame(minWidth: 900, minHeight: 500)
@@ -31,11 +36,15 @@ struct BudgetBridgeApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("新しい案件…") {
-                    if let ledger = store.ledger { newCase = NewCase(in: ledger, budget: selection?.budget) }
+                    if let ledger = store.ledger {
+                        newCase = CaseEntry(new: NewCase(in: ledger, budget: selection?.budget))
+                    }
                 }
                 .keyboardShortcut("n")
-                .disabled(
-                    store.ledger?.budgets.isEmpty != false || isShowingSheet || store.heldSelection != nil)
+                .disabled(!canCreateCase)
+                Button("書類から案件を作る…") { isChoosingDocuments = true }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
+                    .disabled(!canCreateCase)
                 Button("新しい予算…") {
                     if let ledger = store.ledger {
                         newBudget = NewBudget(in: ledger, like: selection?.budget, today: .today)

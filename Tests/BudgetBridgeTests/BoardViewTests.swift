@@ -23,7 +23,7 @@ import Testing
         let defaults = try #require(UserDefaults(suiteName: "BoardViewTests-\(UUID().uuidString)"))
         let view = BoardView(
             board: Board(budgets: []), hasUnread: hasUnread, selectedCase: .constant(nil), create: { _ in },
-            createBudget: {}
+            createBudget: {}, importDocuments: { _, _ in }
         )
         .environment(LedgerStore(defaults: defaults))
         #expect(NSHostingController(rootView: view).sizeThatFits(in: space) == space)

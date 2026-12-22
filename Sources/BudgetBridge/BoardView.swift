@@ -12,6 +12,8 @@ struct BoardView: View {
     /// この列に新しい案件を作る
     let create: (Board.Column.ID) -> Void
     let createBudget: () -> Void
+    /// 書類を入れた新しい案件を、この列に作る
+    let importDocuments: ([URL], Board.Column.ID) -> Void
     @State private var opened: Set<Board.Column.ID> = []
 
     var body: some View {
@@ -23,14 +25,22 @@ struct BoardView: View {
                     ForEach(board.columns) { column in
                         if isFolded(column) {
                             FoldedColumn(column: column) { opened.insert(column.id) }
-                                .caseDropTarget { move($0, to: column) }
+                                .dropTarget {
+                                    move($0, to: column)
+                                } importDocuments: {
+                                    importDocuments($0, column.id)
+                                }
                         } else {
                             ColumnView(
                                 column: column, selectedCase: $selectedCase, shownCase: shownCase,
                                 create: { create(column.id) },
                                 fold: canFold(column) ? { fold(column) } : nil
                             )
-                            .caseDropTarget { move($0, to: column) }
+                            .dropTarget {
+                                move($0, to: column)
+                            } importDocuments: {
+                                importDocuments($0, column.id)
+                            }
                         }
                     }
                 }
