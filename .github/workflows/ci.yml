@@ -1,4 +1,4 @@
-# 検査の実体は scripts/check.sh に置き、ここは呼ぶだけにする。
+# 検査の実体は scripts/ に置き、ここは呼ぶだけにする。
 # ジョブ名 `swift` は ruleset `repo-core` の必須チェックに登録しているので、変えるときは ruleset も直す。
 name: CI
 
@@ -23,3 +23,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: 整形の検査・ビルド・テスト
         run: ./scripts/check.sh
+      # check.sh が作るのはデバッグビルドだけ。リリースビルド・Info.plist・署名の壊れはここで見つける
+      - name: アプリの組み立て
+        run: ./scripts/build-app.sh
