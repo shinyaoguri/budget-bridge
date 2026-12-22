@@ -190,7 +190,7 @@ final class LedgerStore {
 }
 
 /// 取得で長く止まることがあるので、Swift の並行処理が使うスレッドを塞がない
-private func onOwnThread<Value: Sendable>(
+func onOwnThread<Value: Sendable>(
     _ body: @escaping @Sendable () throws -> Value
 ) async -> Result<Value, any Error> {
     await withCheckedContinuation { continuation in
@@ -362,10 +362,10 @@ extension LedgerStore {
 struct FolderChange: Sendable {
     enum Operation {
         case move, rename
-        /// 空のフォルダを作る。元と先は同じ場所にする
+        /// 案件のフォルダを作る。元と先は同じ場所にする
         case create
-        /// 作ったフォルダを、空のときだけ取り除く。元と先は同じ場所にする
-        case removeEmpty
+        /// 作った案件を、作ったときのままのときだけ取り除く。元と先は同じ場所にする
+        case uncreate
         /// 予算のフォルダを、段階ごと作る。元と先は同じ場所にする
         case createBudget
         /// 作った予算のフォルダを、作ったときのままならゴミ箱へ移す。元と先は同じ場所にする
@@ -376,8 +376,8 @@ struct FolderChange: Sendable {
         var reversed: Operation {
             switch self {
             case .move, .rename: self
-            case .create: .removeEmpty
-            case .removeEmpty: .create
+            case .create: .uncreate
+            case .uncreate: .create
             case .createBudget: .discardBudget
             case .discardBudget: .createBudget
             case .exclude: .include
@@ -390,7 +390,7 @@ struct FolderChange: Sendable {
             switch self {
             case .move: "案件の移動"
             case .rename: "案件の名前の変更"
-            case .create, .removeEmpty: "案件の作成"
+            case .create, .uncreate: "案件の作成"
             case .createBudget, .discardBudget: "予算の作成"
             case .exclude, .include: "対象外の変更"
             }
@@ -404,13 +404,15 @@ struct FolderChange: Sendable {
     let to: FolderPath
     /// 作るときに入れる `メモ.txt` の中身
     var memo: Data?
+    /// 案件を作るときに、写しを入れる書類
+    var documents: [SourceDocument] = []
     /// 予算を作るときに、中に入れるフォルダ
     var contents: [FolderNode] = []
 
     var reversed: FolderChange {
         FolderChange(
             operation: operation.reversed, source: destination, destination: source, from: to, to: from,
-            memo: memo, contents: contents)
+            memo: memo, documents: documents, contents: contents)
     }
 }
 
@@ -431,8 +433,9 @@ private struct ChangeFailure {
 extension LedgerStore {
     /// 案件のフォルダを作り、詳細を開く
     ///
+    /// - Parameter documents: 写しを入れる書類
     /// - Returns: 作れたか。作れなければ `problem` に理由が残る
-    func create(_ new: NewCase) async -> Bool {
+    func create(_ new: NewCase, documents: [SourceDocument] = []) async -> Bool {
         guard let ledger else { return false }
         let path: FolderPath
         do { path = try new.destination(in: ledger) } catch {
@@ -447,7 +450,8 @@ extension LedgerStore {
         let memo: Data? = if case .ready(let data) = template { data } else { nil }
         return await run(
             FolderChange(
-                operation: .create, source: folder, destination: folder, from: path, to: path, memo: memo))
+                operation: .create, source: folder, destination: folder, from: path, to: path, memo: memo,
+                documents: documents))
     }
 
     /// 予算のフォルダを、段階ごと作る。まとまりのフォルダが無ければ、それも作る
@@ -610,8 +614,14 @@ extension LedgerStore {
         let result = await onOwnThread {
             switch change.operation {
             case .move, .rename: try moveFolder(change.source, change.destination)
-            case .create: try FolderWriter.create(change.destination, memo: change.memo)
-            case .removeEmpty: try FolderWriter.removeEmpty(change.source, memo: change.memo)
+            case .create:
+                try FolderWriter.create(
+                    change.destination, memo: change.memo, documents: change.documents)
+            case .uncreate where change.documents.isEmpty:
+                try FolderWriter.removeEmpty(change.source, memo: change.memo)
+            case .uncreate:
+                try FolderWriter.discard(
+                    change.source, memo: change.memo, documents: change.documents, trash: trash)
             case .createBudget: try FolderWriter.create(change.destination, containing: change.contents)
             case .discardBudget:
                 try FolderWriter.discard(change.source, containing: change.contents, trash: trash)

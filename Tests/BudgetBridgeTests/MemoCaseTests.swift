@@ -302,7 +302,7 @@ import Testing
         await store.saveMemo()
         undoManager.undo()
         try await wait { store.problem != nil }
-        #expect(store.problem == FolderWriteError.notEmpty.message(for: .removeEmpty))
+        #expect(store.problem == FolderWriteError.notEmpty.message(for: .uncreate))
         #expect(try written("机") == "購入先: Acme\n")
     }
 

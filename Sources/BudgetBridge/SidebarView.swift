@@ -6,6 +6,8 @@ struct SidebarView: View {
     @Environment(LedgerStore.self) private var store
     @Binding var selection: BudgetSelection?
     let createBudget: () -> Void
+    /// 書類を入れた新しい案件を、この予算に作る
+    let importDocuments: ([URL], FolderPath) -> Void
 
     var body: some View {
         List(selection: $selection) {
@@ -15,7 +17,11 @@ struct SidebarView: View {
                     Section(period.path.name ?? "予算") {
                         ForEach(period.budgets, id: \.path) { budget in
                             BudgetRow(budget: budget, balance: ledger.balance(of: budget))
-                                .caseDropTarget(cornerRadius: 6) { move($0, to: budget) }
+                                .dropTarget(cornerRadius: 6) {
+                                    move($0, to: budget)
+                                } importDocuments: {
+                                    importDocuments($0, budget.path)
+                                }
                                 .tag(BudgetSelection.budget(budget.path))
                         }
                     }

@@ -1,11 +1,12 @@
 import BudgetBridgeCore
 import SwiftUI
 
-/// 新しい案件の内容を打つシート。閉じるまで、フォルダは変えない
+/// 新しい案件の内容を打つシート。閉じるまで、フォルダは変えない。書類があれば、左に中身を出す
 struct NewCaseView: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State var new: NewCase
+    var documents: DocumentImport?
     /// 作った先の予算を受け取る
     let created: (FolderPath) -> Void
     @State private var isCreating = false
@@ -14,7 +15,28 @@ struct NewCaseView: View {
 
     private var ledger: Ledger { store.ledger ?? Ledger() }
 
+    /// 書類を読めるまでは作れない
+    private var canCreate: Bool {
+        !isCreating && new.problem(in: ledger) == nil && (documents == nil || documents?.documents != nil)
+    }
+
     var body: some View {
+        HStack(spacing: 0) {
+            if let documents {
+                DocumentPane(documents: documents)
+                    .frame(width: 540)
+                    .disabled(isCreating)
+                    .task { await documents.load() }
+                Divider()
+            }
+            form
+        }
+        .frame(height: documents == nil ? 620 : 700)
+        .onChange(of: new.draft) { failure = nil }
+        .task { await store.readTemplate() }
+    }
+
+    private var form: some View {
         VStack(spacing: 0) {
             Form {
                 Section("新しい案件") {
@@ -46,6 +68,7 @@ struct NewCaseView: View {
                 Text("できあがるフォルダ名").font(.headline)
                 result
                 templateNote.font(.callout)
+                documentsNote.font(.callout)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding([.horizontal, .top], 20)
@@ -56,13 +79,11 @@ struct NewCaseView: View {
                     .keyboardShortcut(.cancelAction)
                 Button("作る", action: create)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(isCreating || new.problem(in: ledger) != nil)
+                    .disabled(!canCreate)
             }
             .padding(16)
         }
-        .frame(width: 480, height: 620)
-        .onChange(of: new.draft) { failure = nil }
-        .task { await store.readTemplate() }
+        .frame(width: 480)
     }
 
     @ViewBuilder private var result: some View {
@@ -92,6 +113,22 @@ struct NewCaseView: View {
         }
     }
 
+    @ViewBuilder private var documentsNote: some View {
+        if let documents {
+            if documents.hasFailure {
+                Label(
+                    documents.entries.count > 1 ? "入れられない書類があります。左の一覧から外すと作れます" : "この書類は入れられません",
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .foregroundStyle(.red)
+            } else if let found = documents.documents {
+                Text("書類 \(found.count) 件の写しを入れます。元の書類は変わりません").foregroundStyle(.secondary)
+            } else {
+                Text("書類を読んでいます…").foregroundStyle(.secondary)
+            }
+        }
+    }
+
     /// 選んだ予算の段階。番号の順
     private var stages: [StageFolder] {
         (ledger.budgets.first { $0.path == new.budget }?.stages ?? [])
@@ -115,11 +152,11 @@ struct NewCaseView: View {
     }
 
     private func create() {
-        guard !isCreating, new.problem(in: ledger) == nil, let budget = new.budget else { return }
+        guard canCreate, let budget = new.budget else { return }
         isCreating = true
         failure = nil
         Task {
-            if await store.create(new) {
+            if await store.create(new, documents: documents?.documents ?? []) {
                 created(budget)
                 dismiss()
             } else {

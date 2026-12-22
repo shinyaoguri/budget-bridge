@@ -21,13 +21,13 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。</string>
+	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。書類から案件を作るときは、選んだ書類の写しを入れます。</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。</string>
+	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。書類から案件を作るときは、選んだ書類の写しを入れます。</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。</string>
+	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。書類から案件を作るときは、選んだ書類の写しを入れます。</string>
 	<key>NSFileProviderDomainUsageDescription</key>
-	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。</string>
+	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。書類から案件を作るときは、選んだ書類の写しを入れます。</string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
