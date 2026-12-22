@@ -1,0 +1,25 @@
+# 検査の実体は scripts/check.sh に置き、ここは呼ぶだけにする。
+# ジョブ名 `swift` は ruleset `repo-core` の必須チェックに登録しているので、変えるときは ruleset も直す。
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  swift:
+    # 版を固定する (macos-latest は移行期に Xcode ごと入れ替わる)
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 整形の検査・ビルド・テスト
+        run: ./scripts/check.sh

@@ -23,8 +23,9 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 
 ## 現状
 
-- 目的と技術スタックは未定 (#2)。決まるまで、特定の言語やフレームワークを前提にしたファイルを足さない
-- 検証コマンドはまだ無い。CI で動くのは PR の体裁を見る `repo-core / check` だけで、コードの正しさは保証しない
+- 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリ。専用のデータベースは持たない ([ADR 0002](docs/decisions/0002-folders-as-the-only-record.md))
+- 画面はまだ無い。名前の解釈と計算を担う `Sources/BudgetBridgeCore/` から作っている。ここには画面とファイルシステムに触れるコードを置かない
+- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト)。CI の `swift` も同じものを呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
 
 ## 非自明な注意
 
