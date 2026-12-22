@@ -23,7 +23,7 @@ final class LedgerStore {
     private(set) var edit: CaseEdit?
     /// 保存していない入力があるので、まだ応じていない選択
     private(set) var heldSelection: HeldSelection?
-    /// 移動と改名を取り消すための記録先。ウィンドウが持つものを使う
+    /// 作成・移動・改名を取り消すための記録先。ウィンドウが持つものを使う
     @ObservationIgnored weak var undoManager: UndoManager?
 
     @ObservationIgnored private var identifiers: [FolderPath: UInt64] = [:]
@@ -39,6 +39,8 @@ final class LedgerStore {
     @ObservationIgnored private var lastChange: Task<Bool, Never>?
     /// 変更した後、まだ画面に出していないもの
     @ObservationIgnored private var unshownChanges: [FolderChange] = []
+    /// 作ったばかりで、読み直したら詳細を開く案件
+    @ObservationIgnored private var createdCase: FolderPath?
     @ObservationIgnored private var undoTargets: [UndoTarget] = []
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let scan: Scan
@@ -70,6 +72,7 @@ final class LedgerStore {
         heldSelection = nil
         identifiers = [:]
         unshownChanges = []
+        createdCase = nil
         for target in undoTargets { undoManager?.removeAllActions(withTarget: target) }
         undoTargets = []
         isReadingLocal = false
@@ -132,6 +135,9 @@ final class LedgerStore {
         identifiers = scan.identifiers
         if self.ledger != ledger { self.ledger = ledger }
         if urls != scan.urls { urls = scan.urls }
+        // 別の案件に入力の途中なら、そのまま続けてもらう
+        if let createdCase, edit?.isDirty != true { open(createdCase) }
+        createdCase = nil
     }
 
     private func followEdit(in ledger: Ledger, identifiers: [FolderPath: UInt64]) {
@@ -220,9 +226,32 @@ extension LedgerStore {
     }
 }
 
-/// フォルダを 1 つ動かしたか、改名した記録。取り消すときは逆向きに使う
+/// フォルダを 1 つ変えた記録。取り消すときは逆向きに使う
 struct FolderChange: Sendable {
-    enum Operation { case move, rename }
+    enum Operation {
+        case move, rename
+        /// 空のフォルダを作る。元と先は同じ場所にする
+        case create
+        /// 作ったフォルダを、空のときだけ取り除く。元と先は同じ場所にする
+        case removeEmpty
+
+        var reversed: Operation {
+            switch self {
+            case .move, .rename: self
+            case .create: .removeEmpty
+            case .removeEmpty: .create
+            }
+        }
+
+        /// 「取り消す」と「やり直す」のメニューに出す名前
+        var undoName: String {
+            switch self {
+            case .move: "案件の移動"
+            case .rename: "案件の名前の変更"
+            case .create, .removeEmpty: "案件の作成"
+            }
+        }
+    }
 
     let operation: Operation
     let source: URL
@@ -232,7 +261,7 @@ struct FolderChange: Sendable {
 
     var reversed: FolderChange {
         FolderChange(
-            operation: operation, source: destination, destination: source, from: to, to: from)
+            operation: operation.reversed, source: destination, destination: source, from: to, to: from)
     }
 }
 
@@ -240,6 +269,25 @@ struct FolderChange: Sendable {
 private final class UndoTarget {}
 
 extension LedgerStore {
+    /// 案件のフォルダを作り、詳細を開く
+    ///
+    /// - Returns: 作れたか。作れなければ `problem` に理由が残る
+    func create(_ new: NewCase) async -> Bool {
+        guard let ledger else { return false }
+        let path: FolderPath
+        do { path = try new.destination(in: ledger) } catch {
+            problem = error.message
+            return false
+        }
+        guard let stage = urls[path.parent], let name = path.name else {
+            problem = FolderWriteError.destinationMissing.message(for: .create)
+            return false
+        }
+        let folder = FolderWriter.child(of: stage, named: name)
+        return await run(
+            FolderChange(operation: .create, source: folder, destination: folder, from: path, to: path))
+    }
+
     /// 案件を、ある予算の、ある列の段階へ移す
     ///
     /// - Parameter budget: `nil` なら、今と同じ予算
@@ -295,7 +343,13 @@ extension LedgerStore {
         let result: Result<Void, any Error> = await withCheckedContinuation { continuation in
             Thread.detachNewThread {
                 continuation.resume(
-                    returning: Result { try moveFolder(change.source, change.destination) })
+                    returning: Result {
+                        switch change.operation {
+                        case .move, .rename: try moveFolder(change.source, change.destination)
+                        case .create: try FolderWriter.create(change.destination)
+                        case .removeEmpty: try FolderWriter.removeEmpty(change.source)
+                        }
+                    })
             }
         }
         pendingChanges -= 1
@@ -306,6 +360,7 @@ extension LedgerStore {
             if current == generation {
                 problem = nil
                 unshownChanges.append(change)
+                if change.operation == .create { createdCase = change.to }
             }
             return true
         case .failure(let error):
@@ -322,7 +377,7 @@ extension LedgerStore {
         undoManager?.registerUndo(withTarget: target) { [weak self] _ in
             MainActor.assumeIsolated { self?.undo(change) }
         }
-        undoManager?.setActionName(change.operation == .move ? "案件の移動" : "案件の名前の変更")
+        undoManager?.setActionName(change.operation.undoName)
         return target
     }
 

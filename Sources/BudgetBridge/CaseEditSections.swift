@@ -10,7 +10,7 @@ struct CaseEditSections: View {
     var body: some View {
         if edit.isMissing || edit.isRenamedElsewhere { Section { interruption } }
         Section {
-            fields.disabled(edit.isSaving)
+            CaseDraftFields(draft: draftBinding, submit: save).disabled(edit.isSaving)
         } header: {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(warnings, id: \.self) {
@@ -29,65 +29,12 @@ struct CaseEditSections: View {
 
     private var card: Board.Card { edit.card }
     private var draft: CaseDraft { edit.draft }
-
-    // MARK: 入力
-
-    @ViewBuilder private var fields: some View {
-        TextField("件名", text: text(\.title), axis: .vertical).onSubmit(save)
-        TextField("日付", text: text(\.date), prompt: Text("例: 2026-12-22")).onSubmit(save)
-        TextField("金額", text: text(\.amount), prompt: Text("例: 12800円")).onSubmit(save)
-        if !draft.amountChoices.isEmpty {
-            choices(draft.amountChoices, title: \.display) { $0.choose($1) }
-        }
-        if let yen = draft.yen, draft.amount.contains(where: { $0 == "+" || $0 == "＋" }) {
-            LabeledContent("合計", value: yen.yenText)
-        }
-        Toggle("約 (まだ確定していない)", isOn: binding(\.isApproximate))
-            .disabled(draft.amount.isEmpty)
-        TextField("外貨", text: text(\.foreignAmount), prompt: Text("例: $120")).onSubmit(save)
-        if !draft.foreignChoices.isEmpty {
-            choices(draft.foreignChoices, title: \.text) { $0.choose($1) }
-        }
-        TextField("ラベル", text: text(\.labels), prompt: Text("空白で区切る")).onSubmit(save)
-        if let labels = store.ledger?.labels, !labels.isEmpty {
-            Menu("既存のラベルから選ぶ") {
-                ForEach(labels, id: \.self) { label in
-                    Toggle(
-                        label,
-                        isOn: Binding(
-                            get: { draft.labelList.contains(label) },
-                            set: { _ in change { $0.toggleLabel(label) } }))
-                }
-            }
-        }
-        if draft.looksCopied {
-            Toggle("複製ではない (名前から複製の印を外す)", isOn: binding(\.isConfirmedNotCopy))
-        }
+    private var draftBinding: Binding<CaseDraft> {
+        Binding(
+            // 続けて打たれたときに前の入力を失わないよう、描いた時点ではなく今の内容を読む
+            get: { store.edit.flatMap { $0.id == edit.id ? $0.draft : nil } ?? draft },
+            set: { value in store.updateEdit(edit.id) { $0.draft = value } })
     }
-
-    /// 名前に書かれていて、どれか決められないもの
-    private func choices<Choice: Hashable>(
-        _ choices: [Choice], title: KeyPath<Choice, String>,
-        choose: @escaping (inout CaseDraft, Choice) -> Void
-    ) -> some View {
-        LabeledContent("名前にある金額") {
-            HStack {
-                ForEach(choices, id: \.self) { choice in
-                    Button(choice[keyPath: title]) { change { choose(&$0, choice) } }
-                }
-            }
-        }
-    }
-
-    private func change(_ body: (inout CaseDraft) -> Void) {
-        store.updateEdit(edit.id) { body(&$0.draft) }
-    }
-
-    private func binding<Value>(_ field: WritableKeyPath<CaseDraft, Value>) -> Binding<Value> {
-        Binding(get: { draft[keyPath: field] }, set: { value in change { $0[keyPath: field] = value } })
-    }
-
-    private func text(_ field: WritableKeyPath<CaseDraft, String>) -> Binding<String> { binding(field) }
 
     // MARK: 保存
 

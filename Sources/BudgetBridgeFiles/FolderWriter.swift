@@ -12,17 +12,58 @@ public enum FolderWriteError: Error, Hashable, Sendable {
     /// 手元に無く、取得もできない
     case notDownloaded
     case nameTooLong
+    /// 中に何かある
+    case notEmpty
     case other(String)
 }
 
 /// 実際のフォルダを変更する、ただ 1 つの場所 (docs/decisions/0012)。
 ///
-/// 上書きも削除もしない。終わるまで戻らないので、画面のスレッドから呼ばない。
+/// 上書きはせず、中に何かあるフォルダは消さない。終わるまで戻らないので、画面のスレッドから呼ばない。
 public enum FolderWriter {
     /// 同じ場所で、画面に出る名前だけを変えたときの場所。Finder で `/` と見える文字は、ディスク上では `:` にする
     public static func renamed(_ folder: URL, to name: String) -> URL {
-        folder.deletingLastPathComponent().appending(
+        child(of: folder.deletingLastPathComponent(), named: name)
+    }
+
+    /// フォルダの中の、画面に出る名前がこれになる場所
+    public static func child(of folder: URL, named name: String) -> URL {
+        folder.appending(
             component: name.replacingOccurrences(of: "/", with: ":"), directoryHint: .isDirectory)
+    }
+
+    /// 空のフォルダを作る。同じ名前があれば、何も変えずに失敗する
+    public static func create(_ folder: URL) throws(FolderWriteError) {
+        try coordinate(folder, options: []) { folder in
+            // 途中の階層は作らない。段階のフォルダが無ければ失敗させる
+            guard mkdir(folder.path, 0o777) != 0 else { return nil }
+            return errno == ENOENT ? .destinationMissing : error(for: errno, source: folder)
+        }
+    }
+
+    /// 作ったフォルダを、空のときだけ取り除く。
+    ///
+    /// 空かどうかは調べずに OS に任せる。調べてから消すと、その間に入れられた書類を失いうる。
+    public static func removeEmpty(_ folder: URL) throws(FolderWriteError) {
+        try coordinate(folder, options: .forDeleting) { folder in
+            guard rmdir(folder.path) != 0 else { return nil }
+            return errno == ENOTEMPTY || errno == EEXIST ? .notEmpty : error(for: errno, source: folder)
+        }
+    }
+
+    /// Google Drive などの同期と順番をそろえて、1 つのフォルダを変更する
+    ///
+    /// - Parameter body: できなければ、その理由を返す
+    private static func coordinate(
+        _ folder: URL, options: NSFileCoordinator.WritingOptions, _ body: (URL) -> FolderWriteError?
+    ) throws(FolderWriteError) {
+        var failure: FolderWriteError? = .other("ほかのアプリが使用中です")
+        var refusal: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: folder, options: options, error: &refusal) {
+            failure = body($0)
+        }
+        if let refusal { failure = .other(refusal.localizedDescription) }
+        if let failure { throw failure }
     }
 
     /// フォルダを移す・改名する。移動先に同じ名前があれば、何も変えずに失敗する。

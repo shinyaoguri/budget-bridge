@@ -8,6 +8,8 @@ struct BoardView: View {
     /// まだ中を読めていないフォルダがあるか
     let hasUnread: Bool
     @Binding var selectedCase: FolderPath?
+    /// この列に新しい案件を作る
+    let create: (Board.Column.ID) -> Void
     @State private var opened: Set<Board.Column.ID> = []
 
     var body: some View {
@@ -23,6 +25,7 @@ struct BoardView: View {
                         } else {
                             ColumnView(
                                 column: column, selectedCase: $selectedCase,
+                                create: { create(column.id) },
                                 fold: canFold(column) ? { opened.remove(column.id) } : nil
                             )
                             .caseDropTarget { move($0, to: column) }
@@ -86,6 +89,7 @@ private struct FoldedColumn: View {
 private struct ColumnView: View {
     let column: Board.Column
     @Binding var selectedCase: FolderPath?
+    let create: () -> Void
     /// 畳めない列では `nil`
     let fold: (() -> Void)?
 
@@ -95,6 +99,9 @@ private struct ColumnView: View {
                 Text(column.name).font(.headline)
                 Text("\(column.cards.count)").foregroundStyle(.secondary)
                 Spacer()
+                Button("\(column.name)に新しい案件を作る", systemImage: "plus", action: create)
+                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    .help("この段階に新しい案件を作る")
                 if let fold {
                     Button("畳む", systemImage: "chevron.left", action: fold)
                         .labelStyle(.iconOnly).buttonStyle(.borderless)
