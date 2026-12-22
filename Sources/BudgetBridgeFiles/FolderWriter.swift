@@ -82,7 +82,7 @@ public enum FolderWriter {
     /// Google Drive などの同期と順番をそろえて、1 つのフォルダを変更する
     ///
     /// - Parameter body: できなければ、その理由を返す
-    private static func coordinate(
+    static func coordinate(
         _ folder: URL, options: NSFileCoordinator.WritingOptions, _ body: (URL) -> FolderWriteError?
     ) throws(FolderWriteError) {
         var failure: FolderWriteError? = .other("ほかのアプリが使用中です")
@@ -118,7 +118,7 @@ public enum FolderWriter {
         throw .other(refusal?.localizedDescription ?? "ほかのアプリが使用中です")
     }
 
-    private static func error(for code: Int32, source: URL) -> FolderWriteError {
+    static func error(for code: Int32, source: URL) -> FolderWriteError {
         switch code {
         case EEXIST, ENOTEMPTY: return .nameTaken
         case ENOENT:

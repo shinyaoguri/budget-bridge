@@ -9,6 +9,7 @@ final class LedgerStore {
     typealias Scan = @Sendable (_ root: URL, _ fetching: Bool) throws -> FolderScan
     typealias MoveFolder = @Sendable (_ source: URL, _ destination: URL) throws -> Void
     typealias ReadMemo = @Sendable (_ folder: URL) throws -> MemoFile
+    typealias Trash = @Sendable (_ folder: URL) throws -> Void
 
     private(set) var root: URL?
     /// 一度も読めていなければ `nil`。読み直せなくなっても、前の結果を残す
@@ -57,6 +58,7 @@ final class LedgerStore {
     @ObservationIgnored private let scan: Scan
     @ObservationIgnored private let moveFolder: MoveFolder
     @ObservationIgnored private let readMemoFile: ReadMemo
+    @ObservationIgnored private let trash: Trash
 
     private static let rootKey = "rootPath"
 
@@ -64,12 +66,14 @@ final class LedgerStore {
         defaults: UserDefaults = .standard,
         scan: @escaping Scan = { try FolderScanner.scan($0, fetching: $1) },
         moveFolder: @escaping MoveFolder = { try FolderWriter.move($0, to: $1) },
-        readMemo: @escaping ReadMemo = { try FolderScanner.memo(in: $0) }
+        readMemo: @escaping ReadMemo = { try FolderScanner.memo(in: $0) },
+        trash: @escaping Trash = { try FolderWriter.moveToTrash($0) }
     ) {
         self.defaults = defaults
         self.scan = scan
         self.moveFolder = moveFolder
         readMemoFile = readMemo
+        self.trash = trash
         root = defaults.string(forKey: Self.rootKey).map { URL(filePath: $0, directoryHint: .isDirectory) }
     }
 
@@ -362,6 +366,10 @@ struct FolderChange: Sendable {
         case create
         /// 作ったフォルダを、空のときだけ取り除く。元と先は同じ場所にする
         case removeEmpty
+        /// 予算のフォルダを、段階ごと作る。元と先は同じ場所にする
+        case createBudget
+        /// 作った予算のフォルダを、作ったときのままならゴミ箱へ移す。元と先は同じ場所にする
+        case discardBudget
         /// 管理の対象にしないフォルダの一覧に足す・一覧から外す。元と先はルートにする
         case exclude, include
 
@@ -370,6 +378,8 @@ struct FolderChange: Sendable {
             case .move, .rename: self
             case .create: .removeEmpty
             case .removeEmpty: .create
+            case .createBudget: .discardBudget
+            case .discardBudget: .createBudget
             case .exclude: .include
             case .include: .exclude
             }
@@ -381,6 +391,7 @@ struct FolderChange: Sendable {
             case .move: "案件の移動"
             case .rename: "案件の名前の変更"
             case .create, .removeEmpty: "案件の作成"
+            case .createBudget, .discardBudget: "予算の作成"
             case .exclude, .include: "対象外の変更"
             }
         }
@@ -393,11 +404,13 @@ struct FolderChange: Sendable {
     let to: FolderPath
     /// 作るときに入れる `メモ.txt` の中身
     var memo: Data?
+    /// 予算を作るときに、中に入れるフォルダ
+    var contents: [FolderNode] = []
 
     var reversed: FolderChange {
         FolderChange(
             operation: operation.reversed, source: destination, destination: source, from: to, to: from,
-            memo: memo)
+            memo: memo, contents: contents)
     }
 }
 
@@ -435,6 +448,34 @@ extension LedgerStore {
         return await run(
             FolderChange(
                 operation: .create, source: folder, destination: folder, from: path, to: path, memo: memo))
+    }
+
+    /// 予算のフォルダを、段階ごと作る。まとまりのフォルダが無ければ、それも作る
+    ///
+    /// - Returns: 作った予算の位置。作れなければ `nil` で、`problem` に理由が残る
+    func create(_ new: NewBudget) async -> FolderPath? {
+        guard let root, let ledger else { return nil }
+        let plan: NewBudget.Plan
+        do { plan = try self.plan(for: new, in: ledger) } catch {
+            problem = error.message
+            return nil
+        }
+        var path = plan.budget
+        var contents = plan.stages
+        if urls[path.parent] == nil {
+            contents = [.folder(path.name ?? "", contents)]
+            path = path.parent
+        }
+        let folder = FolderWriter.child(of: urls[path.parent] ?? root, named: path.name ?? "")
+        let isDone = await run(
+            FolderChange(
+                operation: .createBudget, source: folder, destination: folder, from: path, to: path,
+                contents: contents))
+        return isDone ? plan.budget : nil
+    }
+
+    func plan(for new: NewBudget, in ledger: Ledger) throws(NewBudgetProblem) -> NewBudget.Plan {
+        try new.plan(in: ledger, rootName: root?.lastPathComponent ?? "", excluded: exclusions ?? [])
     }
 
     /// 案件を、ある予算の、ある列の段階へ移す
@@ -565,11 +606,15 @@ extension LedgerStore {
     private func perform(_ change: FolderChange) async -> String? {
         let current = generation
         let moveFolder = moveFolder
+        let trash = trash
         let result = await onOwnThread {
             switch change.operation {
             case .move, .rename: try moveFolder(change.source, change.destination)
             case .create: try FolderWriter.create(change.destination, memo: change.memo)
             case .removeEmpty: try FolderWriter.removeEmpty(change.source, memo: change.memo)
+            case .createBudget: try FolderWriter.create(change.destination, containing: change.contents)
+            case .discardBudget:
+                try FolderWriter.discard(change.source, containing: change.contents, trash: trash)
             case .exclude: try FolderWriter.setExcluded(true, change.from, in: change.source)
             case .include: try FolderWriter.setExcluded(false, change.from, in: change.source)
             }

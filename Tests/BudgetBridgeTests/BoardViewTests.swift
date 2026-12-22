@@ -22,7 +22,8 @@ import Testing
         let space = CGSize(width: 800, height: 600)
         let defaults = try #require(UserDefaults(suiteName: "BoardViewTests-\(UUID().uuidString)"))
         let view = BoardView(
-            board: Board(budgets: []), hasUnread: hasUnread, selectedCase: .constant(nil), create: { _ in }
+            board: Board(budgets: []), hasUnread: hasUnread, selectedCase: .constant(nil), create: { _ in },
+            createBudget: {}
         )
         .environment(LedgerStore(defaults: defaults))
         #expect(NSHostingController(rootView: view).sizeThatFits(in: space) == space)

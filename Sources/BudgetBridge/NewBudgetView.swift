@@ -1,0 +1,103 @@
+import BudgetBridgeCore
+import Foundation
+import SwiftUI
+
+/// 新しい予算の内容を打つシート。閉じるまで、フォルダは変えない
+struct NewBudgetView: View {
+    @Environment(LedgerStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State var new: NewBudget
+    /// 作った予算の位置を受け取る
+    let created: (FolderPath) -> Void
+    @State private var isCreating = false
+    /// 作ろうとして、できなかった理由
+    @State private var failure: String?
+
+    private var plan: Result<NewBudget.Plan, NewBudgetProblem> {
+        Result { () throws(NewBudgetProblem) in try store.plan(for: new, in: store.ledger ?? Ledger()) }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                Section("新しい予算") {
+                    TextField("予算の名前", text: $new.name, prompt: Text("例: 科研費A")).onSubmit(create)
+                    TextField("金額", text: $new.amount, prompt: Text("例: 120万円")).onSubmit(create)
+                    TextField("まとまり", text: $new.period, prompt: Text("例: 2026年度")).onSubmit(create)
+                }
+                Section {
+                    TextEditor(text: $new.stages).font(.body).frame(height: 180)
+                } header: {
+                    Text("段階 (1 行に 1 つ)")
+                } footer: {
+                    Text("番号が意味を決めます。10〜19 は検討中、20〜79 は手続き中、80〜89 は完了、90〜99 は見送りです。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .formStyle(.grouped)
+            .disabled(isCreating)
+            Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                Text("できあがるフォルダ").font(.headline)
+                result
+                if new.amount.isEmpty {
+                    Text("金額が無いので、残額は計算しません").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding([.horizontal, .top], 20)
+            HStack {
+                if isCreating { ProgressView().controlSize(.small) }
+                Spacer()
+                Button("キャンセル", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("作る", action: create)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(isCreating || (try? plan.get()) == nil)
+            }
+            .padding(16)
+        }
+        .frame(width: 480, height: 640)
+        .onChange(of: [new.name, new.amount, new.period, new.stages]) { failure = nil }
+    }
+
+    @ViewBuilder private var result: some View {
+        switch plan {
+        case .success(let plan):
+            Text("\(plan.budget.description) の中に、段階 \(plan.stages.count) 個").textSelection(.enabled)
+        case .failure(let problem) where problem.isUnfilled:
+            // まだ入れていないだけなので、間違いのようには見せない
+            Text(problem.message).foregroundStyle(.secondary)
+        case .failure(let problem):
+            Label(problem.message, systemImage: "pencil.slash").foregroundStyle(.red)
+        }
+        if let failure { Label(failure, systemImage: "xmark.octagon.fill").foregroundStyle(.red) }
+    }
+
+    private func create() {
+        guard !isCreating, (try? plan.get()) != nil else { return }
+        isCreating = true
+        failure = nil
+        Task {
+            if let budget = await store.create(new) {
+                created(budget)
+                dismiss()
+            } else {
+                // 帯はシートの後ろに隠れるので、ここに出す
+                failure = store.problem
+                store.problem = nil
+                isCreating = false
+            }
+        }
+    }
+}
+
+extension CalendarDate {
+    /// この Mac の時刻での今日
+    static var today: CalendarDate {
+        let now = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: .now)
+        // 2000〜2099 年の外では作れない。年度の初期値に使うだけなので、近い年で補う
+        return CalendarDate(year: now.year ?? 2026, month: now.month ?? 4, day: now.day ?? 1)
+            ?? CalendarDate(year: 2099, month: 4, day: 1)!
+    }
+}

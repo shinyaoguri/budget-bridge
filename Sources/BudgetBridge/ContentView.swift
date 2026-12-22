@@ -18,6 +18,8 @@ struct ContentView: View {
     @Binding var selection: BudgetSelection?
     /// 作ろうとしている案件。あればシートを出す
     @Binding var newCase: NewCase?
+    /// 作ろうとしている予算。あればシートを出す
+    @Binding var newBudget: NewBudget?
     @Environment(\.undoManager) private var undoManager
 
     var body: some View {
@@ -26,7 +28,9 @@ struct ContentView: View {
                 ContentUnavailableView {
                     Label("管理するフォルダを選んでください", systemImage: "folder")
                 } description: {
-                    Text("予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。中のものが変わるのは、案件を作るか動かすか、内容や対象外の一覧を保存したときだけです。")
+                    Text(
+                        "予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。まだ無ければ、空のフォルダを選んで予算を作れます。中のものが変わるのは、予算や案件を作るか動かすか、内容や対象外の一覧を保存したときだけです。"
+                    )
                 } actions: {
                     Button("フォルダを選ぶ…") { isChoosingRoot = true }
                         .buttonStyle(.borderedProminent)
@@ -75,7 +79,7 @@ struct ContentView: View {
     private var main: some View {
         @Bindable var store = store
         return NavigationSplitView {
-            SidebarView(selection: $selection)
+            SidebarView(selection: $selection, createBudget: createBudget)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 270)
         } detail: {
             VStack(spacing: 0) {
@@ -84,10 +88,9 @@ struct ContentView: View {
                     Divider()
                     BoardView(
                         board: Board(budgets: budgets(in: ledger)), hasUnread: !ledger.unread.isEmpty,
-                        selectedCase: $store.selectedCase
-                    ) { column in
-                        newCase = NewCase(in: ledger, budget: selection?.budget, column: column)
-                    }
+                        selectedCase: $store.selectedCase,
+                        create: { newCase = NewCase(in: ledger, budget: selection?.budget, column: $0) },
+                        createBudget: createBudget)
                     // 上に出すとカードがずれ、続けて選ぼうとしたものと違うカードを押してしまう
                     if !store.selection.isEmpty { SelectionBar() }
                 } else if let failure = store.failure {
@@ -123,6 +126,9 @@ struct ContentView: View {
                 if selection != .all, selection?.budget != budget { selection = .budget(budget) }
             }
         }
+        .sheet(item: $newBudget) { new in
+            NewBudgetView(new: new) { selection = .budget($0) }
+        }
         .confirmationDialog(
             DiscardAlert.title, isPresented: isHoldingSelection, presenting: store.heldSelection
         ) { _ in
@@ -131,6 +137,11 @@ struct ContentView: View {
         } message: { _ in
             Text(DiscardAlert.message(folderName: store.edit?.card.folderName ?? ""))
         }
+    }
+
+    private func createBudget() {
+        guard let ledger = store.ledger else { return }
+        newBudget = NewBudget(in: ledger, like: selection?.budget, today: .today)
     }
 
     /// 選んだ予算。フォルダが改名されて見つからなければ、すべてを出す
