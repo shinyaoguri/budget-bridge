@@ -5,6 +5,7 @@ import SwiftUI
 struct SidebarView: View {
     @Environment(LedgerStore.self) private var store
     @Binding var selection: BudgetSelection?
+    let createBudget: () -> Void
 
     var body: some View {
         List(selection: $selection) {
@@ -20,6 +21,11 @@ struct SidebarView: View {
                     }
                 }
             }
+        }
+        .safeAreaInset(edge: .bottom, alignment: .leading) {
+            Button("予算を作る…", systemImage: "plus", action: createBudget)
+                .buttonStyle(.borderless).padding(12)
+                .disabled(store.ledger == nil)
         }
     }
 

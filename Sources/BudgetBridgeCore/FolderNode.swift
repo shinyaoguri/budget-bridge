@@ -36,7 +36,7 @@ public struct FolderNode: Hashable, Sendable {
         if case .folder(let children) = content { children } else { [] }
     }
 
-    var folders: [FolderNode] { children.filter(\.isFolder) }
+    public var folders: [FolderNode] { children.filter(\.isFolder) }
 }
 
 /// ルートからの位置。ルート自身は空。

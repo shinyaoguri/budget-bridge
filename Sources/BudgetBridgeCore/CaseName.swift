@@ -37,9 +37,7 @@ public struct CaseName: Hashable, Sendable {
         if let amount { fields.append(amount.text) }
         if !labels.isEmpty { fields.append(labels.map { "#\($0)" }.joined(separator: " ")) }
         let name = fields.joined(separator: "_")
-        // `:` は Finder で `/` と見える文字。改行などは見えないまま名前に残る
-        let unusable = CharacterSet.controlCharacters.union(.newlines).union([":"])
-        guard name.rangeOfCharacter(from: unusable) == nil else { throw .unusableCharacter }
+        guard !NameText.hasUnusableCharacter(name) else { throw .unusableCharacter }
         let reading = Self.read(name)
         guard reading.issues.isEmpty, reading.name == self else { throw .misread(reading) }
         return name

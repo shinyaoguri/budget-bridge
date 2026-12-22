@@ -16,8 +16,9 @@ Google Drive のストリーミングでの挙動は、ダミーのフォルダ�
 
 - 変更するコードは `BudgetBridgeFiles` の `FolderWriter` だけに置く
 - 移動と改名は `renamex_np` の `RENAME_EXCL` を 1 回呼んで行う。同じ名前があれば OS が失敗させる。先に有無を調べてから移す方法は、その間に作られたものを上書きしうるので使わない
-- 中身のあるフォルダを消すコードは持たない
+- 中身のあるフォルダを、完全に消すコードは持たない
 - 案件の作成は `mkdir` 1 回、その取り消しは `rmdir` 1 回で行う。同じ名前があるときと空でないときは OS が失敗させるので、先に調べてから変える隙間が無い。`.DS_Store` だけが入っているときも空とみなさず、残して知らせる ([#17](https://github.com/shinyaoguri/budget-bridge/issues/17))
+- 予算のフォルダは、段階ごと別の場所で組み立て、`RENAME_EXCL` の改名 1 回で置く。取り消しは、中身が作ったときとまったく同じなら、フォルダごとゴミ箱へ移す。1 つでも違えば何もせずに知らせる。完全には消さないので、確かめた直後に何かが入れられても、ゴミ箱から戻せる。`.DS_Store` は Finder で開くだけで作られるので、違いに数えない ([#31](https://github.com/shinyaoguri/budget-bridge/issues/31))
 - ひな形のメモを入れて作るときは、別の場所で組み立てたフォルダを `RENAME_EXCL` の改名 1 回で置く。取り消しは、中身が作ったときのままの `メモ.txt` 1 つだけなら、それを消してから `rmdir` する。`rmdir` が失敗したら、メモを書き戻す ([#19](https://github.com/shinyaoguri/budget-bridge/issues/19))
 - メモの保存は、直前に読み直し、直し始めたときとバイト単位で同じときだけ `replaceItemAt` で置き換える。違えば保存せず、両方を見せて人が選ぶ。`Data` の `.atomic` は使わない。Google Drive の項目 ID が消え、別のファイルとして扱われるおそれがある ([#13](https://github.com/shinyaoguri/budget-bridge/issues/13))
 - 管理の対象にしないフォルダの一覧は、書く直前に読み、1 行だけを足すか外して、メモと同じ方法で置き換える。画面で直す文ではないので、ほかで書き換えられていても人に選ばせず、その内容に足す。取り消しは逆の操作として行う ([#23](https://github.com/shinyaoguri/budget-bridge/issues/23))
