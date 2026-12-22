@@ -4,14 +4,14 @@ import SwiftUI
 /// 段階ごとのカンバン。完了と見送りは畳んでおく
 struct BoardView: View {
     let board: Board
+    /// まだ中を読めていないフォルダがあるか
+    let hasUnread: Bool
     @Binding var selectedCase: FolderPath?
     @State private var opened: Set<Board.Column.ID> = []
 
     var body: some View {
         if board.columns.isEmpty {
-            ContentUnavailableView(
-                "段階のフォルダが見つかりません", systemImage: "rectangle.split.3x1",
-                description: Text("予算のフォルダの中に「10_検討中」「20_発注済」「80_完了」のようなフォルダを作ると、ここに並びます。"))
+            EmptyBoardView(hasUnread: hasUnread)
         } else {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 12) {
@@ -32,6 +32,28 @@ struct BoardView: View {
 
     private func canFold(_ column: Board.Column) -> Bool { [.completed, .dismissed].contains(column.phase) }
     private func isFolded(_ column: Board.Column) -> Bool { canFold(column) && !opened.contains(column.id) }
+}
+
+/// 列が 1 つも無いときの案内
+struct EmptyBoardView: View {
+    let hasUnread: Bool
+
+    var title: String { hasUnread ? "まだ取得できていないフォルダがあります" : "段階のフォルダが見つかりません" }
+
+    var explanation: String {
+        hasUnread
+            ? "取得が終わると、ここに段階が並びます。上の「未取得」を押すと、どのフォルダかが分かります。"
+            : "予算のフォルダの中に「10_検討中」「20_発注済」「80_完了」のようなフォルダを作ると、ここに並びます。"
+    }
+
+    var body: some View {
+        ContentUnavailableView(
+            title, systemImage: hasUnread ? "icloud.and.arrow.down" : "rectangle.split.3x1",
+            description: Text(explanation)
+        )
+        // 広げないと、上の帯ごと画面の中ほどへ寄せられる
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 }
 
 private struct FoldedColumn: View {

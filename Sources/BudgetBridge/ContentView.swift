@@ -63,7 +63,9 @@ struct ContentView: View {
                 if let ledger = store.ledger {
                     NoticeBar(ledger: ledger, scope: scope)
                     Divider()
-                    BoardView(board: Board(budgets: budgets(in: ledger)), selectedCase: $selectedCase)
+                    BoardView(
+                        board: Board(budgets: budgets(in: ledger)), hasUnread: !ledger.unread.isEmpty,
+                        selectedCase: $selectedCase)
                 } else if let failure = store.failure {
                     ContentUnavailableView {
                         Label("フォルダを読めません", systemImage: "exclamationmark.triangle")
