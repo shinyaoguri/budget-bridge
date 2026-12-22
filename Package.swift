@@ -8,17 +8,26 @@ let package = Package(
     // 件名の要約に macOS 内蔵の言語モデルを使う見込みのため 26 以上にする (docs/decisions/0002)
     platforms: [.macOS(.v26)],
     products: [
-        .executable(name: "BudgetBridge", targets: ["BudgetBridge"])
+        .executable(name: "BudgetBridge", targets: ["BudgetBridge"]),
+        .executable(name: "measure-documents", targets: ["MeasureDocuments"]),
     ],
     targets: [
         // 名前の解釈と計算。画面にもファイルシステムにも触れない
         .target(name: "BudgetBridgeCore"),
         // 実際のフォルダの読み取りと変更。変更は FolderWriter だけが行う
         .target(name: "BudgetBridgeFiles", dependencies: ["BudgetBridgeCore"]),
+        // PDF の文字の読み取りと、件名の案。すべて Mac の中で行う
+        .target(name: "BudgetBridgeDocuments", dependencies: ["BudgetBridgeCore"]),
+        // 読み取りの精度を手元で測る道具。アプリには入れない
+        .executableTarget(
+            name: "MeasureDocuments",
+            dependencies: ["BudgetBridgeCore", "BudgetBridgeDocuments", "BudgetBridgeFiles"]),
         // 画面
         .executableTarget(name: "BudgetBridge", dependencies: ["BudgetBridgeCore", "BudgetBridgeFiles"]),
         .testTarget(name: "BudgetBridgeCoreTests", dependencies: ["BudgetBridgeCore"]),
         .testTarget(name: "BudgetBridgeFilesTests", dependencies: ["BudgetBridgeFiles"]),
+        .testTarget(name: "BudgetBridgeDocumentsTests", dependencies: ["BudgetBridgeDocuments"]),
+        .testTarget(name: "MeasureDocumentsTests", dependencies: ["MeasureDocuments"]),
         .testTarget(name: "BudgetBridgeTests", dependencies: ["BudgetBridge"]),
     ],
     swiftLanguageModes: [.v6]
