@@ -33,11 +33,23 @@ open build/BudgetBridge.app
 
 案件は ⌘クリックで 1 件ずつ、⇧クリックで同じ列の範囲を選べます。選んだものは、ドラッグ・右クリック・画面の下の帯から、まとめて動かせます。
 
+### PDF の読み取りの精度を測る
+
+PDF から案件の名前を付ける機能を作る前に、どれだけ正しく読めるかを手元の書類で測ります ([#27](https://github.com/shinyaoguri/budget-bridge/issues/27))。
+
+```bash
+swift run -c release measure-documents <管理しているフォルダ>
+```
+
+すでにある案件の名前を正解とみなし、中の PDF から読んだ金額・日付・件名と比べます。書類は Mac の外へ送らず、フォルダも変えません。出るのは件数・割合・時間だけで、書類の中身・名前・金額は出ません。Google Drive に置いているときは、まだ Mac に無い書類をダウンロードします。
+
 | パス | 内容 |
 |---|---|
 | [Sources/BudgetBridgeCore/](Sources/BudgetBridgeCore/) | 名前とメモの解釈、計算 |
 | [Sources/BudgetBridgeFiles/](Sources/BudgetBridgeFiles/) | 実際のフォルダの読み取りと変更 |
 | [Sources/BudgetBridge/](Sources/BudgetBridge/) | 画面 |
+| [Sources/BudgetBridgeDocuments/](Sources/BudgetBridgeDocuments/) | PDF の文字の読み取りと件名の案 (実験中。アプリにはまだ入れていない) |
+| [Sources/MeasureDocuments/](Sources/MeasureDocuments/) | 読み取りの精度を測るコマンド |
 | [docs/folder-format.md](docs/folder-format.md) | 置き方・名前・メモの規則の正本 |
 | [AGENTS.md](AGENTS.md) | 開発規約の正本 (`CLAUDE.md` はこれを取り込むだけ) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 変更の出し方 |
