@@ -1,0 +1,125 @@
+# 週 1 回、前の版からの変更をまとめて版を付け、署名・公証したアプリを Release に置く (docs/decisions/0032)。
+# 中身は scripts/ に置き、ここは順番と鍵の受け渡しだけにする。鍵の登録と直し方は docs/releasing.md。
+name: Release
+
+on:
+  schedule:
+    # 月曜 01:23 UTC (10:23 JST)。0 分は Actions が混むので外す
+    - cron: "23 1 * * 1"
+  # 次の週を待てないときに手で出す
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  decide:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # 版は履歴から決まる。タグと全コミットが要る
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 次の版を決める
+        id: version
+        run: |
+          tag="$(./scripts/release.sh next-version)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "${tag:-利用者に見える変更が無いので、今回は出さない}" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: decide
+    if: needs.decide.outputs.tag != ''
+    # 版は ci.yml の `swift` ジョブと揃える
+    runs-on: macos-26
+    timeout-minutes: 60
+    # 署名と公証の鍵はここに置く。main からしか使えない
+    environment: release
+    permissions:
+      contents: write # タグと Release を作る
+    env:
+      TAG: ${{ needs.decide.outputs.tag }}
+    steps:
+      - name: 鍵が揃っているか確かめる
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          missing=()
+          for name in DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID; do
+            [[ -n ${!name} ]] || missing+=("$name")
+          done
+          if [[ ${#missing[@]} -gt 0 ]]; then
+            echo "::error::environment release に secrets が足りない: ${missing[*]} (docs/releasing.md)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 検証 (scripts/check.sh)
+        run: ./scripts/check.sh
+
+      - name: 署名の証明書を一時的なキーチェーンに入れる
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          umask 077
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          certificate="$RUNNER_TEMP/certificate.p12"
+          password="$(openssl rand -hex 24)"
+          base64 --decode <<< "$DEVELOPER_ID_P12" > "$certificate"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$certificate" -k "$keychain" -f pkcs12 -P "$DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
+          rm "$certificate"
+          # これが無いと codesign が鍵を使うたびに画面で許可を求め、CI では止まる
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          if ! security find-identity -v -p codesigning "$keychain" | grep -q "Developer ID Application"; then
+            echo "::error::DEVELOPER_ID_P12 に、使える Developer ID Application の証明書が無い"
+            exit 1
+          fi
+
+      - name: 組み立て・署名・公証
+        env:
+          SIGN_IDENTITY: Developer ID Application
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          umask 077
+          export NOTARY_KEY_PATH="$RUNNER_TEMP/notary.p8"
+          printf '%s\n' "$NOTARY_KEY" > "$NOTARY_KEY_PATH"
+          # アプリの中のファイルの権限にまで及ばせない
+          umask 022
+          VERSION="${TAG#v}" ./scripts/package-release.sh
+
+      # タグもここで初めて作られる。前の段階で失敗したら、何も残らない
+      - name: タグと Release を作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./scripts/release.sh notes "$TAG" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" "build/BudgetBridge-${TAG#v}.zip" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
