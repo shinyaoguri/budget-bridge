@@ -175,9 +175,10 @@ import Testing
     @Test("同じまとまりの同名の案件だけを重複として知らせる")
     func duplicates() {
         let stages: [FolderNode] = [
-            .folder("10_検討中", [.folder("Acme 電球_500円")]), .folder("80_完了", [.folder("Acme 電球_500円")]),
+            .folder("10_検討中", [.folder("2026-12-22_Acme 電球_500円")]),
+            .folder("80_完了", [.folder("2026-12-22_Acme 電球_500円")]),
         ]
-        let once: [FolderNode] = [.folder("10_検討中"), .folder("80_完了", [.folder("Acme 電球_500円")])]
+        let once: [FolderNode] = [.folder("10_検討中"), .folder("80_完了", [.folder("2026-12-22_Acme 電球_500円")])]
         let root = FolderNode.folder(
             "研究費",
             [

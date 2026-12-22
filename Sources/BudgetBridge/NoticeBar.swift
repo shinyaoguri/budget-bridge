@@ -10,6 +10,21 @@ struct NoticeBar: View {
     let scope: FolderPath
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let problem = store.problem {
+                HStack {
+                    Label(problem, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                    Button("閉じる", systemImage: "xmark") { store.problem = nil }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                }
+            }
+            notices
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16).padding(.vertical, 8)
+    }
+
+    private var notices: some View {
         HStack(spacing: 12) {
             let notices = Notices(ledger: ledger, scope: scope)
             NoticeButton(
@@ -26,9 +41,7 @@ struct NoticeBar: View {
                 Label("読み直せません。前の結果を表示しています", systemImage: "wifi.exclamationmark")
                     .foregroundStyle(.red).help(failure)
             }
-            Spacer()
         }
-        .padding(.horizontal, 16).padding(.vertical, 8)
     }
 }
 

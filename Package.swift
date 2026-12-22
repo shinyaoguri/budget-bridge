@@ -13,7 +13,7 @@ let package = Package(
     targets: [
         // 名前の解釈と計算。画面にもファイルシステムにも触れない
         .target(name: "BudgetBridgeCore"),
-        // 実際のフォルダを読む。書き込みはしない
+        // 実際のフォルダの読み取りと変更。変更は FolderWriter だけが行う
         .target(name: "BudgetBridgeFiles", dependencies: ["BudgetBridgeCore"]),
         // 画面
         .executableTarget(name: "BudgetBridge", dependencies: ["BudgetBridgeCore", "BudgetBridgeFiles"]),

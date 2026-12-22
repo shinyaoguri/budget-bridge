@@ -3,6 +3,7 @@ import SwiftUI
 
 /// 段階ごとのカンバン。完了と見送りは畳んでおく
 struct BoardView: View {
+    @Environment(LedgerStore.self) private var store
     let board: Board
     /// まだ中を読めていないフォルダがあるか
     let hasUnread: Bool
@@ -18,16 +19,23 @@ struct BoardView: View {
                     ForEach(board.columns) { column in
                         if isFolded(column) {
                             FoldedColumn(column: column) { opened.insert(column.id) }
+                                .caseDropTarget { move($0, to: column) }
                         } else {
                             ColumnView(
                                 column: column, selectedCase: $selectedCase,
-                                fold: canFold(column) ? { opened.remove(column.id) } : nil)
+                                fold: canFold(column) ? { opened.remove(column.id) } : nil
+                            )
+                            .caseDropTarget { move($0, to: column) }
                         }
                     }
                 }
                 .padding(16)
             }
         }
+    }
+
+    private func move(_ item: FolderPath, to column: Board.Column) {
+        Task { await store.move(item, to: column.id) }
     }
 
     private func canFold(_ column: Board.Column) -> Bool { [.completed, .dismissed].contains(column.phase) }
@@ -61,16 +69,19 @@ private struct FoldedColumn: View {
     let open: () -> Void
 
     var body: some View {
-        Button(action: open) {
-            VStack(spacing: 6) {
-                Image(systemName: "chevron.right")
-                Text(column.name).font(.headline)
-                Text("\(column.cards.count) 件").foregroundStyle(.secondary)
-            }
-            .padding(12).frame(minWidth: 90)
-            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
+        VStack(spacing: 6) {
+            Image(systemName: "chevron.right")
+            Text(column.name).font(.headline)
+            Text("\(column.cards.count) 件").foregroundStyle(.secondary)
         }
-        .buttonStyle(.plain)
+        .padding(12).frame(minWidth: 90)
+        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
+        .contentShape(.rect)
+        // Button にすると、案件を落とせない
+        .onTapGesture(perform: open)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, open)
         .accessibilityLabel("\(column.name) \(column.cards.count) 件を開く")
     }
 }
@@ -95,12 +106,14 @@ private struct ColumnView: View {
             ScrollView {
                 LazyVStack(spacing: 8) {
                     ForEach(column.cards) { card in
-                        Button {
-                            selectedCase = card.id
-                        } label: {
-                            CardView(card: card, isSelected: selectedCase == card.id)
-                        }
-                        .buttonStyle(.plain)
+                        // Button にするとドラッグを始められない
+                        CardView(card: card, isSelected: selectedCase == card.id)
+                            .onTapGesture { selectedCase = card.id }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityAction { selectedCase = card.id }
+                            .draggable(CaseReference(card.id))
+                            .contextMenu { MoveMenu(card: card) }
                     }
                 }
             }
@@ -126,7 +139,11 @@ private struct CardView: View {
                     Text("金額なし").foregroundStyle(.secondary)
                 }
                 Spacer()
-                if let date = name.date { Text(date.text).foregroundStyle(.secondary).monospacedDigit() }
+                if let date = name.date {
+                    Text(date.text).foregroundStyle(.secondary).monospacedDigit()
+                } else if card.item.isMissingDate {
+                    Text("日付なし").foregroundStyle(.orange)
+                }
             }
             .font(.callout)
             HStack(spacing: 6) {

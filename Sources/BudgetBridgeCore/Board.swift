@@ -7,6 +7,11 @@ public struct Board: Hashable, Sendable {
         public struct ID: Hashable, Sendable {
             public let name: String
             public let phase: Stage.Phase
+
+            public init(_ stage: Stage) {
+                name = stage.name
+                phase = stage.phase
+            }
         }
 
         public let id: ID
@@ -21,6 +26,7 @@ public struct Board: Hashable, Sendable {
     public struct Card: Hashable, Sendable, Identifiable {
         public let item: Case
         public let budgetName: String
+        public let budgetPath: FolderPath
 
         public var id: FolderPath { item.path }
     }
@@ -30,15 +36,15 @@ public struct Board: Hashable, Sendable {
     public init(budgets: [Budget]) {
         var columns: [Column.ID: Column] = [:]
         for budget in budgets {
-            for stage in budget.stages {
-                let id = Column.ID(name: stage.name, phase: stage.phase)
+            for stage in budget.stages.map(\.stage) {
+                let id = Column.ID(stage)
                 var column = columns[id] ?? Column(id: id, number: stage.number)
                 column.number = min(column.number, stage.number)
                 columns[id] = column
             }
             for item in budget.cases {
-                let id = Column.ID(name: item.stage.name, phase: item.stage.phase)
-                columns[id]?.cards.append(Card(item: item, budgetName: budget.name))
+                columns[Column.ID(item.stage)]?.cards.append(
+                    Card(item: item, budgetName: budget.name, budgetPath: budget.path))
             }
         }
         self.columns = columns.values

@@ -50,7 +50,7 @@ extension Review.Reason {
     var hidesCases: Bool {
         switch self {
         case .caseOutsideStage, .stageWithoutNumber, .singleStage, .looseDocument: true
-        case .name, .duplicateName, .noBudgetAmount, .noCompletedStage: false
+        case .name, .duplicateName, .noBudgetAmount, .noCompletedStage, .missingDate: false
         }
     }
 }

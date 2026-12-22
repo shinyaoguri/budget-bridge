@@ -21,12 +21,25 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>選んだフォルダの名前を読み、予算と案件を表示します。</string>
+	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>選んだフォルダの名前を読み、予算と案件を表示します。</string>
+	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>選んだフォルダの名前を読み、予算と案件を表示します。</string>
+	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。</string>
 	<key>NSFileProviderDomainUsageDescription</key>
-	<string>選んだフォルダの名前を読み、予算と案件を表示します。</string>
+	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.shinyaoguri.BudgetBridge.case</string>
+			<key>UTTypeDescription</key>
+			<string>BudgetBridge の案件</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
