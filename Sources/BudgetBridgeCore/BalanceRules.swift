@@ -125,8 +125,7 @@ extension Budget {
 
     /// ファイルに書く値。番号の既定と同じなら、書かないので `nil`
     public func ruleToWrite(_ deducts: Bool, for stage: String) -> Bool? {
-        let same = stages.map(\.stage).filter { $0.name == stage }
-        return same.allSatisfy { $0.phase.deductsByDefault == deducts } ? nil : deducts
+        stages.map(\.stage).ruleToWrite(deducts, for: stage)
     }
 
     /// 既定に戻すときに消す行の、段階の名前。見つからない段階も含む
@@ -136,6 +135,13 @@ extension Budget {
             if case .missingStage(let name) = problem { name } else { nil }
         }
         return stageRules.map(\.name).filter(rules.mentions) + missing
+    }
+}
+
+extension [Stage] {
+    /// 番号の既定と同じなら `nil`
+    func ruleToWrite(_ deducts: Bool, for name: String) -> Bool? {
+        filter { $0.name == name }.allSatisfy { $0.phase.deductsByDefault == deducts } ? nil : deducts
     }
 }
 
