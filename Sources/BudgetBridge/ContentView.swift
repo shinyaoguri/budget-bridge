@@ -131,7 +131,11 @@ struct ContentView: View {
             }
         }
         // 見えなくなるものを、選んだままにしない
-        .onChange(of: selection) { store.selection.clear() }
+        .onChange(of: selection) {
+            store.selection.clear()
+            // 作ったばかりの予算が、畳んだまとまりに隠れたままにならないようにする
+            if let budget = selection?.budget { store.reveal(budget: budget) }
+        }
         .fileImporter(
             isPresented: $isChoosingDocuments, allowedContentTypes: [.data], allowsMultipleSelection: true
         ) { result in
