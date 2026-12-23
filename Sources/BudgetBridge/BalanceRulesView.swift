@@ -52,7 +52,8 @@ struct BalanceRulesView: View {
         // 開く元のサイドバーから、1 行に縮める設定が引き継がれる
         .lineLimit(nil)
         .padding(16)
-        .frame(width: 320)
+        // 標準の段階のいちばん長い名前と「既定から変更」が、1 行に収まる幅
+        .frame(width: 240)
         .onChange(of: budget.rules) { pending = [:] }
     }
 
