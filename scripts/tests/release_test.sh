@@ -82,6 +82,22 @@ check "ノートの中身" '## 互換性のない変更
 
 [v0.1.0 からのすべての変更](https://github.com/example/app/compare/v0.1.0...v0.2.0)' \
     "$(GITHUB_REPOSITORY=example/app "$release" notes v0.2.0)"
+check "アプリ内の案内には、手で入れる手順を出さない" '## 互換性のない変更
+
+- 名前を変える (#8)
+
+## 新しくできること
+
+- 並べ替える (#5)
+
+## 直したこと
+
+- 金額: 0 円を読む (#6)
+
+[v0.1.0 からのすべての変更](https://github.com/example/app/compare/v0.1.0...v0.2.0)' \
+    "$(GITHUB_REPOSITORY=example/app "$release" changes v0.2.0 || true)"
+expect_failure "案内でも、読めないタグを断る" "$release" changes 0.2.0
+expect_failure "案内でも、打ってあるタグを断る" "$release" changes v0.1.0
 expect_failure "読めないタグを断る" "$release" notes 0.2.0
 expect_failure "打ってあるタグを断る" "$release" notes v0.1.0
 

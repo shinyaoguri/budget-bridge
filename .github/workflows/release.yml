@@ -121,7 +121,9 @@ jobs:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
           ./scripts/release.sh notes "$TAG" > "$RUNNER_TEMP/notes.md"
-          VERSION="${TAG#v}" ./scripts/make-appcast.sh "$RUNNER_TEMP/notes.md"
+          # 案内を読むのはアプリの中から更新する人なので、手で入れる手順を除く
+          ./scripts/release.sh changes "$TAG" > "$RUNNER_TEMP/changes.md"
+          VERSION="${TAG#v}" ./scripts/make-appcast.sh "$RUNNER_TEMP/changes.md"
 
       # タグもここで初めて作られる。前の段階で失敗したら、何も残らない
       - name: タグと Release を作る

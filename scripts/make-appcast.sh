@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 更新情報 build/appcast.xml を作る。アプリはこれを読んで、新しい版を知る (docs/decisions/0034)。
 #
-#   scripts/make-appcast.sh <リリースノート>
+#   scripts/make-appcast.sh <変更内容>    release.sh changes の出力。アプリ内の更新の案内に出る
 #
 #   VERSION               版 (例 0.1.0)。build/BudgetBridge-<VERSION>.zip を使う
 #   SPARKLE_PRIVATE_KEY   更新用の秘密鍵。Resources/Info.plist の SUPublicEDKey と対になるもの
@@ -16,7 +16,7 @@ for name in VERSION SPARKLE_PRIVATE_KEY; do
         exit 1
     fi
 done
-notes="${1:?使い方: make-appcast.sh <リリースノート>}"
+notes="${1:?使い方: make-appcast.sh <変更内容>}"
 releases="${RELEASES_URL:-https://github.com/shinyaoguri/budget-bridge/releases}"
 build="${BUILD_DIR:-build}"
 name="BudgetBridge-$VERSION"
