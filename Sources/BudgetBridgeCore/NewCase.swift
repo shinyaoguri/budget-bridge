@@ -23,6 +23,20 @@ public struct NewCase: Identifiable, Sendable {
         }
     }
 
+    /// 同じ場所に続けて作る、内容が空の案件
+    public func following() -> NewCase {
+        var next = NewCase()
+        next.take(placeOf: self)
+        return next
+    }
+
+    private init() {}
+
+    /// 作る場所だけを、ほかの案件と同じにする
+    public mutating func take(placeOf other: NewCase) {
+        (budget, stage, column) = (other.budget, other.stage, other.column)
+    }
+
     /// 予算を変える。段階は、変える前と同じ列のものにする
     public mutating func choose(budget: FolderPath, in ledger: Ledger) {
         self.budget = budget

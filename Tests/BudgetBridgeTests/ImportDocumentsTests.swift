@@ -162,6 +162,34 @@ import Testing
         #expect(try names("科研費A_10万円/10_検討中/机_700円") == ["請求書.pdf", "領収書.pdf"])
     }
 
+    @Test("1 枚ずつ作ると、案件ごとに確定する。取り消しも 1 件ずつ")
+    func createSeparately() async throws {
+        let store = try await store()
+        let documents = DocumentImport([
+            try file("請求書.pdf"), try file("領収書.pdf"), try file("見積書.pdf"),
+        ])
+        await documents.load()
+        documents.group(.separate)
+        var new = try newCase(store)
+        #expect(await store.create(new, documents: try #require(documents.documents)))
+        #expect(documents.advance())
+        new = new.following()
+        new.draft.title = "棚"
+        #expect(await store.create(new, documents: try #require(documents.documents)))
+        // 3 枚目は作らずにやめる
+        try await wait { store.ledger?.cards.count == 2 }
+        #expect(try names("科研費A_10万円/10_検討中") == ["机_700円", "棚"])
+        #expect(try names("科研費A_10万円/10_検討中/机_700円") == ["請求書.pdf"])
+        #expect(try names("科研費A_10万円/10_検討中/棚") == ["領収書.pdf"])
+
+        undoManager.undo()
+        try await wait { store.ledger?.cards.count == 1 }
+        #expect(try names("科研費A_10万円/10_検討中") == ["机_700円"])
+        undoManager.undo()
+        try await wait { store.ledger?.cards.isEmpty == true }
+        #expect(store.problem == nil)
+    }
+
     @Test("元の書類が無くなっていれば、やり直さずに知らせる")
     func redoWithoutSource() async throws {
         let store = try await store()

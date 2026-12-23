@@ -9,6 +9,8 @@ struct NewCaseView: View {
     var documents: DocumentImport?
     /// 作った先の予算を受け取る
     let created: (FolderPath) -> Void
+    /// 選んでいない方の分け方で打った内容。選び直したら戻す
+    @State private var regrouped: NewCase?
     @State private var isCreating = false
     /// 作ろうとして、できなかった理由
     @State private var failure: String?
@@ -23,10 +25,16 @@ struct NewCaseView: View {
     var body: some View {
         HStack(spacing: 0) {
             if let documents {
-                DocumentPane(documents: documents)
-                    .frame(width: 540)
-                    .disabled(isCreating)
-                    .task { await documents.load() }
+                VStack(spacing: 0) {
+                    if documents.canRegroup || documents.position != nil {
+                        groupingBar(for: documents).padding(12)
+                        Divider()
+                    }
+                    DocumentPane(documents: documents)
+                }
+                .frame(width: 540)
+                .disabled(isCreating)
+                .task { await documents.load() }
                 Divider()
             }
             form
@@ -37,6 +45,25 @@ struct NewCaseView: View {
         // 作っている間に読めた値は、作れなかったときに入れる
         .onChange(of: isCreating) { fill() }
         .task { await store.readTemplate() }
+    }
+
+    private func groupingBar(for documents: DocumentImport) -> some View {
+        HStack {
+            if documents.canRegroup {
+                Picker(
+                    "書類の分け方",
+                    selection: Binding(get: { documents.grouping }, set: { regroup(documents, $0) })
+                ) {
+                    Text("1 つの案件にまとめる").tag(DocumentImport.Grouping.together)
+                    Text("1 枚ずつ別の案件にする").tag(DocumentImport.Grouping.separate)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+            }
+            Spacer()
+            if let position = documents.position {
+                Text("\(position.number) / \(position.total) 枚目").monospacedDigit()
+            }
+        }
     }
 
     private var form: some View {
@@ -68,6 +95,8 @@ struct NewCaseView: View {
             }
             .formStyle(.grouped)
             .disabled(isCreating)
+            // 次の書類へ進んだら、送った位置と打っていた欄を引き継がない
+            .id(new.id)
             Divider()
             // 名前と、作れない理由は、入力欄を送っても隠れないようにする
             VStack(alignment: .leading, spacing: 8) {
@@ -81,8 +110,15 @@ struct NewCaseView: View {
             HStack {
                 if isCreating { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("キャンセル", role: .cancel) { dismiss() }
+                Button(documents?.position == nil ? "キャンセル" : "ここでやめる", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                    .help(documents?.position == nil ? "" : "ここまでに作った案件は残る")
+                // 最後の 1 枚でも残す。消すと隣のボタンがずれて、続けて押したときに押し間違える
+                if documents?.position != nil {
+                    Button("飛ばす", action: advance)
+                        .disabled(isCreating)
+                        .help("この書類の案件は作らずに進む")
+                }
                 Button("作る", action: create)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!canCreate)
@@ -135,7 +171,9 @@ struct NewCaseView: View {
         if let documents {
             if documents.hasFailure {
                 Label(
-                    documents.entries.count > 1 ? "入れられない書類があります。左の一覧から外すと作れます" : "この書類は入れられません",
+                    documents.included.count > 1
+                        ? "入れられない書類があります。左の一覧から外すと作れます"
+                        : documents.hasNext ? "この書類は入れられません。飛ばすと次へ進めます" : "この書類は入れられません",
                     systemImage: "exclamationmark.triangle.fill"
                 )
                 .foregroundStyle(.red)
@@ -173,6 +211,29 @@ struct NewCaseView: View {
         if let documents, !isCreating { new.fill(with: documents.proposal) }
     }
 
+    /// 分け方を選び直す。打った内容は、分け方ごとに残す
+    private func regroup(_ documents: DocumentImport, _ grouping: DocumentImport.Grouping) {
+        guard grouping != documents.grouping else { return }
+        var other = regrouped ?? new.following()
+        other.take(placeOf: new)
+        regrouped = new
+        documents.group(grouping)
+        show(other)
+    }
+
+    /// 次の書類の案件へ進む。残っていなければ閉じる
+    private func advance() {
+        guard let documents, documents.advance() else { return dismiss() }
+        show(new.following())
+    }
+
+    private func show(_ next: NewCase) {
+        new = next
+        failure = nil
+        isCreating = false
+        fill()
+    }
+
     private func create() {
         guard canCreate, let budget = new.budget else { return }
         isCreating = true
@@ -180,7 +241,7 @@ struct NewCaseView: View {
         Task {
             if await store.create(new, documents: documents?.documents ?? []) {
                 created(budget)
-                dismiss()
+                advance()
             } else {
                 // 帯はシートの後ろに隠れるので、ここに出す
                 failure = store.problem

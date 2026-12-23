@@ -9,14 +9,14 @@ struct DocumentPane: View {
     var body: some View {
         VStack(spacing: 0) {
             List(selection: $documents.shown) {
-                ForEach(documents.entries) { entry in
+                ForEach(documents.included) { entry in
                     HStack {
                         icon(for: entry)
                         Text(entry.copyName).lineLimit(1).truncationMode(.middle)
                             .help("案件に入れる写しの名前")
                         Spacer()
                         if case .ready = entry.state, !entry.isKindInName { kindPicker(for: entry) }
-                        if documents.entries.count > 1 {
+                        if documents.included.count > 1 {
                             Button("「\(entry.name)」を外す", systemImage: "xmark.circle.fill") {
                                 documents.remove(entry.id)
                             }
@@ -26,7 +26,7 @@ struct DocumentPane: View {
                     }
                 }
             }
-            .frame(height: min(CGFloat(documents.entries.count) * 28 + 20, 132))
+            .frame(height: min(CGFloat(documents.included.count) * 28 + 20, 132))
             Divider()
             preview.frame(maxWidth: .infinity, maxHeight: .infinity)
         }

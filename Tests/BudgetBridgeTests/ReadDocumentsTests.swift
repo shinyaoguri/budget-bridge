@@ -191,4 +191,136 @@ import Testing
         #expect(titles.count == Set(titles).count)
         #expect(!titles.dropFirst().contains("見積書"))
     }
+
+    // MARK: 1 枚ずつ別の案件にする
+
+    @Test("1 枚ずつにすると、今の書類の値だけを使い、順に進む。最後の次は無い")
+    func separate() async {
+        let documents = documents([("a.pdf", Self.receipt), ("b.pdf", Self.invoice)])
+        await documents.load()
+        #expect(documents.canRegroup)
+        #expect(documents.position == nil)
+        #expect(!documents.hasNext)
+        #expect(!documents.advance())
+
+        documents.group(.separate)
+        #expect(documents.position?.number == 1 && documents.position?.total == 2)
+        #expect(documents.documents?.map(\.name) == ["領収書_a.pdf"])
+        #expect(documents.proposal.amounts.map(\.yen) == [14300])
+
+        #expect(documents.advance())
+        #expect(documents.position?.number == 2)
+        #expect(documents.shownEntry?.name == "b.pdf")
+        #expect(documents.documents?.map(\.name) == ["請求書_b.pdf"])
+        #expect(documents.proposal.amounts.map(\.yen) == [14080])
+        #expect(!documents.hasNext)
+        #expect(!documents.advance())
+        #expect(documents.position?.number == 2)
+    }
+
+    @Test("進む前なら、まとめる方へ戻せる。進んだ後は戻せない")
+    func regroup() async {
+        let documents = documents([("a.pdf", Self.receipt), ("b.pdf", Self.invoice)])
+        await documents.load()
+        documents.shown = documents.entries[1].id
+        documents.group(.separate)
+        #expect(documents.shownEntry?.name == "a.pdf")
+        documents.group(.together)
+        #expect(documents.documents?.count == 2)
+
+        documents.group(.separate)
+        #expect(documents.advance())
+        #expect(!documents.canRegroup)
+        documents.group(.together)
+        #expect(documents.documents?.map(\.name) == ["請求書_b.pdf"])
+    }
+
+    @Test("書類が 1 つなら、分け方は選べない。外して 1 つになったときも同じ")
+    func single() async {
+        let documents = documents([("a.pdf", Self.receipt), ("b.pdf", Self.invoice)])
+        documents.remove(documents.entries[0].id)
+        #expect(!documents.canRegroup)
+        documents.group(.separate)
+        #expect(documents.position == nil)
+    }
+
+    @Test("1 枚ずつの間は、書類を外せない")
+    func removeWhileSeparate() async {
+        let documents = documents([("a.pdf", Self.receipt), ("b.pdf", Self.invoice)])
+        documents.group(.separate)
+        documents.remove(documents.entries[0].id)
+        #expect(documents.entries.count == 2)
+    }
+
+    @Test("読めない書類は、飛ばして次へ進める。後ろに読めない書類があっても、今の書類で作れる")
+    func skipFailure() async {
+        let documents = DocumentImport(["a.pdf", "無い.pdf", "c.pdf"].map { URL(filePath: "/架空/\($0)") }) {
+            url in
+            guard url.lastPathComponent != "無い.pdf" else { throw DocumentProblem.missing }
+            let document = SourceDocument(
+                source: url, digest: SHA256.hash(data: Data()), name: url.lastPathComponent)
+            return (document, Data())
+        }
+        await documents.load()
+        #expect(documents.documents == nil)
+        documents.group(.separate)
+        #expect(!documents.hasFailure)
+        #expect(documents.documents?.map(\.name) == ["a.pdf"])
+        #expect(documents.advance())
+        #expect(documents.hasFailure)
+        #expect(documents.documents == nil)
+        #expect(documents.advance())
+        #expect(!documents.hasFailure)
+        #expect(documents.documents?.map(\.name) == ["c.pdf"])
+    }
+
+    @Test("1 枚ずつのとき、件名の案は見せている書類の分だけを、進むたびに頼む")
+    func suggestCurrent() async throws {
+        let asked = Asked()
+        let documents = documents([("a.pdf", Self.invoice), ("b.pdf", Self.receipt)]) { text in
+            await asked.add(text.lines[0])
+            return text.lines[0] + "の件名"
+        }
+        documents.group(.separate)
+        await documents.load()
+        #expect(documents.proposal.title == "請求書の件名")
+        #expect(await asked.titles == ["請求書"])
+
+        #expect(documents.advance())
+        try await wait { documents.proposal.title == "領収書の件名" }
+        #expect(await asked.titles == ["請求書", "領収書"])
+    }
+
+    @Test("後ろの書類の取得が止まっていても、今の書類の件名は待たせない")
+    func suggestWithoutWaiting() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let stuck = (1...4).map { "止まる\($0).pdf" }
+        let documents = documents(
+            [("a.pdf", Self.invoice)] + stuck.map { ($0, "") },
+            gates: Dictionary(uniqueKeysWithValues: stuck.map { ($0, gate) })
+        ) { _ in "机" }
+        documents.group(.separate)
+        let loading = Task { await documents.load() }
+        defer { for _ in stuck { gate.signal() } }
+        try await wait { documents.proposal.title == "机" && !documents.isReading }
+        #expect(documents.documents?.map(\.name) == ["請求書_a.pdf"])
+        loading.cancel()
+    }
+
+    @Test("画面を閉じたら、残りの書類は読まない")
+    func stopReading() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let names = (1...6).map { "\($0).pdf" }
+        let documents = documents(
+            names.map { ($0, Self.invoice) },
+            gates: Dictionary(uniqueKeysWithValues: names.map { ($0, gate) }))
+        let loading = Task { await documents.load() }
+        // 同時に読むのは 4 つまでなので、そこで止まる
+        try await Task.sleep(for: .milliseconds(100))
+        loading.cancel()
+        for _ in names { gate.signal() }
+        await loading.value
+        let loaded = documents.entries.filter { if case .ready = $0.state { true } else { false } }
+        #expect(loaded.count <= 4)
+    }
 }
