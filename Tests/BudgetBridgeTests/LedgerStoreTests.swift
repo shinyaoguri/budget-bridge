@@ -73,6 +73,38 @@ private final class FakeFolder: Sendable {
         #expect(LedgerStore(defaults: defaults).root?.path == Self.url.path)
     }
 
+    @Test("畳んだまとまりを、ルートごとに次の起動まで覚える")
+    func remembersCollapsedPeriods() async throws {
+        let (store, defaults) = try store(FakeFolder(local: [Self.tree("電球")]))
+        // ルートの直下にある予算のまとまりは、場所が空になる
+        let (year, top) = (FolderPath(["2025年度"]), FolderPath())
+        await store.choose(Self.url)
+        #expect(store.collapsedPeriods.isEmpty)
+        store.setCollapsed(true, period: year)
+        store.setCollapsed(true, period: top)
+        #expect(LedgerStore(defaults: defaults).collapsedPeriods == [year, top])
+
+        await store.choose(URL(filePath: "/ダミー/別"))
+        #expect(store.collapsedPeriods.isEmpty)
+        store.setCollapsed(true, period: year)
+        store.setCollapsed(false, period: year)
+
+        await store.choose(Self.url)
+        #expect(store.collapsedPeriods == [year, top])
+    }
+
+    @Test("予算を見せるときは、その予算のまとまりだけを開く")
+    func revealsBudget() async throws {
+        let (store, defaults) = try store(FakeFolder(local: [Self.tree("電球")]))
+        let (old, new) = (FolderPath(["2025年度"]), FolderPath(["2026年度"]))
+        await store.choose(Self.url)
+        store.setCollapsed(true, period: old)
+        store.setCollapsed(true, period: new)
+        store.reveal(budget: FolderPath(["2026年度", "科研費A_10万円"]))
+        #expect(store.collapsedPeriods == [old])
+        #expect(LedgerStore(defaults: defaults).collapsedPeriods == [old])
+    }
+
     @Test("ルートを読めなくなっても、前の結果を残して知らせる")
     func keepsLastResult() async throws {
         let (store, _) = try store(FakeFolder(local: [Self.tree("電球"), nil, Self.tree("工具")]))

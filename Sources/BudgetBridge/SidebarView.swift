@@ -13,8 +13,8 @@ struct SidebarView: View {
         List(selection: $selection) {
             Label("すべての予算", systemImage: "tray.full").tag(BudgetSelection.all)
             if let ledger = store.ledger {
-                ForEach(periods(in: ledger), id: \.path) { period in
-                    Section(period.path.name ?? "予算") {
+                ForEach(ledger.periodGroups, id: \.path) { period in
+                    Section(isExpanded: isExpanded(period.path)) {
                         ForEach(period.budgets, id: \.path) { budget in
                             BudgetRow(budget: budget, balance: ledger.balance(of: budget))
                                 .dropTarget(cornerRadius: 6) {
@@ -24,6 +24,9 @@ struct SidebarView: View {
                                 }
                                 .tag(BudgetSelection.budget(budget.path))
                         }
+                    } header: {
+                        PeriodHeader(
+                            period: period, isCollapsed: store.collapsedPeriods.contains(period.path))
                     }
                 }
             }
@@ -40,15 +43,31 @@ struct SidebarView: View {
         Task { await store.move(items, to: nil, inBudget: budget.path) }
     }
 
-    private func periods(in ledger: Ledger) -> [(path: FolderPath, budgets: [Budget])] {
-        var order: [FolderPath] = []
-        var groups: [FolderPath: [Budget]] = [:]
-        for budget in ledger.budgets {
-            let period = budget.path.parent
-            if groups[period] == nil { order.append(period) }
-            groups[period, default: []].append(budget)
+    private func isExpanded(_ period: FolderPath) -> Binding<Bool> {
+        Binding(
+            get: { !store.collapsedPeriods.contains(period) },
+            set: { store.setCollapsed(!$0, period: period) })
+    }
+}
+
+/// まとまりの名前。畳んでいる間は、隠れている予算のことも知らせる
+private struct PeriodHeader: View {
+    let period: PeriodGroup
+    let isCollapsed: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(period.path.name ?? "予算")
+            if isCollapsed {
+                Text("\(period.budgets.count) 件").monospacedDigit()
+                if period.needsAttention {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .help("残額がマイナスか不完全の予算があります")
+                        .accessibilityLabel("残額がマイナスか不完全の予算があります")
+                }
+            }
         }
-        return order.map { ($0, groups[$0] ?? []) }
     }
 }
 

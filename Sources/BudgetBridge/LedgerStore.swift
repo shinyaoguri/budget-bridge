@@ -33,6 +33,8 @@ final class LedgerStore {
     private(set) var heldSelection: HeldSelection?
     /// まとめて動かすために選んだ案件
     var selection = CaseSelection()
+    /// 左の一覧で畳んでいるまとまり
+    private(set) var collapsedPeriods: Set<FolderPath> = []
     /// 作成・移動・改名を取り消すための記録先。ウィンドウが持つものを使う
     @ObservationIgnored weak var undoManager: UndoManager?
 
@@ -63,6 +65,8 @@ final class LedgerStore {
     @ObservationIgnored private let trash: Trash
 
     private static let rootKey = "rootPath"
+    /// ルートの場所ごとの、畳んでいるまとまり。見た目の好みなので、フォルダには残さない
+    private static let collapsedKey = "collapsedPeriods"
 
     init(
         defaults: UserDefaults = .standard,
@@ -77,12 +81,14 @@ final class LedgerStore {
         readMemoFile = readMemo
         self.trash = trash
         root = defaults.string(forKey: Self.rootKey).map { URL(filePath: $0, directoryHint: .isDirectory) }
+        collapsedPeriods = savedCollapsedPeriods()
     }
 
     func choose(_ url: URL) async {
         defaults.set(url.path, forKey: Self.rootKey)
         generation += 1
         root = url
+        collapsedPeriods = savedCollapsedPeriods()
         ledger = nil
         urls = [:]
         exclusions = nil
@@ -102,6 +108,23 @@ final class LedgerStore {
         isReadingLocal = false
         isFetching = false
         await refresh()
+    }
+
+    func setCollapsed(_ isCollapsed: Bool, period: FolderPath) {
+        guard let root, collapsedPeriods.contains(period) != isCollapsed else { return }
+        if isCollapsed { collapsedPeriods.insert(period) } else { collapsedPeriods.remove(period) }
+        var saved = defaults.dictionary(forKey: Self.collapsedKey) ?? [:]
+        saved[root.path] = collapsedPeriods.isEmpty ? nil : collapsedPeriods.map(\.components)
+        defaults.set(saved, forKey: Self.collapsedKey)
+    }
+
+    /// 予算が畳んだまとまりの中にあれば、見えるように開く
+    func reveal(budget: FolderPath) { setCollapsed(false, period: budget.parent) }
+
+    private func savedCollapsedPeriods() -> Set<FolderPath> {
+        guard let root else { return [] }
+        let saved = defaults.dictionary(forKey: Self.collapsedKey)?[root.path] as? [[String]]
+        return Set((saved ?? []).map { FolderPath($0) })
     }
 
     /// 手元にある分をすぐ見せ、足りない分があれば取得しながら読み直す。
