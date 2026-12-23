@@ -30,6 +30,8 @@
 	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。書類から案件を作るときは、選んだ書類の写しを入れます。</string>
 	<key>SUFeedURL</key>
 	<string>https://github.com/shinyaoguri/budget-bridge/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>AXfuFwzBoDOQUvBayRvjaWk9heXt8QcAKuVBq/CVBqE=</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUAutomaticallyUpdate</key>
