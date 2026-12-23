@@ -71,7 +71,7 @@ public struct SourceDocument: Hashable, Sendable {
         }
     }
 
-    private static func problem(for error: any Error) -> DocumentProblem {
+    static func problem(for error: any Error) -> DocumentProblem {
         if let error = error as? DocumentProblem { return error }
         return switch FolderWriter.reason(for: error) {
         case .sourceMissing: .missing

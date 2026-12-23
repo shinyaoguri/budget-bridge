@@ -36,6 +36,8 @@ public struct CaseFile: Hashable, Sendable, Identifiable {
     public let isFolder: Bool
 
     public var id: URL { url }
+    /// 値を読み取れる形か
+    public var isPDF: Bool { !isFolder && url.pathExtension.lowercased() == "pdf" }
 }
 
 /// フォルダを読むだけで、変更はしない。終わるまで戻らないので、画面のスレッドから呼ばない。

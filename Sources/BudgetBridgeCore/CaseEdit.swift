@@ -10,22 +10,28 @@ public struct CaseEdit: Identifiable, Sendable {
     public private(set) var card: Board.Card
     /// ディスク上でのフォルダの番号。名前が変わっても同じ
     public private(set) var folderID: UInt64?
-    public var draft: CaseDraft
+    public var draft: CaseDraft { didSet { filler.notice(draft) } }
     /// 案件の中の `メモ.txt`。一覧や残額とは別に、開いた後で読む
     public var memo = MemoState.loading
     /// 保存を始めてから、結果を読み直すまで
-    public var isSaving = false
+    public private(set) var isSaving = false
+    /// 中の書類から読んだ値
+    public private(set) var readings = DocumentReadings()
+    /// 書類の写しを足している途中の回数
+    public var additions = 0
     /// 編集中に、ほかで名前が変わった。どうするかを人が選ぶまで保存しない
     public private(set) var isRenamedElsewhere = false
     /// 読み直したら見つからなかった
     public private(set) var isMissing = false
     private var original: CaseDraft
+    private var filler: DraftFiller
 
     public init(card: Board.Card, folderID: UInt64? = nil) {
         self.card = card
         self.folderID = folderID
         original = CaseDraft(folderName: card.folderName)
         draft = original
+        filler = DraftFiller(keeping: original)
     }
 
     /// 保存していない変更があるか。書き方が違うだけで、同じ名前になるものは数えない
@@ -50,6 +56,8 @@ public struct CaseEdit: Identifiable, Sendable {
     /// - Parameter found: 同じ案件の今の内容。見つからなければ `nil`
     public mutating func follow(_ found: Board.Card?, folderID: UInt64? = nil) {
         isSaving = false
+        // 保存や行き違いの間に読めた値は、新しい内容に合わせてから入れる
+        defer { refill() }
         guard let found else {
             isMissing = true
             return
@@ -63,22 +71,78 @@ public struct CaseEdit: Identifiable, Sendable {
         original = CaseDraft(folderName: found.folderName)
         // 自分で保存したか、ほかで同じ名前にしたなら、もう直すところは無い
         isRenamedElsewhere = wasDirty && (try? draft.folderName()) != found.folderName
-        if !isRenamedElsewhere { draft = original }
+        guard !isRenamedElsewhere else { return }
+        filler.rebase(on: original)
+        draft = original
     }
 
     /// ほかで変わった名前を見たうえで、入力した内容の編集を続ける
-    public mutating func keepDraft() { isRenamedElsewhere = false }
+    public mutating func keepDraft() {
+        isRenamedElsewhere = false
+        refill()
+    }
 
-    /// 入力を捨てて、今の名前の内容に戻す
+    /// 入力を捨てて、今の名前の内容に戻す。書類から読めた値も、候補として並べるだけにする
     public mutating func discardDraft() {
+        filler.hold(original)
         draft = original
         isRenamedElsewhere = false
+    }
+
+    public mutating func startSaving() { isSaving = true }
+
+    /// 保存できなかった
+    public mutating func failSaving() {
+        isSaving = false
+        refill()
     }
 
     /// メモも含めて、保存していない入力をすべて捨てる
     public mutating func discardAll() {
         discardDraft()
         memo.edit?.discardDraft()
+    }
+}
+
+/// 中の書類から読めた値。空の欄にだけ入れ、値のある欄は人が選ぶまで変えない
+extension CaseEdit {
+    /// 書類にある値のうち、今の名前と食い違うものと、今の名前に無いもの
+    public var offers: DocumentProposal { readings.proposal.differing(from: original) }
+
+    public var isMissingTitle: Bool { draft.title.allSatisfy(\.isWhitespace) }
+
+    /// 書類を読み始める
+    ///
+    /// - Parameter startingOver: 前に読んだ値を使わない
+    public mutating func startReading(_ names: [String], startingOver: Bool = false) {
+        if startingOver { readings = DocumentReadings() }
+        readings.start(names)
+        filler.reopen(draft)
+    }
+
+    /// 読めた値を入れる。続きが読めたら、もう一度呼んでよい
+    public mutating func read(_ source: DocumentProposal.Source, from name: String) {
+        readings.update(name, with: source)
+        refill()
+    }
+
+    public mutating func finishReading(_ name: String) { readings.finish(name) }
+
+    /// 書類が無くなったので、そこから読んだ値も使わない
+    public mutating func forgetReading(_ name: String) {
+        readings.forget(name)
+        refill()
+    }
+
+    /// 書類にある値の 1 つに決める
+    public mutating func choose(_ choice: DocumentProposal.Choice) {
+        draft = filler.choosing(choice, in: draft)
+    }
+
+    /// 保存の途中で入力を変えると、ほかで名前を変えられたように見えるので、終わるまで待つ
+    private mutating func refill() {
+        guard !isSaving, !isMissing, !isRenamedElsewhere else { return }
+        draft = filler.filling(draft, with: readings.proposal)
     }
 }
 

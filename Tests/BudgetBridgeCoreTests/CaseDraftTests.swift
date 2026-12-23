@@ -171,7 +171,7 @@ import Testing
         #expect(edit.nameToSave == nil)
         edit.draft.amount = "600円"
         #expect(edit.nameToSave == "電球_600円")
-        edit.isSaving = true
+        edit.startSaving()
         #expect(edit.nameToSave == nil)
     }
 
@@ -179,7 +179,7 @@ import Testing
     func saved() throws {
         var edit = CaseEdit(card: try card("電球_500円"))
         edit.draft.amount = "600"
-        edit.isSaving = true
+        edit.startSaving()
         edit.follow(try card("電球_600円"))
         #expect(!edit.isDirty)
         #expect(!edit.isSaving)

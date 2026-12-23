@@ -15,8 +15,10 @@ public enum FolderWriteError: Error, Hashable, Sendable {
     case nameTooLong
     /// 中に何かある
     case notEmpty
-    /// 中に入れる書類を写せない
+    /// 書類を写せないか、写しを確かめられない
     case document(name: String, DocumentProblem)
+    /// 同じ中身の書類がすでに入っている。名前はどちらもディスク上のもの
+    case alreadyInside(name: String, existing: String)
     case other(String)
 }
 

@@ -111,6 +111,8 @@ extension FolderWriteError {
             case .exclude: "対象外にしませんでした"
             case .include: "対象に戻しませんでした"
             case .setRule: "残額から引く段階を変えませんでした"
+            case .addDocument: "書類を足しませんでした"
+            case .discardDocument: "取り消しませんでした"
             }
         if operation == .setRule, self == .sourceMissing {
             return "予算のフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
@@ -127,6 +129,14 @@ extension FolderWriteError {
             default: break
             }
         }
+        if operation == .discardDocument {
+            switch self {
+            case .sourceMissing: return "足した書類が見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
+            case .document(let name, .changed):
+                return "「\(Self.shown(name))」の中身が、足したときと違うので、\(kept)"
+            default: break
+            }
+        }
         let isMove = operation == .move
         return switch self {
         case .nameTaken: "\(isMove ? "移動先" : "同じ段階")に同じ名前の案件があるので、\(kept)"
@@ -137,9 +147,16 @@ extension FolderWriteError {
         case .nameTooLong: "名前が長すぎるので、\(kept)"
         case .notEmpty: "案件のフォルダの中が、作ったときと違うので、\(kept)"
         case .document(let name, let problem): "\(problem.message(for: name))。\(kept)"
+        case .alreadyInside(let name, let existing):
+            name == existing
+                ? "「\(Self.shown(name))」は、すでに入っているので、足しませんでした"
+                : "「\(Self.shown(name))」と同じ中身の書類が「\(Self.shown(existing))」としてすでに入っているので、足しませんでした"
         case .other(let reason): "\(kept): \(reason)"
         }
     }
+
+    /// ディスク上の名前を、画面に出る形にする
+    private static func shown(_ name: String) -> String { name.replacingOccurrences(of: ":", with: "/") }
 }
 
 extension DocumentProblem {
@@ -167,7 +184,7 @@ extension FolderWriteError {
         case .notPermitted: "変更する権限が無いので、\(kept)"
         case .notDownloaded: "今のメモを取得できないので、\(kept)。接続を確かめてください"
         case .other(let reason): "\(kept): \(reason)"
-        case .nameTaken, .nameTooLong, .notEmpty, .document: kept
+        case .nameTaken, .nameTooLong, .notEmpty, .document, .alreadyInside: kept
         }
     }
 }

@@ -7,6 +7,7 @@ struct CaseDraftFields: View {
     @Binding var draft: CaseDraft
     /// 書類から読めた値。欄の下に候補として並べる
     var proposal = DocumentProposal()
+    var proposalLabel = "書類にある値"
     var choose: (DocumentProposal.Choice) -> Void = { _ in }
     /// Return を押したとき
     let submit: () -> Void
@@ -63,7 +64,7 @@ struct CaseDraftFields: View {
             let buttons = ForEach(candidates, id: \.self) { candidate in
                 Button(candidate[keyPath: title]) { choose(candidate) }.disabled(isCurrent(candidate))
             }
-            LabeledContent("書類にある値") {
+            LabeledContent(proposalLabel) {
                 ViewThatFits(in: .horizontal) {
                     HStack { buttons }
                     VStack(alignment: .trailing) { buttons }

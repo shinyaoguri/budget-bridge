@@ -1,0 +1,281 @@
+import BudgetBridgeCore
+import BudgetBridgeDocuments
+import BudgetBridgeFiles
+import Foundation
+import Testing
+
+@testable import BudgetBridge
+
+/// 一時的に作った本物のフォルダで、すでにある案件に書類を足す。書類は架空のもので、内蔵モデルは使わない
+@MainActor @Suite final class AddDocumentsTests {
+    private let base: URL
+    private let root: URL
+    private let inbox: URL
+    private let bin: URL
+    private let undoManager = UndoManager()
+    private static let bulb = FolderPath(["科研費A_10万円", "10_検討中", "電球_500円"])
+    private static let desk = FolderPath(["科研費A_10万円", "10_検討中", "机"])
+    private static let receipt = "領収書\n領収日 2026/12/22\n領収金額 14,300円"
+
+    private struct Unreadable: Error {}
+
+    /// 件名の案を頼まれた回数
+    private actor Asked {
+        private(set) var count = 0
+        func add() { count += 1 }
+    }
+
+    init() throws {
+        base = FileManager.default.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
+        root = base.appending(path: "研究費")
+        inbox = base.appending(path: "受け取り")
+        bin = base.appending(path: "ゴミ箱")
+        for folder in [
+            root.appending(path: "科研費A_10万円/10_検討中/電球_500円"),
+            root.appending(path: "科研費A_10万円/10_検討中/机"), root.appending(path: "科研費A_10万円/20_発注済"),
+            root.appending(path: "科研費A_10万円/80_完了"), inbox, bin,
+        ] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+    }
+
+    deinit { try? FileManager.default.removeItem(at: base) }
+
+    /// - Parameter gates: 開くまで、これを含む書類の読み取りを止める
+    private func store(
+        gates: [String: AsyncStream<Void>] = [:], suggest: @escaping DocumentImport.Suggest = { _ in "" }
+    ) async throws -> LedgerStore {
+        let defaults = try #require(UserDefaults(suiteName: "AddDocumentsTests-\(UUID().uuidString)"))
+        let bin = bin
+        let store = LedgerStore(
+            defaults: defaults,
+            trash: {
+                try FileManager.default.moveItem(at: $0, to: bin.appending(path: UUID().uuidString))
+            },
+            extract: { data in
+                let text = String(decoding: data, as: UTF8.self)
+                for (word, gate) in gates where text.contains(word) { for await _ in gate { break } }
+                guard text.contains("円") else { throw Unreadable() }
+                return DocumentText(
+                    lines: text.split(separator: "\n").map(String.init), source: .embedded)
+            },
+            suggest: suggest)
+        store.undoManager = undoManager
+        await store.choose(root)
+        return store
+    }
+
+    private func file(_ name: String, _ text: String = AddDocumentsTests.receipt) throws -> URL {
+        let url = inbox.appending(path: name)
+        try Data(text.utf8).write(to: url)
+        return url
+    }
+
+    private func names(_ path: FolderPath) throws -> Set<String> {
+        let folder = path.components.reduce(root) { $0.appending(path: $1) }
+        return Set(
+            try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                .map(\.precomposedStringWithCanonicalMapping))
+    }
+
+    private func wait(until condition: () throws -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while try !condition() {
+            try #require(ContinuousClock.now < deadline)
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    @Test("写しを足して詳細を開き、読めた値を入力の途中として出す。フォルダ名は保存するまで変えない")
+    func add() async throws {
+        let store = try await store()
+        let source = try file("領収書.pdf")
+        await store.addDocuments([source], to: Self.bulb)
+        #expect(try names(Self.bulb) == ["領収書.pdf"])
+        #expect(FileManager.default.fileExists(atPath: source.path))
+        #expect(store.problem == nil)
+        #expect(store.notice == nil)
+
+        let edit = try #require(store.edit)
+        #expect(edit.card.id == Self.bulb)
+        #expect(edit.additions == 0)
+        #expect(!edit.readings.isReading)
+        #expect(edit.draft.date == "2026-12-22")
+        #expect(edit.draft.amount == "500円")
+        #expect(edit.offers.amounts.map(\.text) == ["14300円"])
+        #expect(try names(Self.bulb.parent) == ["電球_500円", "机"])
+
+        await store.save()
+        try await wait { store.edit?.card.folderName == "2026-12-22_電球_500円" }
+        #expect(store.edit?.isDirty == false)
+    }
+
+    @Test("⌘Z で写しだけがゴミ箱へ移り、そこから入れた値も消える。やり直すとまた足す")
+    func undo() async throws {
+        let store = try await store()
+        await store.addDocuments([try file("a.pdf"), try file("b.pdf", "合計 1円")], to: Self.bulb)
+        #expect(store.edit?.isDirty == true)
+        #expect(undoManager.undoActionName == "書類の追加")
+
+        undoManager.undo()
+        try await wait { try names(Self.bulb).isEmpty && store.edit?.isDirty == false }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: bin.path).count == 2)
+        #expect(store.problem == nil)
+
+        undoManager.redo()
+        try await wait { try names(Self.bulb) == ["a.pdf", "b.pdf"] }
+        undoManager.undo()
+        try await wait { try names(Self.bulb).isEmpty }
+    }
+
+    @Test("番号を付けて足したときも、取り消すのは足した写しだけ")
+    func undoNumbered() async throws {
+        let store = try await store()
+        let own = root.appending(path: "科研費A_10万円/10_検討中/電球_500円/a.pdf")
+        try Data("前からある".utf8).write(to: own)
+        await store.addDocuments([try file("a.pdf")], to: Self.bulb)
+        #expect(try names(Self.bulb) == ["a.pdf", "a 2.pdf"])
+        undoManager.undo()
+        try await wait { try names(Self.bulb) == ["a.pdf"] }
+        #expect(try Data(contentsOf: own) == Data("前からある".utf8))
+    }
+
+    @Test("足した後に中身が変わった写しは、取り消さずに残して知らせる")
+    func undoTouched() async throws {
+        let store = try await store()
+        await store.addDocuments([try file("a.pdf")], to: Self.bulb)
+        try Data("書き込み".utf8).write(
+            to: root.appending(path: "科研費A_10万円/10_検討中/電球_500円/a.pdf"))
+        undoManager.undo()
+        try await wait { store.problem != nil }
+        #expect(store.problem == "「a.pdf」の中身が、足したときと違うので、取り消しませんでした")
+        #expect(try names(Self.bulb) == ["a.pdf"])
+    }
+
+    @Test("入れられないものがあっても、ほかは足し、理由をまとめて知らせる")
+    func partial() async throws {
+        let store = try await store()
+        await store.addDocuments([try file("a.pdf")], to: Self.bulb)
+        await store.addDocuments(
+            [try file("写し.pdf"), inbox, try file("b.pdf", "合計 1円")], to: Self.bulb)
+        #expect(try names(Self.bulb) == ["a.pdf", "b.pdf"])
+        let lines = try #require(store.problem).split(separator: "\n")
+        #expect(lines.count == 3)
+        #expect(lines[0] == "3 件のうち 2 件は、足しませんでした")
+        #expect(lines.contains("「写し.pdf」と同じ中身の書類が「a.pdf」としてすでに入っているので、足しませんでした"))
+        #expect(lines.contains("「受け取り」はフォルダなので、書類として入れられません。書類を足しませんでした"))
+
+        // 足せなかった分は、取り消しにも残らない
+        undoManager.undo()
+        try await wait { try names(Self.bulb) == ["a.pdf"] }
+    }
+
+    @Test("1 つも足せなければ、取り消しに残さない")
+    func nothingAdded() async throws {
+        let store = try await store()
+        await store.addDocuments([inbox], to: Self.bulb)
+        #expect(store.problem != nil)
+        #expect(!undoManager.canUndo)
+        #expect(store.edit?.additions == 0)
+        #expect(store.edit?.readings.isStarted == false)
+    }
+
+    @Test("ほかの案件に入力の途中なら、その入力を残し、足したことを言葉で知らせる")
+    func otherEditIsDirty() async throws {
+        let store = try await store()
+        store.selectedCase = Self.desk
+        store.updateEdit(try #require(store.edit).id) { $0.draft.title = "机 白" }
+        await store.addDocuments([try file("a.pdf")], to: Self.bulb)
+        #expect(try names(Self.bulb) == ["a.pdf"])
+        #expect(store.edit?.card.id == Self.desk)
+        #expect(store.edit?.draft.title == "机 白")
+        #expect(store.edit?.draft.date.isEmpty == true)
+        #expect(store.heldSelection == nil)
+        #expect(store.notice == "「電球_500円」に書類を 1 件足しました")
+
+        await store.move(Self.bulb, to: Board.Column.ID(Stage(folderName: "20_発注済")!))
+        #expect(store.notice == nil)
+    }
+
+    @Test("同じ案件に入力の途中なら、打った内容を残して空の欄にだけ入れる")
+    func sameEditIsDirty() async throws {
+        let store = try await store()
+        store.selectedCase = Self.desk
+        store.updateEdit(try #require(store.edit).id) { $0.draft.amount = "700円" }
+        await store.addDocuments([try file("a.pdf")], to: Self.desk)
+        #expect(store.edit?.nameToSave == "2026-12-22_机_700円")
+    }
+
+    @Test("読んでいる間に詳細を閉じても、ほかの案件の欄には入れない")
+    func closedWhileReading() async throws {
+        let gate = AsyncStream<Void>.makeStream()
+        let store = try await store(gates: ["領収書": gate.stream])
+        let adding = Task { await store.addDocuments([try file("a.pdf")], to: Self.desk) }
+        try await wait { store.edit?.readings.isReading == true }
+        store.selectedCase = Self.bulb
+        gate.continuation.yield()
+        try await adding.value
+        #expect(store.edit?.card.id == Self.bulb)
+        #expect(store.edit?.isDirty == false)
+        #expect(store.edit?.offers.isEmpty == true)
+    }
+
+    @Test("1 つの読み取りが止まっても、ほかから読めた値は出す")
+    func stalled() async throws {
+        let gate = AsyncStream<Void>.makeStream()
+        let store = try await store(gates: ["止まる": gate.stream])
+        let sources = [try file("a.pdf", "止まる 1円"), try file("b.pdf")]
+        let adding = Task { await store.addDocuments(sources, to: Self.desk) }
+        try await wait { store.edit?.draft.date == "2026-12-22" }
+        #expect(store.edit?.readings.isReading == true)
+        gate.continuation.yield()
+        await adding.value
+        #expect(store.edit?.readings.isReading == false)
+    }
+
+    @Test("Finder で入れた書類は、頼まれるまで読まない。頼まれたら読み、改名はしない")
+    func readInside() async throws {
+        let folder = root.appending(path: "科研費A_10万円/10_検討中/机")
+        try Data(Self.receipt.utf8).write(to: folder.appending(path: "0001.PDF"))
+        try Data("合計 9円".utf8).write(to: folder.appending(path: "控え.txt"))
+        let store = try await store()
+        store.selectedCase = Self.desk
+        await store.refresh()
+        #expect(store.edit?.readings.isStarted == false)
+        #expect(store.edit?.isDirty == false)
+
+        await store.readDocuments()
+        #expect(store.edit?.nameToSave == "2026-12-22_机_14300円")
+        #expect(store.edit?.offers.amounts.map(\.text) == ["14300円"])
+        #expect(try names(Self.desk) == ["0001.PDF", "控え.txt"])
+        #expect(try names(Self.desk.parent) == ["電球_500円", "机"])
+        #expect(!undoManager.canUndo)
+    }
+
+    @Test("件名が無い案件だけ、件名の案を頼む")
+    func suggestsOnlyMissingTitle() async throws {
+        try FileManager.default.createDirectory(
+            at: root.appending(path: "科研費A_10万円/10_検討中/900円"), withIntermediateDirectories: false)
+        let asked = Asked()
+        let store = try await store { _ in
+            await asked.add()
+            return "椅子"
+        }
+        await store.addDocuments([try file("a.pdf")], to: Self.desk)
+        #expect(store.edit?.draft.title == "机")
+        #expect(store.edit?.offers.title == nil)
+        store.discardInput()
+        await store.addDocuments([try file("b.pdf")], to: FolderPath(Self.desk.parent.components + ["900円"]))
+        #expect(store.edit?.draft.title == "椅子")
+        #expect(await asked.count == 1)
+    }
+
+    @Test("案件が見つからなければ、足さずに知らせる")
+    func missingCase() async throws {
+        let store = try await store()
+        try FileManager.default.removeItem(at: root.appending(path: "科研費A_10万円/10_検討中/電球_500円"))
+        await store.addDocuments([try file("a.pdf")], to: Self.bulb)
+        #expect(store.problem == FolderWriteError.sourceMissing.message(for: .addDocument))
+        #expect(try names(Self.bulb.parent) == ["机"])
+    }
+}

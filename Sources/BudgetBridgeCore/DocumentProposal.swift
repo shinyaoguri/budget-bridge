@@ -59,6 +59,28 @@ public struct DocumentProposal: Hashable, Sendable {
         foreignAmounts = Self.firsts(sources.flatMap(\.facts.foreignAmounts), by: \.self)
     }
 
+    /// すでにある値と食い違う項目だけを残す。値の無い項目の候補は、すべて残す
+    ///
+    /// 金額は、いちばん確からしいものと比べる。小計とだけ合っていることに、気付けるようにするため。
+    func differing(from draft: CaseDraft) -> DocumentProposal {
+        var rest = self
+        // 件名の案は毎回言い回しが違うので、食い違いとはみなさない
+        if !draft.title.allSatisfy(\.isWhitespace) { rest.title = nil }
+        if date.map({ $0.text == draft.date }) ?? dates.contains(where: { $0.date.text == draft.date }) {
+            rest.dates = []
+        }
+        // 見積書の `約` は、すでに確定している金額との違いに数えない
+        if let amount, amount.yen == draft.yen, amount.isApproximate || !draft.isApproximate {
+            rest.amounts = []
+        }
+        if foreignAmount.map({ $0.text == draft.foreignAmount })
+            ?? foreignAmounts.contains(where: { $0.text == draft.foreignAmount })
+        {
+            rest.foreignAmounts = []
+        }
+        return rest
+    }
+
     /// 払ったことが確かな書類から順に並べる。同じ種類なら、元の順
     public static func inPriority<Item>(_ items: [Item], kind: (Item) -> DocumentKind?) -> [Item] {
         let order: [DocumentKind?] = [.receipt, .invoice, .deliveryNote, .quotation, nil]
@@ -97,6 +119,28 @@ struct DraftFiller: Sendable {
     private var filled = CaseDraft()
     private var touched: Set<Field> = []
 
+    init() {}
+
+    /// すでにある値から始める。値のある欄と、どれか決められない欄は、触ったものとみなす
+    init(keeping draft: CaseDraft) { rebase(on: draft) }
+
+    /// 入力がこの内容に置き換わる。前に触った欄は、触ったままにする
+    mutating func rebase(on draft: CaseDraft) {
+        filled = draft
+        touched.formUnion(Field.allCases.filter { !Self.isOpen($0, draft) })
+    }
+
+    /// 空の欄に、また入れられるようにする
+    mutating func reopen(_ draft: CaseDraft) {
+        touched.subtract(Field.allCases.filter { Self.isOpen($0, draft) })
+    }
+
+    /// 入力がこの内容に戻る。`reopen` するまで、どの欄にも入れない
+    mutating func hold(_ draft: CaseDraft) {
+        filled = draft
+        touched = Set(Field.allCases)
+    }
+
     /// 元の値に打ち直しても、触ったことは忘れない
     mutating func notice(_ draft: CaseDraft) {
         for field in Field.allCases where !Self.isSame(field, draft, filled) { touched.insert(field) }
@@ -130,6 +174,16 @@ struct DraftFiller: Sendable {
             touched.insert(.foreignAmount)
         }
         return draft
+    }
+
+    private static func isOpen(_ field: Field, _ draft: CaseDraft) -> Bool {
+        switch field {
+        case .title: draft.title.allSatisfy(\.isWhitespace)
+        case .date: draft.date.allSatisfy(\.isWhitespace)
+        case .amount: draft.amount.allSatisfy(\.isWhitespace) && draft.amountChoices.isEmpty
+        case .foreignAmount:
+            draft.foreignAmount.allSatisfy(\.isWhitespace) && draft.foreignChoices.isEmpty
+        }
     }
 
     private static func isSame(_ field: Field, _ lhs: CaseDraft, _ rhs: CaseDraft) -> Bool {

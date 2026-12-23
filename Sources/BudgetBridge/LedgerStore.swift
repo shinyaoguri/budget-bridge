@@ -25,6 +25,8 @@ final class LedgerStore {
     private(set) var lastRead: Date?
     /// 直前の操作ができなかった理由。次の操作ができるか、人が閉じるまで残す
     var problem: String?
+    /// 画面を見ただけでは分からない、できたこと。次の操作をするか、人が閉じるまで残す
+    var notice: String?
     /// 新しい案件に入れるメモ
     private(set) var template = MemoTemplate.loading
     /// 詳細を開いている案件と、保存していない入力。移動や改名をしても追い続ける
@@ -63,6 +65,8 @@ final class LedgerStore {
     @ObservationIgnored private let moveFolder: MoveFolder
     @ObservationIgnored private let readMemoFile: ReadMemo
     @ObservationIgnored private let trash: Trash
+    @ObservationIgnored let extract: DocumentImport.Extract
+    @ObservationIgnored let suggest: DocumentImport.Suggest
 
     private static let rootKey = "rootPath"
     /// ルートの場所ごとの、畳んでいるまとまり。見た目の好みなので、フォルダには残さない
@@ -73,13 +77,17 @@ final class LedgerStore {
         scan: @escaping Scan = { try FolderScanner.scan($0, fetching: $1) },
         moveFolder: @escaping MoveFolder = { try FolderWriter.move($0, to: $1) },
         readMemo: @escaping ReadMemo = { try FolderScanner.memo(in: $0) },
-        trash: @escaping Trash = { try FolderWriter.moveToTrash($0) }
+        trash: @escaping Trash = { try FolderWriter.moveToTrash($0) },
+        extract: @escaping DocumentImport.Extract = DocumentImport.extractText,
+        suggest: @escaping DocumentImport.Suggest = DocumentImport.suggestTitle
     ) {
         self.defaults = defaults
         self.scan = scan
         self.moveFolder = moveFolder
         readMemoFile = readMemo
         self.trash = trash
+        self.extract = extract
+        self.suggest = suggest
         root = defaults.string(forKey: Self.rootKey).map { URL(filePath: $0, directoryHint: .isDirectory) }
         collapsedPeriods = savedCollapsedPeriods()
     }
@@ -96,6 +104,7 @@ final class LedgerStore {
         failure = nil
         lastRead = nil
         problem = nil
+        notice = nil
         template = .loading
         edit = nil
         heldSelection = nil
@@ -384,13 +393,13 @@ extension LedgerStore {
             problem = FolderWriteError.sourceMissing.message(for: .rename)
             return
         }
-        updateEdit(edit.id) { $0.isSaving = true }
+        updateEdit(edit.id) { $0.startSaving() }
         let isDone = await run(
             FolderChange(
                 operation: .rename, source: source, destination: FolderWriter.renamed(source, to: name),
                 from: path, to: FolderPath(path.parent.components + [name])))
         // うまくいったときは、読み直した結果が届くまで待つ
-        if !isDone { updateEdit(edit.id) { $0.isSaving = false } }
+        if !isDone { updateEdit(edit.id) { $0.failSaving() } }
     }
 }
 
@@ -410,6 +419,10 @@ struct FolderChange: Sendable {
         case exclude, include
         /// 段階を残額から引くかどうかを決める。元と先は予算のフォルダにする
         case setRule
+        /// すでにある案件に書類を 1 つ足す。元と先は案件のフォルダにする
+        case addDocument
+        /// 足した書類を、足したときのままならゴミ箱へ移す。元と先は案件のフォルダにする
+        case discardDocument
 
         var reversed: Operation {
             switch self {
@@ -420,6 +433,8 @@ struct FolderChange: Sendable {
             case .discardBudget: .createBudget
             case .exclude: .include
             case .include: .exclude
+            case .addDocument: .discardDocument
+            case .discardDocument: .addDocument
             }
         }
 
@@ -432,6 +447,7 @@ struct FolderChange: Sendable {
             case .createBudget, .discardBudget: "予算の作成"
             case .exclude, .include: "対象外の変更"
             case .setRule: "残額から引く段階の変更"
+            case .addDocument, .discardDocument: "書類の追加"
             }
         }
     }
@@ -443,7 +459,7 @@ struct FolderChange: Sendable {
     let to: FolderPath
     /// 作るときに入れる `メモ.txt` の中身
     var memo: Data?
-    /// 案件を作るときに、写しを入れる書類
+    /// 案件を作るときに、写しを入れる書類。足すときは 1 つだけ
     var documents: [SourceDocument] = []
     /// 予算を作るときに、中に入れるフォルダと設定のファイル
     var contents: [NewItem] = []
@@ -475,8 +491,9 @@ struct RuleChange: Sendable {
 }
 
 /// できなかった変更と、その理由
-private struct ChangeFailure {
-    let item: FolderPath
+struct ChangeFailure: Error {
+    /// 理由だけで何のことか分かるなら `nil`
+    let item: FolderPath?
     let reason: String
 }
 
@@ -565,9 +582,9 @@ extension LedgerStore {
         // 移せたものを、移った先で選んだままにしない
         selection.remove(items)
         let total = changes.count + failures.count
-        failures += await run(changes)
+        failures += await run(changes).failures
         report(failures, of: total)
-        if items.count > 1, selection.isEmpty { selection.add(failures.map(\.item)) }
+        if items.count > 1, selection.isEmpty { selection.add(failures.compactMap(\.item)) }
     }
 
     func apply(_ move: Move) async {
@@ -625,7 +642,7 @@ extension LedgerStore {
                 rule: RuleChange(stage: stage, old: budget.rules[stage], new: value))
         }
         guard !changes.isEmpty else { return true }
-        let failures = await run(changes)
+        let failures = await run(changes).failures
         report(failures, of: changes.count)
         return failures.isEmpty
     }
@@ -633,37 +650,37 @@ extension LedgerStore {
     /// 変更を行い、できたら取り消せるようにする。できなければ `problem` に理由を残す
     @discardableResult
     private func run(_ change: FolderChange) async -> Bool {
-        let failures = await run([change])
+        let failures = await run([change]).failures
         report(failures, of: 1)
         return failures.isEmpty
     }
 
     /// 変更をまとめて行い、できた分を 1 回で取り消せるようにする
-    private func run(_ changes: [FolderChange]) async -> [ChangeFailure] {
+    func run(_ changes: [FolderChange]) async -> (done: [FolderChange], failures: [ChangeFailure]) {
         let current = generation
         let (done, failures) = await finish(changes)
         if !done.isEmpty, current == generation { registerUndo(of: done) }
-        return failures
+        return (done, failures)
     }
 
     private func finish(_ changes: [FolderChange]) async -> (done: [FolderChange], failures: [ChangeFailure])
     {
         // 間にほかの変更が入らないよう、先に全部並べる
-        let tasks = changes.map { (change: $0, task: enqueue($0)) }
+        let tasks = changes.map(enqueue)
         var done: [FolderChange] = []
         var failures: [ChangeFailure] = []
-        for (change, task) in tasks {
-            if let reason = await task.value {
-                failures.append(ChangeFailure(item: change.from, reason: reason))
-            } else {
-                done.append(change)
+        for task in tasks {
+            switch await task.value {
+            case .success(let change): done.append(change)
+            case .failure(let failure): failures.append(failure)
             }
         }
         return (done, failures)
     }
 
     /// できなかった理由を残す。すべてできていれば、前の理由を消す
-    private func report(_ failures: [ChangeFailure], of total: Int) {
+    func report(_ failures: [ChangeFailure], of total: Int, kept: String = "変えられませんでした") {
+        notice = nil
         guard total > 1, !failures.isEmpty else {
             problem = failures.first?.reason
             return
@@ -672,17 +689,19 @@ extension LedgerStore {
         var reasons: [String] = []
         for failure in failures where !reasons.contains(failure.reason) { reasons.append(failure.reason) }
         let lines = reasons.map { reason in
-            let names = failures.filter { $0.reason == reason }.map { "「\($0.item.name ?? "")」" }
-            return names.joined() + ": " + reason
+            let names = failures.filter { $0.reason == reason }.compactMap(\.item).map {
+                "「\($0.name ?? "")」"
+            }
+            return names.isEmpty ? reason : names.joined() + ": " + reason
         }
         problem =
-            (["\(total) 件のうち \(failures.count) 件は、変えられませんでした"] + lines).joined(separator: "\n")
+            (["\(total) 件のうち \(failures.count) 件は、\(kept)"] + lines).joined(separator: "\n")
     }
 
     /// 変更は 1 つずつ、頼まれた順に行う
     ///
-    /// - Returns: できなければ、その理由を返すもの
-    private func enqueue(_ change: FolderChange) -> Task<String?, Never> {
+    /// - Returns: 実際に行った変更か、できなかった理由を返すもの
+    private func enqueue(_ change: FolderChange) -> Task<Result<FolderChange, ChangeFailure>, Never> {
         changes += 1
         pendingChanges += 1
         let previous = lastChange
@@ -694,11 +713,12 @@ extension LedgerStore {
         return task
     }
 
-    private func perform(_ change: FolderChange) async -> String? {
+    private func perform(_ change: FolderChange) async -> Result<FolderChange, ChangeFailure> {
         let current = generation
         let moveFolder = moveFolder
         let trash = trash
         let result = await onOwnThread {
+            var change = change
             switch change.operation {
             case .move, .rename: try moveFolder(change.source, change.destination)
             case .create:
@@ -715,22 +735,39 @@ extension LedgerStore {
             case .exclude: try FolderWriter.setExcluded(true, change.from, in: change.source)
             case .include: try FolderWriter.setExcluded(false, change.from, in: change.source)
             case .setRule:
-                guard let rule = change.rule else { return }
+                guard let rule = change.rule else { break }
                 try FolderWriter.setRule(rule.new, for: rule.stage, in: change.source)
+            case .addDocument:
+                // 取り消せるように、実際に付けた名前を覚える
+                change.documents = try change.documents.map { try FolderWriter.add($0, to: change.source) }
+            case .discardDocument:
+                for document in change.documents {
+                    try FolderWriter.discard(document, from: change.source, trash: trash)
+                }
             }
+            return change
         }
         pendingChanges -= 1
         // 取得を待って長く止まることがあるので、読み直しの終わりは待たない
         defer { Task { await refresh() } }
         switch result {
-        case .success:
+        case .success(let change):
             if current == generation {
                 unshownChanges.append(change)
                 if change.operation == .create { createdCase = change.to }
+                if change.operation == .discardDocument, let edit, edit.card.id == change.from {
+                    updateEdit(edit.id) { edit in
+                        for document in change.documents { edit.forgetReading(document.name) }
+                    }
+                }
             }
-            return nil
+            return .success(change)
         case .failure(let error):
-            return (error as? FolderWriteError)?.message(for: change.operation) ?? error.localizedDescription
+            let reason =
+                (error as? FolderWriteError)?.message(for: change.operation) ?? error.localizedDescription
+            // 書類についての理由には、書類の名前が入っている
+            let isDocument = [.addDocument, .discardDocument].contains(change.operation)
+            return .failure(ChangeFailure(item: isDocument ? nil : change.from, reason: reason))
         }
     }
 

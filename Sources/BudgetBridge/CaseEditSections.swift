@@ -10,7 +10,12 @@ struct CaseEditSections: View {
     var body: some View {
         if edit.isMissing || edit.isRenamedElsewhere { Section { interruption } }
         Section {
-            CaseDraftFields(draft: draftBinding, submit: save).disabled(edit.isSaving)
+            CaseDraftFields(
+                draft: draftBinding, proposal: edit.offers, proposalLabel: "書類では",
+                choose: { choice in store.updateEdit(edit.id) { $0.choose(choice) } }, submit: save
+            )
+            .disabled(edit.isSaving)
+            readingNote.font(.callout).foregroundStyle(.secondary)
         } header: {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(warnings, id: \.self) {
@@ -21,6 +26,20 @@ struct CaseEditSections: View {
         }
         if edit.isDirty { Section("保存後のフォルダ名") { result } }
         if let name = edit.tidiedName { Section("標準の形のフォルダ名") { tidying(to: name) } }
+    }
+
+    @ViewBuilder private var readingNote: some View {
+        if edit.readings.isReading {
+            Text("書類から値を読み取っています…")
+        } else if edit.readings.isStarted {
+            if edit.readings.proposal.isEmpty {
+                Text("書類からは、金額や日付を読み取れませんでした")
+            } else if edit.offers.isEmpty {
+                Text("書類から読み取った値と、今の内容に違いはありません")
+            } else {
+                Text("書類から読み取った値です。違うことがあるので、保存する前に書類と見比べてください")
+            }
+        }
     }
 
     private var warnings: [String] {
