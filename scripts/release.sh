@@ -3,6 +3,7 @@
 #
 #   scripts/release.sh next-version   次のタグ (例 v0.2.0) を出す。出すものが無ければ何も出さない
 #   scripts/release.sh notes <tag>    そのタグのリリースノートを出す。タグを打つ前に呼ぶ
+#   scripts/release.sh changes <tag>  ノートから、手で入れる手順を除いたもの。アプリ内の更新の案内に使う
 #
 # 材料は、前のタグより後のコミットの題。squash merge なので PR のタイトルと同じになる。
 # 破壊的変更の印は題の `!` だけを見る。本文の BREAKING CHANGE は、dependabot が引用する
@@ -70,8 +71,9 @@ next_version() {
     fi
 }
 
-notes() {
-    local tag="$1" latest titles title
+# 変更内容を出す。2 つ目の引数は、変更の一覧の後に足す「入れ方」
+changes() {
+    local tag="$1" install="${2:-}" latest titles title
     local breaking="" feat="" fix="" perf=""
     latest="$(latest_tag)"
     [[ $tag != "$latest" ]] || fail "$tag はもう打ってある"
@@ -93,10 +95,14 @@ notes() {
     section "新しくできること" "$feat"
     section "直したこと" "$fix"
     section "速くなったこと" "$perf"
-    section "入れ方" "\`BudgetBridge-${tag#v}.zip\` を開き、中の \`BudgetBridge.app\` を「アプリケーション」へ移します。macOS 26 以上の Apple Silicon の Mac で動きます。"$'\n'
+    section "入れ方" "$install"
     if [[ -n $latest && -n ${GITHUB_REPOSITORY:-} ]]; then
         echo "[$latest からのすべての変更](https://github.com/$GITHUB_REPOSITORY/compare/$latest...$tag)"
     fi
+}
+
+notes() {
+    changes "$1" "\`BudgetBridge-${1#v}.zip\` を開き、中の \`BudgetBridge.app\` を「アプリケーション」へ移します。macOS 26 以上の Apple Silicon の Mac で動きます。"$'\n'
 }
 
 section() {
@@ -108,9 +114,9 @@ section() {
 
 case "${1:-}" in
     next-version) next_version ;;
-    notes)
+    notes | changes)
         [[ ${2:-} =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "タグの綴りとして読めない: ${2:-(無し)}"
-        notes "$2"
+        "$1" "$2"
         ;;
-    *) fail "使い方: release.sh next-version | notes <tag>" ;;
+    *) fail "使い方: release.sh next-version | notes <tag> | changes <tag>" ;;
 esac
