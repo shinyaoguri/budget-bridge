@@ -1,4 +1,5 @@
 import BudgetBridgeCore
+import CryptoKit
 import Foundation
 
 /// 中身の決まったフォルダを、まとめて作る・取り消す
@@ -20,18 +21,33 @@ extension FolderWriter {
         }
     }
 
-    /// 作ったフォルダを、中身が作ったときのままなら、ゴミ箱へ移す。
-    ///
-    /// 確かめてから移すまでに何かが入れられても、ゴミ箱から戻せる。完全には消さない。
+    /// 作ったフォルダを、中身が作ったときのままなら、ゴミ箱へ移す
     public static func discard(
         _ folder: URL, containing children: [FolderNode],
         trash: (URL) throws -> Void = moveToTrash
+    ) throws(FolderWriteError) {
+        try discard(folder, trash: trash) { try holds($0, exactly: children) }
+    }
+
+    /// 書類を入れて作った案件を、中身が作ったときのままなら、ゴミ箱へ移す
+    public static func discard(
+        _ folder: URL, memo: Data?, documents: [SourceDocument],
+        trash: (URL) throws -> Void = moveToTrash
+    ) throws(FolderWriteError) {
+        var files = documents.map { (name: $0.name, digest: $0.digest) }
+        if let memo { files.append((Memo.fileName, SHA256.hash(data: memo))) }
+        try discard(folder, trash: trash) { try holds($0, exactly: files) }
+    }
+
+    /// 確かめてから移すまでに何かが入れられても、ゴミ箱から戻せる。完全には消さない。
+    private static func discard(
+        _ folder: URL, trash: (URL) throws -> Void, ifUnchanged isUnchanged: (URL) throws -> Bool
     ) throws(FolderWriteError) {
         try coordinate(folder, options: .forDeleting) { folder in
             var found = stat()
             guard lstat(folder.path, &found) == 0 else { return error(for: errno, source: folder) }
             do {
-                guard try holds(folder, exactly: children) else { return .notEmpty }
+                guard try isUnchanged(folder) else { return .notEmpty }
                 try trash(folder)
                 return nil
             } catch { return reason(for: error) }
@@ -49,15 +65,33 @@ extension FolderWriter {
 
     /// 決まったフォルダだけがあり、ほかに何も無いか
     private static func holds(_ folder: URL, exactly children: [FolderNode]) throws -> Bool {
-        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-            // Finder で開いただけで作られる。ゴミ箱へ移すだけなので、失うものは無い
-            .filter { $0 != ".DS_Store" }
-        let expected = children.map { (url: child(of: folder, named: $0.name), node: $0) }
-        guard names.count == expected.count else { return false }
-        return try expected.allSatisfy { url, node in
-            var found = stat()
-            guard lstat(url.path, &found) == 0, found.st_mode & S_IFMT == S_IFDIR else { return false }
-            return try holds(url, exactly: node.folders)
+        guard try count(in: folder) == children.count else { return false }
+        return try children.allSatisfy { node in
+            let url = child(of: folder, named: node.name)
+            return try type(of: url) == S_IFDIR && holds(url, exactly: node.folders)
         }
+    }
+
+    /// 決まった中身のファイルだけがあり、ほかに何も無いか
+    private static func holds(_ folder: URL, exactly files: [(name: String, digest: SHA256Digest)]) throws
+        -> Bool
+    {
+        guard try count(in: folder) == files.count else { return false }
+        return try files.allSatisfy { name, digest in
+            let url = folder.appending(component: name, directoryHint: .notDirectory)
+            return try type(of: url) == S_IFREG && SHA256.hash(data: Data(contentsOf: url)) == digest
+        }
+    }
+
+    private static func count(in folder: URL) throws -> Int {
+        try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            // Finder で開いただけで作られる。ゴミ箱へ移すだけなので、失うものは無い
+            .count { $0 != ".DS_Store" }
+    }
+
+    /// リンクはたどらない。無ければ `nil`
+    private static func type(of url: URL) -> mode_t? {
+        var found = stat()
+        return lstat(url.path, &found) == 0 ? found.st_mode & S_IFMT : nil
     }
 }

@@ -13,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         store?.mayDiscardInput(confirm) != false ? .terminateNow : .terminateCancel
     }
+
+    func applicationWillTerminate(_ notification: Notification) { ReceivedFiles.removeAll() }
 }
 
 /// 保存していない入力を捨ててよいか確かめる

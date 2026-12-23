@@ -89,7 +89,7 @@ import Testing
 
         undoManager.undo()
         try await wait { store.problem != nil }
-        #expect(store.problem == FolderWriteError.notEmpty.message(for: .removeEmpty))
+        #expect(store.problem == FolderWriteError.notEmpty.message(for: .uncreate))
         #expect(try Data(contentsOf: document) == Data("書類".utf8))
         try await wait { !undoManager.canRedo }
     }

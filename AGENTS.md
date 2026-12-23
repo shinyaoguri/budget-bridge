@@ -24,7 +24,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 ## 現状
 
 - 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリ。専用のデータベースは持たない ([ADR 0002](docs/decisions/0002-folders-as-the-only-record.md))
-- フォルダを変更する機能は、予算の作成、案件の作成・移動、内容の編集による改名、`メモ.txt` の保存、`はじめにお読みください.txt` にある対象外の一覧の変更
+- フォルダを変更する機能は、予算の作成、案件の作成 (書類の写しを入れるものを含む)・移動、内容の編集による改名、`メモ.txt` の保存、`はじめにお読みください.txt` にある対象外の一覧の変更
 - アプリのコードは 3 つに分ける。`Sources/BudgetBridgeCore/` は名前とメモの解釈と計算で、画面とファイルシステムに触れるコードを置かない。`Sources/BudgetBridgeFiles/` は実際のフォルダの読み取りと変更。`Sources/BudgetBridge/` は画面
 - 書類の読み取りは、アプリに入れる前に精度を測っている段階 ([#27](https://github.com/shinyaoguri/budget-bridge/issues/27))。`Sources/BudgetBridgeDocuments/` が PDF の文字と件名の案、`Sources/MeasureDocuments/` が精度を測るコマンド。金額・日付・種類を探す規則は `BudgetBridgeCore` の `DocumentFacts`
 - アプリは `./scripts/build-app.sh` で `build/BudgetBridge.app` に組み立てる ([ADR 0007](docs/decisions/0007-swiftpm-app-without-sandbox.md))。ダミーのフォルダで試すときは `open build/BudgetBridge.app --args -rootPath <フォルダ>` とすると、選んである場所を変えずに開ける
@@ -38,6 +38,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 同梱するものや署名を変えたら `./scripts/check-launch.sh` を通す。誤りは組み立てを通り、起動したときに初めて現れる
 - 名前の規則の正本は [docs/folder-format.md](docs/folder-format.md)。`BudgetBridgeCore` の解釈を変えたら同じ PR で直す
 - フォルダを変更するコードは `FolderWriter` だけに置き、上書きと、中身のあるフォルダの削除をしない。取り消しで片付けるときも、作ったときのままのものをゴミ箱へ移すだけにする ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
+- 落とした案件と書類は、`dropTarget` の 1 か所で受ける。落とす先を重ねると、片方しか効かないことがある。Finder は PDF と画像をファイルの場所 (`fileURL`) では渡さないので、`loadInPlaceFileRepresentation` で元の場所を得る
 - `メモ.txt` などの保存に `Data` の `.atomic` を使わない。Google Drive で別のファイルとして扱われるおそれがある ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
 - 案件の名前は `CaseName.standardFolderName` だけで作る。別の意味に読まれる形や隠しフォルダになる形を、ここで断っている
 - フォルダの読み取りと変更は、Google Drive の取得を待って長く止まることがある。画面のスレッドからも、Swift の並行処理のスレッドからも直接呼ばない

@@ -15,9 +15,10 @@ enum BudgetSelection: Hashable {
 struct ContentView: View {
     @Environment(LedgerStore.self) private var store
     @Binding var isChoosingRoot: Bool
+    @Binding var isChoosingDocuments: Bool
     @Binding var selection: BudgetSelection?
     /// 作ろうとしている案件。あればシートを出す
-    @Binding var newCase: NewCase?
+    @Binding var newCase: CaseEntry?
     /// 作ろうとしている予算。あればシートを出す
     @Binding var newBudget: NewBudget?
     @Environment(\.undoManager) private var undoManager
@@ -83,8 +84,11 @@ struct ContentView: View {
     private var main: some View {
         @Bindable var store = store
         return NavigationSplitView {
-            SidebarView(selection: $selection, createBudget: createBudget)
-                .navigationSplitViewColumnWidth(min: 220, ideal: 270)
+            SidebarView(
+                selection: $selection, createBudget: createBudget,
+                importDocuments: { importDocuments($0, budget: $1) }
+            )
+            .navigationSplitViewColumnWidth(min: 220, ideal: 270)
         } detail: {
             VStack(spacing: 0) {
                 UpdateBar()
@@ -94,8 +98,14 @@ struct ContentView: View {
                     BoardView(
                         board: Board(budgets: budgets(in: ledger)), hasUnread: !ledger.unread.isEmpty,
                         selectedCase: $store.selectedCase,
-                        create: { newCase = NewCase(in: ledger, budget: selection?.budget, column: $0) },
-                        createBudget: createBudget)
+                        create: {
+                            newCase = CaseEntry(
+                                new: NewCase(in: ledger, budget: selection?.budget, column: $0))
+                        },
+                        createBudget: createBudget,
+                        importDocuments: {
+                            importDocuments($0, budget: selection?.budget, column: $1)
+                        })
                     // 上に出すとカードがずれ、続けて選ぼうとしたものと違うカードを押してしまう
                     if !store.selection.isEmpty { SelectionBar() }
                 } else if let failure = store.failure {
@@ -125,8 +135,13 @@ struct ContentView: View {
         }
         // 見えなくなるものを、選んだままにしない
         .onChange(of: selection) { store.selection.clear() }
-        .sheet(item: $newCase) { new in
-            NewCaseView(new: new) { budget in
+        .fileImporter(
+            isPresented: $isChoosingDocuments, allowedContentTypes: [.data], allowsMultipleSelection: true
+        ) { result in
+            if case .success(let urls) = result { importDocuments(urls, budget: selection?.budget) }
+        }
+        .sheet(item: $newCase) { entry in
+            NewCaseView(new: entry.new, documents: entry.documents) { budget in
                 // 見ている予算の外に作ったら、作ったものが見えるようにする
                 if selection != .all, selection?.budget != budget { selection = .budget(budget) }
             }
@@ -142,6 +157,17 @@ struct ContentView: View {
         } message: { _ in
             Text(DiscardAlert.message(folderName: store.edit?.card.folderName ?? ""))
         }
+    }
+
+    /// 書類を見ながら新しい案件を作る画面を開く。ほかの入力の途中なら、何もしない
+    private func importDocuments(_ urls: [URL], budget: FolderPath?, column: Board.Column.ID? = nil) {
+        guard let ledger = store.ledger, newCase == nil, newBudget == nil, store.heldSelection == nil,
+            !urls.isEmpty
+        else { return }
+        // Finder から落とした後、そのまま打てるようにする
+        NSApp.activate()
+        newCase = CaseEntry(
+            new: NewCase(in: ledger, budget: budget, column: column), documents: DocumentImport(urls))
     }
 
     private func createBudget() {

@@ -1,25 +1,5 @@
 import BudgetBridgeCore
-import CoreTransferable
 import SwiftUI
-import UniformTypeIdentifiers
-
-/// ドラッグで運ぶ、案件の位置
-struct CaseReference: Codable, Transferable {
-    let items: [[String]]
-
-    init(_ paths: [FolderPath]) { items = paths.map(\.components) }
-
-    var paths: [FolderPath] { items.map { FolderPath($0) } }
-
-    static var transferRepresentation: some TransferRepresentation {
-        CodableRepresentation(contentType: .budgetBridgeCase)
-    }
-}
-
-extension UTType {
-    /// Resources/Info.plist にも書いてある
-    static let budgetBridgeCase = UTType(exportedAs: "com.shinyaoguri.BudgetBridge.case")
-}
 
 /// 段階と予算を変えるメニュー。右クリックと詳細の両方で使う
 struct MoveMenu: View {
@@ -111,34 +91,4 @@ struct SelectionBar: View {
 extension Budget {
     /// 年度が違うだけの同じ名前の予算を見分けられるようにした名前
     var title: String { [period, name].compactMap(\.self).joined(separator: " / ") }
-}
-
-extension View {
-    /// 案件を落とせる場所にする。落とせるときは縁を出す
-    func caseDropTarget(cornerRadius: CGFloat = 10, move: @escaping ([FolderPath]) -> Void) -> some View {
-        modifier(CaseDropTarget(cornerRadius: cornerRadius, move: move))
-    }
-}
-
-private struct CaseDropTarget: ViewModifier {
-    let cornerRadius: CGFloat
-    let move: ([FolderPath]) -> Void
-    @State private var isTargeted = false
-
-    func body(content: Content) -> some View {
-        content
-            .overlay {
-                if isTargeted {
-                    RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(.tint, lineWidth: 2)
-                }
-            }
-            .dropDestination(for: CaseReference.self) { items, _ in
-                let paths = items.flatMap(\.paths)
-                guard !paths.isEmpty else { return false }
-                move(paths)
-                return true
-            } isTargeted: {
-                isTargeted = $0
-            }
-    }
 }
