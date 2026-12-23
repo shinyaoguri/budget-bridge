@@ -52,7 +52,8 @@ enum MeasureDocuments {
     ) async -> Measured {
         let clock = ContinuousClock()
         let start = clock.now
-        guard let text = try? await DocumentReader.text(of: file.url) else {
+        guard let data = try? Data(contentsOf: file.url), let text = try? await DocumentReader.text(of: data)
+        else {
             return Measured(item: item, source: .unreadable)
         }
         let facts = DocumentFacts(lines: text.lines)

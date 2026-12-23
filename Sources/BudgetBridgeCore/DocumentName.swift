@@ -18,6 +18,16 @@ public enum DocumentName {
         }
     }
 
+    /// 種類が分かる名前。元の名前から分かるか、付けると長すぎるなら、そのままにする
+    public static func adding(_ kind: DocumentKind?, to name: String) -> String {
+        guard let kind, DocumentKind(in: name) == nil else { return name }
+        let new = "\(kind.rawValue)_\(name)"
+        return new.utf8.count <= maxLength ? new : name
+    }
+
+    /// ディスク上の名前の上限は 255 バイト。重なったときの番号の分を空けておく
+    private static let maxLength = 250
+
     private static func numbered(_ name: String, _ number: Int) -> String {
         let suffix = (name as NSString).pathExtension
         guard !suffix.isEmpty else { return "\(name) \(number)" }

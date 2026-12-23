@@ -33,6 +33,9 @@ struct NewCaseView: View {
         }
         .frame(height: documents == nil ? 620 : 700)
         .onChange(of: new.draft) { failure = nil }
+        .onChange(of: documents?.proposal) { fill() }
+        // 作っている間に読めた値は、作れなかったときに入れる
+        .onChange(of: isCreating) { fill() }
         .task { await store.readTemplate() }
     }
 
@@ -40,7 +43,10 @@ struct NewCaseView: View {
         VStack(spacing: 0) {
             Form {
                 Section("新しい案件") {
-                    CaseDraftFields(draft: $new.draft, submit: create)
+                    CaseDraftFields(
+                        draft: $new.draft, proposal: documents?.proposal ?? DocumentProposal(),
+                        choose: { new.choose($0) }, submit: create)
+                    readingNote.font(.callout)
                 }
                 Section {
                     Picker("予算", selection: budget) {
@@ -113,6 +119,18 @@ struct NewCaseView: View {
         }
     }
 
+    @ViewBuilder private var readingNote: some View {
+        if let documents {
+            if documents.isReading {
+                Text("書類から値を読み取っています…").foregroundStyle(.secondary)
+            } else if documents.proposal.isEmpty {
+                Text("書類からは、金額や日付を読み取れませんでした").foregroundStyle(.secondary)
+            } else {
+                Text("書類から読み取った値です。違うことがあるので、左の書類と見比べてください").foregroundStyle(.secondary)
+            }
+        }
+    }
+
     @ViewBuilder private var documentsNote: some View {
         if let documents {
             if documents.hasFailure {
@@ -149,6 +167,10 @@ struct NewCaseView: View {
             set: { path in
                 if let folder = stages.first(where: { $0.path == path }) { new.choose(stage: folder) }
             })
+    }
+
+    private func fill() {
+        if let documents, !isCreating { new.fill(with: documents.proposal) }
     }
 
     private func create() {

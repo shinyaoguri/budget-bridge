@@ -36,4 +36,19 @@ import Testing
     func memo() {
         #expect(DocumentName.unique(["メモ.txt"]) == ["メモ 2.txt"])
     }
+
+    @Test("読めた種類を、名前の始めに付ける。元の名前から分かれば付けない")
+    func kind() {
+        #expect(DocumentName.adding(.invoice, to: "0001.pdf") == "請求書_0001.pdf")
+        #expect(DocumentName.adding(nil, to: "0001.pdf") == "0001.pdf")
+        #expect(DocumentName.adding(.receipt, to: "Invoice-0001.pdf") == "Invoice-0001.pdf")
+    }
+
+    @Test("付けると長すぎる名前には、種類を付けない")
+    func tooLong() {
+        // 「請求書_」は 10 バイト
+        let fits = String(repeating: "a", count: 236) + ".pdf"
+        #expect(DocumentName.adding(.invoice, to: fits) == "請求書_" + fits)
+        #expect(DocumentName.adding(.invoice, to: "a" + fits) == "a" + fits)
+    }
 }

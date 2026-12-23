@@ -102,6 +102,72 @@ import Testing
         #expect(facts.dates.map(\.text) == ["2026-12-01", "2026-12-20", "2026-11-30", "2026-12-10"])
     }
 
+    @Test(
+        "言葉の付いた、いちばん強い日付が 1 つのときだけ、日付を決める",
+        arguments: [
+            ("請求日 2026/12/22\nお支払期限 2027/01/31", "2026-12-22"),
+            ("発行日 2026/12/20\nご注文日 2026/12/01", "2026-12-01"),
+            ("日付: 2026/12/20", "2026-12-20"),
+            // 同じ日付が 2 回書かれているだけなら、決められる
+            ("請求日 2026/12/22\n発行日 2026/12/22", "2026-12-22"),
+            // 同じ強さの日付が 2 つある
+            ("請求日 2026/12/22\n発行日 2026/12/20", nil),
+            ("2026/12/22", nil),
+            ("お支払期限 2027/01/31", nil),
+            ("ただの手紙です", nil),
+        ] as [(String, String?)])
+    func decisiveDate(text: String, date: String?) {
+        #expect(facts(text).decisiveDate?.text == date)
+    }
+
+    @Test(
+        "日付の前にある言葉を、意味の分かるところだけ残す",
+        arguments: [
+            ("請求番号 0001 請求日: 2026/12/22", "請求日"), ("Date paid December 3, 2026", "Date paid"),
+            ("請　求　日 2026/12/22", "請 求 日"), ("お支払期限\n2026/12/22", "お支払期限"),
+            ("株式会社ダミー 2026/12/22", nil), ("2026/12/22", nil),
+        ] as [(String, String?)])
+    func dateLabel(text: String, label: String?) {
+        #expect(facts(text).datedLabels.map(\.label) == [label])
+    }
+
+    @Test(
+        "外貨の書き方の違いを読む",
+        arguments: [
+            ("Total $1,234.56", "$1234.56"), ("Total US$120", "$120"), ("Total 120.50 USD", "$120.5"),
+            ("Total USD 120", "$120"), ("合計 120ドル", "$120"), ("Total €99.5", "99.5EUR"),
+            ("TEL 120 USD", "$120"),
+        ])
+    func foreignForms(text: String, amount: String) {
+        #expect(facts(text).foreignAmounts.map(\.text) == [amount])
+        #expect(facts(text).amounts.isEmpty)
+    }
+
+    @Test(
+        "外貨と決められないものは読まない",
+        arguments: [
+            "Total HK$120", "Total 1.234,56 EUR", "Discount -$5", "Total $0.00", "100 PCS", "合計 12,800円",
+        ])
+    func notForeign(text: String) {
+        #expect(facts(text).foreignAmounts.isEmpty)
+    }
+
+    @Test("外貨も、すぐ前の言葉で確からしい順にする")
+    func foreignOrder() {
+        #expect(
+            facts("Subtotal $110.00\nTax $10.00\nAmount paid $120.00").foreignAmounts.map(\.text)
+                == ["$120", "$110", "$10"])
+    }
+
+    @Test("外貨の書類や小数の付いた数では、単位の無い数を円とみなさない")
+    func bareNumber() {
+        #expect(facts("1,000 requests\nTotal $20.00").amounts.isEmpty)
+        #expect(facts("Total 1,234.56").amounts.isEmpty)
+        // 単位があれば、外貨の書類でも読む
+        #expect(facts("Total $20.00 (¥3,000)").amounts == [3000])
+        #expect(facts("合計 12,800").amounts == [12800])
+    }
+
     @Test("領収書にある「適格請求書」や登録番号を、請求書と取り違えない")
     func kindOfReceipt() {
         #expect(facts("適格請求書発行事業者\n領 収 書\n請求書払い").kind == .receipt)

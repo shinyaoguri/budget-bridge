@@ -26,7 +26,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリ。専用のデータベースは持たない ([ADR 0002](docs/decisions/0002-folders-as-the-only-record.md))
 - フォルダを変更する機能は、予算の作成、案件の作成 (書類の写しを入れるものを含む)・移動、内容の編集による改名、`メモ.txt` の保存、`はじめにお読みください.txt` にある対象外の一覧の変更
 - アプリのコードは 3 つに分ける。`Sources/BudgetBridgeCore/` は名前とメモの解釈と計算で、画面とファイルシステムに触れるコードを置かない。`Sources/BudgetBridgeFiles/` は実際のフォルダの読み取りと変更。`Sources/BudgetBridge/` は画面
-- 書類の読み取りは、アプリに入れる前に精度を測っている段階 ([#27](https://github.com/shinyaoguri/budget-bridge/issues/27))。`Sources/BudgetBridgeDocuments/` が PDF の文字と件名の案、`Sources/MeasureDocuments/` が精度を測るコマンド。金額・日付・種類を探す規則は `BudgetBridgeCore` の `DocumentFacts`
+- 書類から読めた値は、新しい案件の入力欄に入れるところまでにする ([ADR 0041](docs/decisions/0041-proposals-from-documents.md))。`Sources/BudgetBridgeDocuments/` が PDF の文字と件名の案。`BudgetBridgeCore` の `DocumentFacts` が金額・日付・種類を探す規則、`DocumentProposal` が欄に入れる値の選び方。本当の正解率はまだ測っていない ([#27](https://github.com/shinyaoguri/budget-bridge/issues/27)。測るコマンドは `Sources/MeasureDocuments/`)
 - アプリは `./scripts/build-app.sh` で `build/BudgetBridge.app` に組み立てる ([ADR 0007](docs/decisions/0007-swiftpm-app-without-sandbox.md))。ダミーのフォルダで試すときは `open build/BudgetBridge.app --args -rootPath <フォルダ>` とすると、選んである場所を変えずに開ける
 - リリースは週 1 回 `release.yml` が行う。版はタグだけで持ち、次の版とノートは PR タイトルの型から決まる ([ADR 0032](docs/decisions/0032-weekly-release.md)、手順は [docs/releasing.md](docs/releasing.md))
 - アプリは Sparkle で自分を更新する ([ADR 0034](docs/decisions/0034-in-app-update.md))。Sparkle に触れるのは `Updater` だけで、画面とテストは `AppUpdate` を使う。版が `0.0.0` のアプリ (手元の組み立て) では動かない

@@ -30,7 +30,8 @@ let package = Package(
         .executableTarget(
             name: "BudgetBridge",
             dependencies: [
-                "BudgetBridgeCore", "BudgetBridgeFiles", .product(name: "Sparkle", package: "Sparkle"),
+                "BudgetBridgeCore", "BudgetBridgeDocuments", "BudgetBridgeFiles",
+                .product(name: "Sparkle", package: "Sparkle"),
             ],
             // build-app.sh が Sparkle.framework を置く場所
             linkerSettings: [

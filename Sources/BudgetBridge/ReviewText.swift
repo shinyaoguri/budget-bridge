@@ -52,6 +52,11 @@ extension Ledger {
     }
 }
 
+extension DocumentFacts.DatedLabel {
+    /// 何の日付かを添える
+    var display: String { [date.text, label].compactMap(\.self).joined(separator: " ") }
+}
+
 extension Amount {
     /// 画面に出す形。カンマを付ける
     var display: String {
