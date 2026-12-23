@@ -12,6 +12,15 @@ struct NewBudgetView: View {
     @State private var isCreating = false
     /// 作ろうとして、できなかった理由
     @State private var failure: String?
+    /// まとまりの一覧と、それを下に開く欄の位置
+    @State private var periods = PeriodList()
+    @State private var periodFrame = CGRect.zero
+
+    nonisolated private static let sheet = "newBudget"
+
+    private var choices: [PeriodList.Choice] {
+        (store.ledger ?? Ledger()).periodChoices(typed: new.period)
+    }
 
     private var plan: Result<NewBudget.Plan, NewBudgetProblem> {
         Result { () throws(NewBudgetProblem) in try store.plan(for: new, in: store.ledger ?? Ledger()) }
@@ -23,7 +32,12 @@ struct NewBudgetView: View {
                 Section("新しい予算") {
                     TextField("予算の名前", text: $new.name, prompt: Text("例: 科研費A")).onSubmit(create)
                     TextField("金額", text: $new.amount, prompt: Text("例: 120万円")).onSubmit(create)
-                    TextField("まとまり", text: $new.period, prompt: Text("例: 2026年度")).onSubmit(create)
+                    PeriodField(period: $new.period, list: $periods, choices: choices, submit: create)
+                        .onGeometryChange(for: CGRect.self) {
+                            $0.frame(in: .named(Self.sheet))
+                        } action: {
+                            periodFrame = $0
+                        }
                 }
                 Section {
                     TextEditor(text: $new.stages).font(.body).frame(height: 155)
@@ -59,6 +73,8 @@ struct NewBudgetView: View {
             .padding(16)
         }
         .frame(width: 480, height: 720)
+        .overlay(alignment: .topLeading) { if periods.isOpen, !choices.isEmpty, !isCreating { periodList } }
+        .coordinateSpace(.named(Self.sheet))
         .onChange(of: [new.name, new.amount, new.period, new.stages]) { failure = nil }
         .onChange(of: new.inheritsRules) { failure = nil }
     }
@@ -82,6 +98,23 @@ struct NewBudgetView: View {
                     Text(rules.map(\.summary).joined(separator: "、"))
                 }
             }
+        }
+    }
+
+    /// フォームの中に置くと行の枠で切れるので、シート全体に重ねる。外を押せば閉じる
+    private var periodList: some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear.contentShape(.rect).onTapGesture { periods.close() }
+            PeriodListView(
+                choices: choices, current: new.period, highlighted: periods.highlighted,
+                maxWidth: periodFrame.width
+            ) {
+                new.period = $0.name
+                periods.close()
+            }
+            // 打った文字と同じく、欄の右端に揃える
+            .frame(width: periodFrame.width, alignment: .trailing)
+            .offset(x: periodFrame.minX, y: periodFrame.maxY + 6)
         }
     }
 
