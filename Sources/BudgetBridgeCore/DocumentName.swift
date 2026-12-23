@@ -5,8 +5,10 @@ public enum DocumentName {
     /// 同じフォルダに入れられるよう、重なる名前には番号を付ける。順番は変えない
     ///
     /// `メモ.txt` は案件のメモとして読まれるので、書類には使わない。
-    public static func unique(_ names: [String]) -> [String] {
-        var taken: Set = [key(Memo.fileName)]
+    ///
+    /// - Parameter existing: すでにフォルダにあるものの名前
+    public static func unique(_ names: [String], besides existing: [String] = []) -> [String] {
+        var taken = Set((existing + [Memo.fileName]).map(key))
         return names.map { name in
             var candidate = name
             var number = 2

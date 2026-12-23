@@ -25,7 +25,7 @@ struct CaseDetailView: View {
                     LabeledContent("段階", value: card.item.stage.name)
                     MoveMenu(card: card)
                 }
-                Section("中の書類") { fileList }
+                Section("中の書類") { documents }
             }
         }
         .formStyle(.grouped)
@@ -44,6 +44,35 @@ struct CaseDetailView: View {
     private struct Reading: Hashable {
         let url: URL?
         let at: Date?
+    }
+
+    /// 行ごとに分けると、行の間に落としたものを受けられない
+    private var documents: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            fileList
+            if edit.additions > 0 {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text("書類を足しています…").foregroundStyle(.secondary)
+                }
+            }
+            HStack {
+                Text("ここに落とすと、写しを足します").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                if case .success(let files) = files, files.contains(where: \.isPDF) {
+                    Button("書類から読み取る") { Task { await store.readDocuments() } }
+                        .disabled(edit.readings.isReading || edit.isSaving)
+                        .help("中の PDF から金額や日付を読み、上の欄に候補を出します。保存するまで、フォルダ名は変わりません")
+                }
+            }
+        }
+        .padding(6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.rect)
+        .dropTarget(cornerRadius: 6, move: nil) { documents in
+            NSApp.activate()
+            Task { await store.addDocuments(documents, to: card.id) }
+        }
     }
 
     @ViewBuilder private var fileList: some View {

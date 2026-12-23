@@ -18,6 +18,13 @@ struct NoticeBar: View {
                         .labelStyle(.iconOnly).buttonStyle(.borderless)
                 }
             }
+            if let notice = store.notice {
+                HStack {
+                    Label(notice, systemImage: "checkmark.circle")
+                    Button("閉じる", systemImage: "xmark") { store.notice = nil }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                }
+            }
             notices
         }
         .frame(maxWidth: .infinity, alignment: .leading)

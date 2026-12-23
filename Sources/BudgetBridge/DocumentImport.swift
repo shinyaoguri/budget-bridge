@@ -12,6 +12,11 @@ final class DocumentImport {
     typealias Extract = @Sendable (Data) async throws -> DocumentText
     typealias Suggest = @Sendable (DocumentText) async throws -> String
 
+    static let extractText: Extract = { try await DocumentReader.text(of: $0) }
+    static let suggestTitle: Suggest = {
+        TitleSuggester.isAvailable ? try await TitleSuggester.title(for: $0) : ""
+    }
+
     struct Entry: Identifiable {
         enum State {
             case loading
@@ -82,10 +87,8 @@ final class DocumentImport {
     ///   - suggest: 文字から件名の案を作る。作れなければ空
     init(
         _ urls: [URL], read: @escaping Read = { try SourceDocument.read($0) },
-        extract: @escaping Extract = { try await DocumentReader.text(of: $0) },
-        suggest: @escaping Suggest = {
-            TitleSuggester.isAvailable ? try await TitleSuggester.title(for: $0) : ""
-        }
+        extract: @escaping Extract = DocumentImport.extractText,
+        suggest: @escaping Suggest = DocumentImport.suggestTitle
     ) {
         var seen: Set<URL> = []
         entries = urls.filter { seen.insert($0.standardizedFileURL).inserted }.map { Entry(url: $0) }

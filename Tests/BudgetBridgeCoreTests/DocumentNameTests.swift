@@ -25,6 +25,12 @@ import Testing
         #expect(Set(names).count == 3)
     }
 
+    @Test("すでにフォルダにある名前とも重ならない")
+    func existing() {
+        #expect(
+            DocumentName.unique(["a.pdf", "b.pdf"], besides: ["A.PDF", "a 2.pdf"]) == ["a 3.pdf", "b.pdf"])
+    }
+
     @Test("大文字と小文字や、文字の表し方だけの違いも、重なるとみなす")
     func sameOnDisk() {
         #expect(DocumentName.unique(["A.pdf", "a.PDF"]) == ["A.pdf", "a 2.PDF"])

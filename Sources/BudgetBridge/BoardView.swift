@@ -33,6 +33,7 @@ struct BoardView: View {
                         } else {
                             ColumnView(
                                 column: column, selectedCase: $selectedCase, shownCase: shownCase,
+                                move: { move($0, to: column) },
                                 create: { create(column.id) },
                                 fold: canFold(column) ? { fold(column) } : nil
                             )
@@ -122,6 +123,8 @@ private struct ColumnView: View {
     @Binding var selectedCase: FolderPath?
     /// 詳細を開いていて、カードも見えている案件
     let shownCase: FolderPath?
+    /// 案件をこの列へ移す
+    let move: ([FolderPath]) -> Void
     let create: () -> Void
     /// 畳めない列では `nil`
     let fold: (() -> Void)?
@@ -157,6 +160,11 @@ private struct ColumnView: View {
                             DragPreview(card: card, count: dragged(with: card).count)
                         }
                         .contextMenu { menu(for: card) }
+                        .dropTarget(cornerRadius: 8, isInside: true, move: move) { documents in
+                            // Finder から落とした後、そのまま内容を直せるようにする
+                            NSApp.activate()
+                            Task { await store.addDocuments(documents, to: card.id) }
+                        }
                     }
                 }
             }

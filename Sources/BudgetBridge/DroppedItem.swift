@@ -28,7 +28,8 @@ enum DroppedItem: Equatable {
     case cases([FolderPath])
     case document(URL)
 
-    static let types: [UTType] = [.budgetBridgeCase, .fileURL, .pdf, .image]
+    static let documentTypes: [UTType] = [.fileURL, .pdf, .image]
+    static let types = [.budgetBridgeCase] + documentTypes
 
     /// 受け取れなければ `nil`
     @MainActor static func load(from provider: NSItemProvider) async -> DroppedItem? {
@@ -92,32 +93,77 @@ enum ReceivedFiles {
 
 extension View {
     /// 案件と書類を落とせる場所にする。落とせるときは縁を出す
+    ///
+    /// 列の中のカードのように重ねるときは、内側も両方を受ける。片方だけを受けると、もう片方が効かないことがある。
+    ///
+    /// - Parameters:
+    ///   - isInside: 案件は外側の場所に落としたことになる。案件を重ねたときの縁も、外側に出す
+    ///   - move: 案件を受けないなら `nil`
     func dropTarget(
-        cornerRadius: CGFloat = 10, move: @escaping ([FolderPath]) -> Void,
+        cornerRadius: CGFloat = 10, isInside: Bool = false, move: (([FolderPath]) -> Void)?,
         importDocuments: @escaping ([URL]) -> Void
     ) -> some View {
-        modifier(DropTarget(cornerRadius: cornerRadius, move: move, importDocuments: importDocuments))
+        modifier(
+            DropTarget(
+                cornerRadius: cornerRadius, isInside: isInside, move: move, importDocuments: importDocuments))
     }
 }
 
+/// 案件を、中の場所の上に重ねているか
+private struct CasesOverInside: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 private struct DropTarget: ViewModifier {
+    enum Hovering { case cases, documents }
+
     @Environment(LedgerStore.self) private var store
     let cornerRadius: CGFloat
-    let move: ([FolderPath]) -> Void
+    let isInside: Bool
+    let move: (([FolderPath]) -> Void)?
     let importDocuments: ([URL]) -> Void
-    @State private var isTargeted = false
+    @State private var hovering: Hovering?
+    @State private var hasCasesInside = false
+
+    private var isHighlighted: Bool {
+        switch hovering {
+        case .documents: true
+        case .cases: !isInside
+        case nil: hasCasesInside
+        }
+    }
 
     func body(content: Content) -> some View {
         content
+            .onPreferenceChange(CasesOverInside.self) { hasCasesInside = $0 }
             .overlay {
-                if isTargeted {
+                if isHighlighted {
                     RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(.tint, lineWidth: 2)
                 }
             }
-            .onDrop(of: DroppedItem.types, isTargeted: $isTargeted) { providers in
-                Task { await receive(providers) }
-                return true
-            }
+            .onDrop(
+                of: move == nil ? DroppedItem.documentTypes : DroppedItem.types,
+                delegate: Receiver(hovering: $hovering) { providers in Task { await receive(providers) } }
+            )
+            .preference(key: CasesOverInside.self, value: isInside && hovering == .cases)
+    }
+
+    private struct Receiver: DropDelegate {
+        @Binding var hovering: Hovering?
+        let receive: ([NSItemProvider]) -> Void
+
+        func dropEntered(info: DropInfo) {
+            hovering = info.hasItemsConforming(to: [.budgetBridgeCase]) ? .cases : .documents
+        }
+
+        func dropExited(info: DropInfo) { hovering = nil }
+
+        func performDrop(info: DropInfo) -> Bool {
+            hovering = nil
+            receive(info.itemProviders(for: DroppedItem.types))
+            return true
+        }
     }
 
     private func receive(_ providers: [NSItemProvider]) async {
@@ -130,7 +176,7 @@ private struct DropTarget: ViewModifier {
             case nil: store.problem = "受け取れないものがありました。いったん Finder に保存してから、もう一度落としてください"
             }
         }
-        if !paths.isEmpty { move(paths) }
+        if !paths.isEmpty { move?(paths) }
         if !documents.isEmpty { importDocuments(documents) }
     }
 }
