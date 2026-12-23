@@ -122,9 +122,6 @@ struct ContentView: View {
             }
             .navigationTitle(title)
             .navigationSubtitle(status)
-            .toolbar {
-                Button("読み直す", systemImage: "arrow.clockwise") { Task { await store.refresh() } }
-            }
         }
         .inspector(isPresented: .constant(shownEdit != nil)) {
             if let shownEdit {
