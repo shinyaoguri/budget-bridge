@@ -113,10 +113,11 @@ struct NewCaseView: View {
                 Button(documents?.position == nil ? "キャンセル" : "ここでやめる", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .help(documents?.position == nil ? "" : "ここまでに作った案件は残る")
-                if documents?.hasNext == true {
+                // 最後の 1 枚でも残す。消すと隣のボタンがずれて、続けて押したときに押し間違える
+                if documents?.position != nil {
                     Button("飛ばす", action: advance)
                         .disabled(isCreating)
-                        .help("この書類の案件は作らずに、次の書類へ進む")
+                        .help("この書類の案件は作らずに進む")
                 }
                 Button("作る", action: create)
                     .keyboardShortcut(.defaultAction)
