@@ -32,6 +32,11 @@ struct PeriodField: View {
                 .labelStyle(.iconOnly).buttonStyle(.borderless)
             }
         }
+        // 同じ文字を貼り直すなどして結果が変わらないと、上の `typed` は呼ばれない。選びかけが残ると、
+        // 次の Return で欄に見えているものと違うまとまりになる
+        .onReceive(NotificationCenter.default.publisher(for: NSText.didChangeNotification)) { _ in
+            if isFocused, list.highlighted != nil { list.typed() }
+        }
         .onChange(of: isFocused) { isFocused ? list.open() : list.close() }
     }
 
@@ -65,6 +70,7 @@ struct PeriodListView: View {
     let choices: [PeriodList.Choice]
     let current: String
     let highlighted: PeriodList.Choice?
+    let maxWidth: CGFloat
     let choose: (PeriodList.Choice) -> Void
     @State private var hovered: PeriodList.Choice?
 
@@ -88,6 +94,9 @@ struct PeriodListView: View {
             .onChange(of: highlighted) { if let highlighted { proxy.scrollTo(highlighted) } }
         }
         .frame(height: Self.rowHeight * CGFloat(min(choices.count, 6)))
+        // いちばん長い名前に合わせる。長すぎる名前は、欄の幅で省略する
+        .frame(minWidth: 100, maxWidth: maxWidth)
+        .fixedSize(horizontal: true, vertical: false)
         .padding(5)
         .background(.background, in: .rect(cornerRadius: 10))
         .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator) }
@@ -98,19 +107,19 @@ struct PeriodListView: View {
 
     private func row(_ choice: PeriodList.Choice) -> some View {
         let isActive = (hovered ?? highlighted) == choice
-        return HStack(spacing: 6) {
+        return HStack(spacing: 4) {
             switch choice {
             case .existing(let name):
-                Image(systemName: "checkmark").opacity(name == current ? 1 : 0)
+                Image(systemName: "checkmark").frame(width: 14).opacity(name == current ? 1 : 0)
                 Text(name)
             case .new(let name):
-                Image(systemName: "plus")
+                Image(systemName: "plus").frame(width: 14)
                 Text("「\(name)」を新しく作る")
             }
-            Spacer(minLength: 0)
         }
         .lineLimit(1)
-        .padding(.horizontal, 6)
+        .padding(.leading, 4).padding(.trailing, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: Self.rowHeight)
         .foregroundStyle(isActive ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
         .background(isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 6))

@@ -105,12 +105,16 @@ struct NewBudgetView: View {
     private var periodList: some View {
         ZStack(alignment: .topLeading) {
             Color.clear.contentShape(.rect).onTapGesture { periods.close() }
-            PeriodListView(choices: choices, current: new.period, highlighted: periods.highlighted) {
+            PeriodListView(
+                choices: choices, current: new.period, highlighted: periods.highlighted,
+                maxWidth: periodFrame.width
+            ) {
                 new.period = $0.name
                 periods.close()
             }
-            .frame(width: periodFrame.width * 0.65)
-            .offset(x: periodFrame.minX + periodFrame.width * 0.35, y: periodFrame.maxY + 6)
+            // 打った文字と同じく、欄の右端に揃える
+            .frame(width: periodFrame.width, alignment: .trailing)
+            .offset(x: periodFrame.minX, y: periodFrame.maxY + 6)
         }
     }
 
