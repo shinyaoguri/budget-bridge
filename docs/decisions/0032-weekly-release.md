@@ -33,4 +33,4 @@ ad hoc の署名 ([0007](0007-swiftpm-app-without-sandbox.md)) のままでは�
 - PR のタイトルが、そのままリリースノートの 1 行になる。型を間違えると、版にもノートにも出ない
 - 鍵が欠けているか期限が切れると、リリースは失敗する。直し方は [docs/releasing.md](../releasing.md) に書く
 - 1.0 へ上げる手段はまだ無い。必要になったときに加える
-- 配るのは Apple Silicon 用だけ。アプリは自分で更新しないので、新しい版は Release から入れ直す
+- 配るのは Apple Silicon 用だけ。新しい版への入れ替えは [0034](0034-in-app-update.md) で加えた

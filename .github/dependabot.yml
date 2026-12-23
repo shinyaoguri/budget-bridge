@@ -1,7 +1,15 @@
-# Swift の外部依存はまだ無い。足すときに package-ecosystem: swift も加える
 version: 2
 updates:
   - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    # 公開直後の悪意あるリリースが取り下げられる猶予を置く
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+  - package-ecosystem: swift
     directory: "/"
     schedule:
       interval: weekly

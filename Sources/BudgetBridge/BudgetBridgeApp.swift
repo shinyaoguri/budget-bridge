@@ -5,6 +5,7 @@ import SwiftUI
 struct BudgetBridgeApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var store: LedgerStore
+    @State private var updater: Updater
     @State private var isChoosingRoot = false
     @State private var selection: BudgetSelection? = .all
     @State private var newCase: CaseEntry?
@@ -14,7 +15,10 @@ struct BudgetBridgeApp: App {
     init() {
         let store = LedgerStore()
         _store = State(initialValue: store)
+        let updater = Updater()
+        _updater = State(initialValue: updater)
         delegate.store = store
+        updater.start()
     }
 
     private var isShowingSheet: Bool { newCase != nil || newBudget != nil }
@@ -30,10 +34,18 @@ struct BudgetBridgeApp: App {
                 selection: $selection, newCase: $newCase, newBudget: $newBudget
             )
             .environment(store)
+            .environment(updater.update)
             .frame(minWidth: 900, minHeight: 500)
         }
         .defaultSize(width: 1280, height: 760)
         .commands {
+            CommandGroup(after: .appInfo) {
+                if updater.update.ready == nil {
+                    Button("アップデートを確認…") { updater.check() }.disabled(!updater.update.canCheck)
+                } else {
+                    Button("更新して再起動") { updater.update.install() }
+                }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("新しい案件…") {
                     if let ledger = store.ledger {

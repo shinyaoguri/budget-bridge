@@ -56,6 +56,31 @@ git fetch --tags
    gh secret set NOTARY_ISSUER_ID --env release
    ```
 
+### 更新用の鍵
+
+アプリは、この鍵で署名された更新だけを受け取ります。公開鍵は `Resources/Info.plist` の `SUPublicEDKey`、秘密鍵は environment `release` に置きます。作るのは 1 度だけです。
+
+1. 鍵を作る。秘密鍵はログインキーチェーンに入り、公開鍵が表示される
+
+   ```bash
+   swift package resolve && .build/artifacts/sparkle/Sparkle/bin/generate_keys
+   ```
+
+2. 表示された公開鍵を `Resources/Info.plist` の `SUPublicEDKey` に書く
+3. 秘密鍵を書き出して登録する
+
+   ```bash
+   .build/artifacts/sparkle/Sparkle/bin/generate_keys -x sparkle-private.key
+   ```
+
+   ```bash
+   gh secret set SPARKLE_PRIVATE_KEY --env release < sparkle-private.key
+   ```
+
+4. 書き出したファイルの控えをパスワード管理アプリに入れ、ファイルを消す
+
+失くしたときは、同じ手順で作り直して公開鍵を差し替えます。Developer ID の証明書が同じなら、前の版からも更新できます。**証明書と更新用の鍵を同じ版で替えない**でください。両方が変わると、前の版は更新を受け取りません。
+
 ## 失敗したとき
 
 タグと Release は最後に作るので、途中で失敗しても何も残りません。原因を直して、もう一度起動します。
@@ -64,6 +89,13 @@ git fetch --tags
 |---|---|
 | 鍵が揃っているか確かめる | 足りない secrets の名前が出る |
 | 署名の証明書を一時的なキーチェーンに入れる | `.p12` のパスワードの違いか、証明書の期限切れ |
-| 組み立て・署名・公証 | 公証が断られたときは、Apple の返した理由がログに出る。Apple の規約が更新され、同意を待っていることもある |
+| 組み立て・署名・公証 | 起動しないときは、足りない部品の名前がログに出る。公証が断られたときは、Apple の返した理由がログに出る。Apple の規約が更新され、同意を待っていることもある |
+| ノートと更新情報を作る | `SPARKLE_PRIVATE_KEY` と `SUPublicEDKey` が対になっていない |
+
+## 壊れた版を出したとき
+
+直した版を手で起動して出します。更新は版の大きい方へしか進まないので、Release を消しても、もう更新した人は前の版に戻りません。起動しない版が入ってしまったら、直した版を Release から入れ直します。
+
+## 定期実行が止まったとき
 
 公開リポジトリの定期実行は、60 日間動きが無いと GitHub が止めます。Actions の画面で有効に戻します。

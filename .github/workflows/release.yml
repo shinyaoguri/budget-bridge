@@ -60,9 +60,10 @@ jobs:
           NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
           missing=()
-          for name in DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID; do
+          for name in DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID SPARKLE_PRIVATE_KEY; do
             [[ -n ${!name} ]] || missing+=("$name")
           done
           if [[ ${#missing[@]} -gt 0 ]]; then
@@ -115,11 +116,17 @@ jobs:
           umask 022
           VERSION="${TAG#v}" ./scripts/package-release.sh
 
+      - name: ノートと更新情報を作る
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          ./scripts/release.sh notes "$TAG" > "$RUNNER_TEMP/notes.md"
+          VERSION="${TAG#v}" ./scripts/make-appcast.sh "$RUNNER_TEMP/notes.md"
+
       # タグもここで初めて作られる。前の段階で失敗したら、何も残らない
       - name: タグと Release を作る
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ./scripts/release.sh notes "$TAG" > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" "build/BudgetBridge-${TAG#v}.zip" \
+          gh release create "$TAG" "build/BudgetBridge-${TAG#v}.zip" build/appcast.xml \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

@@ -11,3 +11,6 @@ echo "== リリースの版とノートのテスト"
 
 echo "== ビルドとテスト"
 swift test
+
+echo "== 更新情報のテスト"
+./scripts/tests/appcast_test.sh

@@ -29,11 +29,13 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 書類の読み取りは、アプリに入れる前に精度を測っている段階 ([#27](https://github.com/shinyaoguri/budget-bridge/issues/27))。`Sources/BudgetBridgeDocuments/` が PDF の文字と件名の案、`Sources/MeasureDocuments/` が精度を測るコマンド。金額・日付・種類を探す規則は `BudgetBridgeCore` の `DocumentFacts`
 - アプリは `./scripts/build-app.sh` で `build/BudgetBridge.app` に組み立てる ([ADR 0007](docs/decisions/0007-swiftpm-app-without-sandbox.md))。ダミーのフォルダで試すときは `open build/BudgetBridge.app --args -rootPath <フォルダ>` とすると、選んである場所を変えずに開ける
 - リリースは週 1 回 `release.yml` が行う。版はタグだけで持ち、次の版とノートは PR タイトルの型から決まる ([ADR 0032](docs/decisions/0032-weekly-release.md)、手順は [docs/releasing.md](docs/releasing.md))
-- 検証は `./scripts/check.sh` (整形の検査・リリースのスクリプトのテスト・ビルド・テスト)。CI の `swift` は、これと `./scripts/build-app.sh` を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
+- アプリは Sparkle で自分を更新する ([ADR 0034](docs/decisions/0034-in-app-update.md))。Sparkle に触れるのは `Updater` だけで、画面とテストは `AppUpdate` を使う。版が `0.0.0` のアプリ (手元の組み立て) では動かない
+- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト・リリースのスクリプトのテスト)。CI の `swift` は、これと `./scripts/build-app.sh`、`./scripts/check-launch.sh` (起動するか) を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
 - 機能を足す・変える PR には、その振る舞いのテストを含める。失敗する場合か境界の値を 1 つ以上入れ、実装を一時的に壊してテストが落ちることを確かめる。画面の部品 (View) は自動ではほとんどテストしていないので、処理は `LedgerStore` か `BudgetBridgeCore` に置いてテストし、画面で確かめたことと確かめていないことを PR の「確認方法」に書く
 
 ## 非自明な注意
 
+- 同梱するものや署名を変えたら `./scripts/check-launch.sh` を通す。誤りは組み立てを通り、起動したときに初めて現れる
 - 名前の規則の正本は [docs/folder-format.md](docs/folder-format.md)。`BudgetBridgeCore` の解釈を変えたら同じ PR で直す
 - フォルダを変更するコードは `FolderWriter` だけに置き、上書きと、中身のあるフォルダの削除をしない。取り消しで片付けるときも、作ったときのままのものをゴミ箱へ移すだけにする ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
 - 落とした案件と書類は、`dropTarget` の 1 か所で受ける。落とす先を重ねると、片方しか効かないことがある。Finder は PDF と画像をファイルの場所 (`fileURL`) では渡さないので、`loadInPlaceFileRepresentation` で元の場所を得る

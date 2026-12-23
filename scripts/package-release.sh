@@ -23,6 +23,7 @@ result=build/notarization.json
 zip="build/BudgetBridge-$VERSION.zip"
 
 ./scripts/build-app.sh
+./scripts/check-launch.sh
 
 echo "== 公証"
 rm -f "$upload" "$result" "$zip"

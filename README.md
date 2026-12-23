@@ -23,6 +23,8 @@
 
 [Release](https://github.com/shinyaoguri/budget-bridge/releases) から `BudgetBridge-*.zip` をダウンロードして開き、`BudgetBridge.app` を「アプリケーション」へ移します。macOS 26 以上の Apple Silicon の Mac で動きます。新しい版は週 1 回、変更があったときに出ます。
 
+新しい版が出ると、アプリが裏でダウンロードして知らせます。「更新して再起動」を押すか、次にアプリを終了したときに入れ替わります。すぐに確かめたいときは、メニューの「アップデートを確認…」を選びます。確認のために GitHub へ接続しますが、予算や案件の情報は送りません ([ADR 0034](docs/decisions/0034-in-app-update.md))。
+
 ## 開発
 
 macOS 26 以上と Xcode 26 以上が必要です。

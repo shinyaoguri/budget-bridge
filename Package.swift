@@ -11,6 +11,10 @@ let package = Package(
         .executable(name: "BudgetBridge", targets: ["BudgetBridge"]),
         .executable(name: "measure-documents", targets: ["MeasureDocuments"]),
     ],
+    dependencies: [
+        // アプリの更新 (docs/decisions/0034)。同梱と署名の手順が版で変わるので、版を固定する
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0")
+    ],
     targets: [
         // 名前の解釈と計算。画面にもファイルシステムにも触れない
         .target(name: "BudgetBridgeCore"),
@@ -23,7 +27,15 @@ let package = Package(
             name: "MeasureDocuments",
             dependencies: ["BudgetBridgeCore", "BudgetBridgeDocuments", "BudgetBridgeFiles"]),
         // 画面
-        .executableTarget(name: "BudgetBridge", dependencies: ["BudgetBridgeCore", "BudgetBridgeFiles"]),
+        .executableTarget(
+            name: "BudgetBridge",
+            dependencies: [
+                "BudgetBridgeCore", "BudgetBridgeFiles", .product(name: "Sparkle", package: "Sparkle"),
+            ],
+            // build-app.sh が Sparkle.framework を置く場所
+            linkerSettings: [
+                .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])
+            ]),
         .testTarget(name: "BudgetBridgeCoreTests", dependencies: ["BudgetBridgeCore"]),
         .testTarget(name: "BudgetBridgeFilesTests", dependencies: ["BudgetBridgeFiles"]),
         .testTarget(name: "BudgetBridgeDocumentsTests", dependencies: ["BudgetBridgeDocuments"]),

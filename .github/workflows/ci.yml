@@ -26,3 +26,5 @@ jobs:
       # check.sh が作るのはデバッグビルドだけ。リリースビルド・Info.plist・署名の壊れはここで見つける
       - name: アプリの組み立て
         run: ./scripts/build-app.sh
+      - name: 組み立てたアプリの起動
+        run: ./scripts/check-launch.sh
