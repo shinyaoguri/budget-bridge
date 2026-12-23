@@ -5,7 +5,8 @@ import Foundation
 /// 場所を 1 つに決められないときは、推測で入れずに空にして選んでもらう。
 public struct NewCase: Identifiable, Sendable {
     public let id = UUID()
-    public var draft = CaseDraft()
+    public var draft = CaseDraft() { didSet { filler.notice(draft) } }
+    private var filler = DraftFiller()
     public private(set) var budget: FolderPath?
     /// 作る先の段階のフォルダ
     public private(set) var stage: FolderPath?
@@ -40,6 +41,16 @@ public struct NewCase: Identifiable, Sendable {
     public mutating func choose(stage: StageFolder) {
         self.stage = stage.path
         column = Board.Column.ID(stage.stage)
+    }
+
+    /// 書類から読めた値を入れる。人が触った欄は変えない
+    public mutating func fill(with proposal: DocumentProposal) {
+        draft = filler.filling(draft, with: proposal)
+    }
+
+    /// 書類にある値の 1 つに決める。この後に読めた値では変えない
+    public mutating func choose(_ choice: DocumentProposal.Choice) {
+        draft = filler.choosing(choice, in: draft)
     }
 
     /// 作るフォルダの位置

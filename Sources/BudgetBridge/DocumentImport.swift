@@ -1,5 +1,6 @@
 import AppKit
 import BudgetBridgeCore
+import BudgetBridgeDocuments
 import BudgetBridgeFiles
 import Observation
 import PDFKit
@@ -8,6 +9,8 @@ import PDFKit
 @MainActor @Observable
 final class DocumentImport {
     typealias Read = @Sendable (URL) throws -> (document: SourceDocument, data: Data)
+    typealias Extract = @Sendable (Data) async throws -> DocumentText
+    typealias Suggest = @Sendable (DocumentText) async throws -> String
 
     struct Entry: Identifiable {
         enum State {
@@ -19,12 +22,34 @@ final class DocumentImport {
         let id = UUID()
         let url: URL
         fileprivate(set) var state = State.loading
+        fileprivate(set) var reading = Reading.waiting
+        /// 人が選び直した種類。種類なしを選んだら `.some(nil)`
+        fileprivate var chosenKind: DocumentKind??
 
         /// ディスク上の名前。リンクなら、指している書類の名前になる
         var diskName: String {
             if case .ready(let document, _) = state { document.name } else { url.lastPathComponent }
         }
         var name: String { diskName.replacingOccurrences(of: ":", with: "/") }
+
+        /// 元の名前から種類が分かれば、名前は変えない
+        var isKindInName: Bool { DocumentKind(in: diskName) != nil }
+        var kind: DocumentKind? { DocumentKind(in: diskName) ?? chosenKind ?? reading.facts?.kind }
+
+        /// 写しに付ける、ディスク上の名前。重なったときの番号はまだ付いていない
+        fileprivate var copyDiskName: String { DocumentName.adding(kind, to: diskName) }
+        var copyName: String { copyDiskName.replacingOccurrences(of: ":", with: "/") }
+    }
+
+    /// 中身の文字から、値を読み取るところ。読めなくても、書類は入れられる
+    enum Reading {
+        case waiting
+        /// - Parameter title: 件名の案。まだ試していなければ `nil`、作れなければ空
+        case read(DocumentText, DocumentFacts, title: String?)
+        case unreadable
+
+        var facts: DocumentFacts? { if case .read(_, let facts, _) = self { facts } else { nil } }
+        var title: String? { if case .read(_, _, let title) = self { title } else { nil } }
     }
 
     /// 画面に見せる中身
@@ -39,12 +64,26 @@ final class DocumentImport {
     /// 中身を見せている書類
     var shown: Entry.ID?
     @ObservationIgnored private var started: Set<Entry.ID> = []
+    private var isSuggesting = false
     @ObservationIgnored private let read: Read
+    @ObservationIgnored private let extract: Extract
+    @ObservationIgnored private let suggest: Suggest
 
-    init(_ urls: [URL], read: @escaping Read = { try SourceDocument.read($0) }) {
+    /// - Parameters:
+    ///   - extract: 中身から文字を取り出す
+    ///   - suggest: 文字から件名の案を作る。作れなければ空
+    init(
+        _ urls: [URL], read: @escaping Read = { try SourceDocument.read($0) },
+        extract: @escaping Extract = { try await DocumentReader.text(of: $0) },
+        suggest: @escaping Suggest = {
+            TitleSuggester.isAvailable ? try await TitleSuggester.title(for: $0) : ""
+        }
+    ) {
         var seen: Set<URL> = []
         entries = urls.filter { seen.insert($0.standardizedFileURL).inserted }.map { Entry(url: $0) }
         self.read = read
+        self.extract = extract
+        self.suggest = suggest
         shown = entries.first?.id
     }
 
@@ -52,7 +91,8 @@ final class DocumentImport {
     var documents: [SourceDocument]? {
         var found: [SourceDocument] = []
         for entry in entries {
-            guard case .ready(let document, _) = entry.state else { return nil }
+            guard case .ready(var document, _) = entry.state else { return nil }
+            document.name = entry.copyDiskName
             found.append(document)
         }
         for (index, name) in DocumentName.unique(found.map(\.name)).enumerated() { found[index].name = name }
@@ -65,10 +105,43 @@ final class DocumentImport {
         entries.contains { if case .failed = $0.state { true } else { false } }
     }
 
+    /// 書類から今までに読めた値
+    var proposal: DocumentProposal {
+        DocumentProposal(
+            entries.compactMap { entry in
+                entry.reading.facts.map {
+                    DocumentProposal.Source(kind: entry.kind, facts: $0, title: entry.reading.title)
+                }
+            })
+    }
+
+    /// まだ値が増えるかもしれないか
+    var isReading: Bool {
+        isSuggesting
+            || entries.contains {
+                switch ($0.state, $0.reading) {
+                case (.failed, _): false
+                case (_, .waiting): true
+                default: false
+                }
+            }
+    }
+
+    /// 種類を選び直す
+    func choose(kind: DocumentKind?, for id: Entry.ID) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        entries[index].chosenKind = .some(kind)
+    }
+
     /// 取得を待って 1 つが止まっても、ほかは読めるようにする
     func load() async {
         await withTaskGroup(of: Void.self) { group in
-            for _ in 0..<4 { group.addTask { await self.loadRemaining() } }
+            for _ in 0..<4 {
+                group.addTask {
+                    await self.loadRemaining()
+                    await self.suggestTitle()
+                }
+            }
         }
     }
 
@@ -85,6 +158,32 @@ final class DocumentImport {
                 case .failure(let error):
                     .failed(error as? DocumentProblem ?? .other(error.localizedDescription))
                 }
+            if case .success(let found) = result { await readValues(from: found.data, for: entry.id) }
+        }
+    }
+
+    private func readValues(from data: Data, for id: Entry.ID) async {
+        let text = try? await extract(data)
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        entries[index].reading =
+            text.map { .read($0, DocumentFacts(lines: $0.lines), title: nil) } ?? .unreadable
+    }
+
+    /// いちばん優先する書類から件名の案を作る。作れなければ、次の書類で試す
+    ///
+    /// 内蔵モデルは 1 つに数秒かかるので、使わない案は作らない。
+    private func suggestTitle() async {
+        guard !isSuggesting else { return }
+        isSuggesting = true
+        defer { isSuggesting = false }
+        while !Task.isCancelled {
+            let read = entries.filter { $0.reading.facts != nil }
+            let next = DocumentProposal.inPriority(read, kind: \.kind)
+                .first { $0.reading.title.map { DocumentProposal.usable($0) != nil } ?? true }
+            guard let next, case .read(let text, let facts, nil) = next.reading else { return }
+            let title = (try? await suggest(text)) ?? ""
+            guard let index = entries.firstIndex(where: { $0.id == next.id }) else { continue }
+            entries[index].reading = .read(text, facts, title: title)
         }
     }
 

@@ -14,6 +14,11 @@ public struct DocumentText: Sendable {
 
     public let lines: [String]
     public let source: Source
+
+    public init(lines: [String], source: Source) {
+        self.lines = lines
+        self.source = source
+    }
 }
 
 public enum DocumentReadError: Error {
@@ -26,9 +31,9 @@ public enum DocumentReader {
     /// 金額や日付は最初の数ページにあるので、長い書類の全体は読まない
     private static let maxPages = 5
 
-    /// 手元に無ければ、取得を待って長く止まることがある
-    public static func text(of url: URL) async throws -> DocumentText {
-        guard let document = PDFDocument(url: url), !document.isLocked else {
+    /// ファイルの取得は長く止まることがあるので、ここでは行わない。読んだ中身を受け取る
+    public static func text(of data: Data) async throws -> DocumentText {
+        guard let document = PDFDocument(data: data), !document.isLocked else {
             throw DocumentReadError.unreadable
         }
         let pages = (0..<min(document.pageCount, maxPages)).compactMap { document.page(at: $0) }

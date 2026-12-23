@@ -1,3 +1,4 @@
+import BudgetBridgeCore
 import PDFKit
 import SwiftUI
 
@@ -11,8 +12,10 @@ struct DocumentPane: View {
                 ForEach(documents.entries) { entry in
                     HStack {
                         icon(for: entry)
-                        Text(entry.name).lineLimit(1).truncationMode(.middle)
+                        Text(entry.copyName).lineLimit(1).truncationMode(.middle)
+                            .help("案件に入れる写しの名前")
                         Spacer()
+                        if case .ready = entry.state, !entry.isKindInName { kindPicker(for: entry) }
                         if documents.entries.count > 1 {
                             Button("「\(entry.name)」を外す", systemImage: "xmark.circle.fill") {
                                 documents.remove(entry.id)
@@ -27,6 +30,18 @@ struct DocumentPane: View {
             Divider()
             preview.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    private func kindPicker(for entry: DocumentImport.Entry) -> some View {
+        Picker(
+            "「\(entry.name)」の種類",
+            selection: Binding(get: { entry.kind }, set: { documents.choose(kind: $0, for: entry.id) })
+        ) {
+            Text("種類なし").tag(DocumentKind?.none)
+            ForEach(DocumentKind.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
+        }
+        .labelsHidden().controlSize(.small).fixedSize()
+        .help("書類の種類。写しの名前の始めに付く")
     }
 
     @ViewBuilder private func icon(for entry: DocumentImport.Entry) -> some View {

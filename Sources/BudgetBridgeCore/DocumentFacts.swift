@@ -29,23 +29,52 @@ public enum DocumentKind: String, CaseIterable, Sendable {
 
 /// 書類の文字から、規則で見つけた候補。確からしい順に並べる
 public struct DocumentFacts: Hashable, Sendable {
+    /// 日付と、それが何の日かを表す言葉
+    public struct DatedLabel: Hashable, Sendable {
+        public let date: CalendarDate
+        /// すぐ前に書かれた「支払日」など。日付の意味が分かる言葉が無ければ `nil`
+        public let label: String?
+    }
+
     /// 円の金額
     public let amounts: [Int]
-    public let dates: [CalendarDate]
+    public let foreignAmounts: [ForeignAmount]
+    public let datedLabels: [DatedLabel]
+    /// 案件の日付とみてよい、ただ 1 つの日付。決めきれなければ `nil`
+    public let decisiveDate: CalendarDate?
     public let kind: DocumentKind?
+
+    public var dates: [CalendarDate] { datedLabels.map(\.date) }
 
     /// - Parameter lines: 上から順の行。左右に並んだ文字は 1 行にまとめておく
     public init(lines: [String]) {
         let lines = lines.map(NameText.canonical).filter { !$0.isEmpty }
+        let foreign = Self.ranked(
+            in: lines, values: Self.foreign, score: Self.amountScore, isBefore: { $0.value > $1.value })
+        foreignAmounts = foreign.map(\.value)
+        // 外貨の書類では、単位の無い数を円とみなさない
         amounts = Self.ranked(
-            in: lines, values: Self.yen, score: Self.amountScore, isBefore: { $0 > $1 })
-        dates = Self.ranked(in: lines, values: Self.dates, score: Self.dateScore, isBefore: nil)
+            in: lines, values: { Self.yen(in: $0, allowsBare: foreign.isEmpty) }, score: Self.amountScore,
+            isBefore: { $0 > $1 }
+        ).map(\.value)
+        let dates = Self.ranked(in: lines, values: Self.dates, score: Self.dateScore, isBefore: nil)
+        datedLabels = dates.map { DatedLabel(date: $0.value, label: $0.label) }
+        let strongest = dates.filter { $0.score == dates.first?.score }
+        decisiveDate =
+            strongest.count == 1 && strongest[0].score >= Self.meaningful ? strongest[0].value : nil
         kind = Self.kind(in: lines)
     }
 
     private struct Found<Value> {
         let value: Value
         let range: Range<String.Index>
+    }
+
+    private struct Ranked<Value> {
+        let value: Value
+        let score: Int
+        /// 確からしさを決めた言葉
+        let label: String?
     }
 
     /// 値のすぐ前にある言葉で、確からしさを決める。
@@ -56,44 +85,94 @@ public struct DocumentFacts: Hashable, Sendable {
     private static func ranked<Value: Hashable>(
         in lines: [String], values: (String) -> [Found<Value>], score: (String) -> Int?,
         isBefore: ((Value, Value) -> Bool)?
-    ) -> [Value] {
-        var best: [Value: (score: Int, order: Int)] = [:]
-        var pending: (score: Int, line: Int)?
+    ) -> [Ranked<Value>] {
+        var best: [Value: (score: Int, order: Int, label: String?)] = [:]
+        var pending: (score: Int, line: Int, text: Substring)?
         for (index, line) in lines.enumerated() {
             var start = line.startIndex
             for found in values(line) {
-                var points = score(compact(line[start..<found.range.lowerBound]))
-                if points == nil, let label = pending, index - label.line <= 2 { points = label.score }
+                var text = line[start..<found.range.lowerBound]
+                var points = score(compact(text))
+                if points == nil, let label = pending, index - label.line <= 2 {
+                    (points, text) = (label.score, label.text)
+                }
                 pending = nil
                 start = found.range.upperBound
-                let new = (score: points ?? unlabeled, order: best[found.value]?.order ?? best.count)
+                let new = (
+                    score: points ?? unlabeled, order: best[found.value]?.order ?? best.count,
+                    label: points.map { words(in: text, scoring: $0, by: score) }
+                )
                 if new.score > best[found.value]?.score ?? -1 { best[found.value] = new }
             }
-            if let label = score(compact(line[start...])) { pending = (label, index) }
+            if let label = score(compact(line[start...])) { pending = (label, index, line[start...]) }
         }
         return best.sorted { lhs, rhs in
             if lhs.value.score != rhs.value.score { return lhs.value.score > rhs.value.score }
             return isBefore?(lhs.key, rhs.key) ?? (lhs.value.order < rhs.value.order)
-        }.map(\.key)
+        }.map { Ranked(value: $0.key, score: $0.value.score, label: $0.value.label) }
+    }
+
+    /// `請求番号 0001 請求日:` なら `請求日`。同じ確からしさになる、後ろのいちばん短い言葉
+    private static func words(in text: Substring, scoring points: Int, by score: (String) -> Int?) -> String {
+        let words = text.split(whereSeparator: \.isWhitespace)
+        let start = words.indices.last { score(compact(words[$0...].joined())) == points } ?? 0
+        let edges = CharacterSet.punctuationCharacters.union(.whitespaces)
+        return words[start...].joined(separator: " ").trimmingCharacters(in: edges)
     }
 
     private static let unlabeled = 20
+    /// 「日付」や「請求日」のような、案件の日付とみてよい言葉の確からしさ
+    private static let meaningful = 60
 
     // MARK: 金額
 
-    private static func yen(in line: String) -> [Found<Int>] {
+    /// - Parameter allowsBare: `12,800` のような、単位の無い数も読むか
+    private static func yen(in line: String, allowsBare: Bool) -> [Found<Int>] {
         // 文字認識では `¥` が `\` になることがある
         let pattern =
-            /(?:[¥\\]|JPY) ?(?<a>[0-9]{1,3}(?:, ?[0-9]{3})+|[0-9]+)|(?<b>[0-9]{1,3}(?:, ?[0-9]{3})+|[0-9]+) ?(?:円|JPY)|(?<c>[0-9]{1,3}(?:,[0-9]{3})+)/
+            /(?:[¥\\]|JPY) ?(?<a>[0-9]{1,3}(?:, ?[0-9]{3})+|[0-9]+)|(?<b>[0-9]{1,3}(?:, ?[0-9]{3})+|[0-9]+) ?(?:円|JPY)|(?<c>[0-9]{1,3}(?:,[0-9]{3})+)(?![0-9]|[.,][0-9])/
         return line.matches(of: pattern).compactMap { match in
-            let before = line[..<match.range.lowerBound].last { !$0.isWhitespace }
-            // 値引きや返金は、払った金額ではない
-            guard !["-", "▲", "△", "−"].contains(before),
-                let digits = match.output.a ?? match.output.b ?? match.output.c,
+            guard !isNegative(at: match.range, in: line),
+                let digits = match.output.a ?? match.output.b ?? (allowsBare ? match.output.c : nil),
                 let value = Int(digits.filter(\.isDigit)), value > 0
             else { return nil }
             return Found(value: value, range: match.range)
         }
+    }
+
+    /// `$120` `US$120` `120.50 USD` `USD 120` を読む。`HK$` のような、米ドルではない `$` は読まない
+    private static func foreign(in line: String) -> [Found<ForeignAmount>] {
+        // 通貨は ForeignAmount が読めるもの。`TEL 120 USD` の `TEL` を通貨の位置に取らないよう、列挙する
+        let marked =
+            /(?<mark>US\$|[$€£]|USD|EUR|GBP|AUD|CAD|CHF|CNY|HKD|KRW|SGD|TWD) ?(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?)(?![0-9]|[.,][0-9])/
+        let followed =
+            /(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?) ?(?<unit>USD|EUR|GBP|AUD|CAD|CHF|CNY|HKD|KRW|SGD|TWD|ドル|ユーロ|ポンド)(?![A-Za-z])/
+        var found: [Found<ForeignAmount>] = []
+        func add(_ text: String, at range: Range<String.Index>) {
+            guard !isNegative(at: range, in: line), let value = ForeignAmount(text: text), value.value > 0,
+                !found.contains(where: { $0.range.overlaps(range) })
+            else { return }
+            found.append(Found(value: value, range: range))
+        }
+        for match in line.matches(of: marked) {
+            guard line[..<match.range.lowerBound].last?.isLetter != true else { continue }
+            let isSymbol = match.mark.count == 1 || match.mark == "US$"
+            add(
+                isSymbol ? "\(match.mark.suffix(1))\(match.number)" : "\(match.number)\(match.mark)",
+                at: match.range)
+        }
+        for match in line.matches(of: followed) {
+            // `1.234,56 EUR` の `56 EUR` だけを読まない
+            let before = line[..<match.range.lowerBound].last
+            guard before != ".", before != ",", before?.isDigit != true else { continue }
+            add("\(match.number)\(match.unit)", at: match.range)
+        }
+        return found.sorted { $0.range.lowerBound < $1.range.lowerBound }
+    }
+
+    /// 値引きや返金は、払った金額ではない
+    private static func isNegative(at range: Range<String.Index>, in line: String) -> Bool {
+        ["-", "▲", "△", "−"].contains(line[..<range.lowerBound].last { !$0.isWhitespace })
     }
 
     private static func amountScore(_ label: String) -> Int? {

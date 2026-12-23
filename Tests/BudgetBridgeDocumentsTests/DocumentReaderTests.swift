@@ -60,7 +60,8 @@ import Testing
 
     @Test("文字の入った PDF も、画像の PDF も、同じ金額と日付が読める", arguments: [false, true])
     func read(asImage: Bool) async throws {
-        let text = try await DocumentReader.text(of: pdf(Self.lines, asImage: asImage))
+        let text = try await DocumentReader.text(
+            of: Data(contentsOf: pdf(Self.lines, asImage: asImage)))
         #expect(text.source == (asImage ? .recognized : .embedded))
         let facts = DocumentFacts(lines: text.lines)
         #expect(facts.amounts.first == 14080, "読めた文字: \(text.lines)")
@@ -74,8 +75,8 @@ import Testing
         let locked = try pdf(Self.lines, password: "dummy")
         let broken = folder.appending(path: "壊れた.pdf")
         try Data("PDF ではない".utf8).write(to: broken)
-        for url in [locked, broken, folder.appending(path: "無い.pdf")] {
-            await #expect(throws: DocumentReadError.self) { try await DocumentReader.text(of: url) }
+        for data in [try Data(contentsOf: locked), try Data(contentsOf: broken), Data()] {
+            await #expect(throws: DocumentReadError.self) { try await DocumentReader.text(of: data) }
         }
     }
 
