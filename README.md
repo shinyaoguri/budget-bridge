@@ -58,7 +58,7 @@ swift run -c release measure-documents <管理しているフォルダ>
 | [Sources/BudgetBridgeCore/](Sources/BudgetBridgeCore/) | 名前とメモの解釈、計算 |
 | [Sources/BudgetBridgeFiles/](Sources/BudgetBridgeFiles/) | 実際のフォルダの読み取りと変更 |
 | [Sources/BudgetBridge/](Sources/BudgetBridge/) | 画面 |
-| [Sources/BudgetBridgeDocuments/](Sources/BudgetBridgeDocuments/) | PDF の文字の読み取りと件名の案 (実験中。アプリにはまだ入れていない) |
+| [Sources/BudgetBridgeDocuments/](Sources/BudgetBridgeDocuments/) | PDF の文字の読み取りと件名の案 |
 | [Sources/MeasureDocuments/](Sources/MeasureDocuments/) | 読み取りの精度を測るコマンド |
 | [Resources/AppIcon.icon](Resources/AppIcon.icon) | アプリのアイコン。Xcode に付属する Icon Composer で開いて直す |
 | [docs/folder-format.md](docs/folder-format.md) | 置き方・名前・メモの規則の正本 |
