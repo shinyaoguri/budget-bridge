@@ -26,13 +26,14 @@ struct NewBudgetView: View {
                     TextField("まとまり", text: $new.period, prompt: Text("例: 2026年度")).onSubmit(create)
                 }
                 Section {
-                    TextEditor(text: $new.stages).font(.body).frame(height: 180)
+                    TextEditor(text: $new.stages).font(.body).frame(height: 155)
                 } header: {
                     Text("段階 (1 行に 1 つ)")
                 } footer: {
                     Text("番号が意味を決めます。10〜19 は検討中、20〜79 は手続き中、80〜89 は完了、90〜99 は見送りです。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+                inheritance
             }
             .formStyle(.grouped)
             .disabled(isCreating)
@@ -57,14 +58,38 @@ struct NewBudgetView: View {
             }
             .padding(16)
         }
-        .frame(width: 480, height: 640)
+        .frame(width: 480, height: 720)
         .onChange(of: [new.name, new.amount, new.period, new.stages]) { failure = nil }
+        .onChange(of: new.inheritsRules) { failure = nil }
+    }
+
+    /// まねた予算から、残額から引く段階の設定を引き継ぐか
+    @ViewBuilder private var inheritance: some View {
+        let ledger = store.ledger ?? Ledger()
+        let rules = new.rulesToInherit(in: ledger)
+        if let model = new.model, new.isMissingRules(in: ledger) {
+            Section("残額から引く段階") {
+                Label(
+                    "「\(model.description)」の設定を読めていないので、引き継げません。このまま作ると、番号の既定で計算します",
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .foregroundStyle(.orange)
+            }
+        } else if let model = new.model, !rules.isEmpty {
+            Section("残額から引く段階") {
+                Toggle(isOn: $new.inheritsRules) {
+                    Text("「\(model.description)」の設定を引き継ぐ")
+                    Text(rules.map(\.summary).joined(separator: "、"))
+                }
+            }
+        }
     }
 
     @ViewBuilder private var result: some View {
         switch plan {
         case .success(let plan):
-            Text("\(plan.budget.description) の中に、段階 \(plan.stages.count) 個").textSelection(.enabled)
+            let file = plan.rules.text.isEmpty ? "" : "と「\(BalanceRules.fileName)」"
+            Text("\(plan.budget.description) の中に、段階 \(plan.stages.count) 個\(file)").textSelection(.enabled)
         case .failure(let problem) where problem.isUnfilled:
             // まだ入れていないだけなので、間違いのようには見せない
             Text(problem.message).foregroundStyle(.secondary)

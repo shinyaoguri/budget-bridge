@@ -422,8 +422,8 @@ struct FolderChange: Sendable {
     var memo: Data?
     /// 案件を作るときに、写しを入れる書類
     var documents: [SourceDocument] = []
-    /// 予算を作るときに、中に入れるフォルダ
-    var contents: [FolderNode] = []
+    /// 予算を作るときに、中に入れるフォルダと設定のファイル
+    var contents: [NewItem] = []
     /// 残額から引くかどうかを決める段階
     var rule: RuleChange?
 
@@ -492,7 +492,10 @@ extension LedgerStore {
             return nil
         }
         var path = plan.budget
-        var contents = plan.stages
+        var contents = plan.stages.map { NewItem.folder($0.name) }
+        if !plan.rules.text.isEmpty {
+            contents.append(.file(BalanceRules.fileName, Data(plan.rules.text.utf8)))
+        }
         if urls[path.parent] == nil {
             contents = [.folder(path.name ?? "", contents)]
             path = path.parent

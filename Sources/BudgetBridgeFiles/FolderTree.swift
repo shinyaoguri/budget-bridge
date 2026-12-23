@@ -2,12 +2,26 @@ import BudgetBridgeCore
 import CryptoKit
 import Foundation
 
+/// これから作るフォルダか、中身の決まったファイル
+public enum NewItem: Hashable, Sendable {
+    /// 名前は、画面に出るもの
+    case folder(String, [NewItem] = [])
+    case file(String, Data)
+
+    fileprivate func url(in folder: URL) -> URL {
+        switch self {
+        case .folder(let name, _): FolderWriter.child(of: folder, named: name)
+        case .file(let name, _): folder.appending(component: name, directoryHint: .notDirectory)
+        }
+    }
+}
+
 /// 中身の決まったフォルダを、まとめて作る・取り消す
 extension FolderWriter {
-    /// 中に入れるフォルダごと作る。同じ名前があれば、何も変えずに失敗する
+    /// 中に入れるフォルダとファイルごと作る。同じ名前があれば、何も変えずに失敗する
     ///
     /// 別の場所で組み立て、改名 1 回で置く。途中で失敗しても、一部だけができて残ることはない。
-    public static func create(_ folder: URL, containing children: [FolderNode]) throws(FolderWriteError) {
+    public static func create(_ folder: URL, containing children: [NewItem]) throws(FolderWriteError) {
         try coordinate(folder, options: []) { folder in
             do {
                 try withTemporaryFolder(near: folder.deletingLastPathComponent()) { temporary in
@@ -23,7 +37,7 @@ extension FolderWriter {
 
     /// 作ったフォルダを、中身が作ったときのままなら、ゴミ箱へ移す
     public static func discard(
-        _ folder: URL, containing children: [FolderNode],
+        _ folder: URL, containing children: [NewItem],
         trash: (URL) throws -> Void = moveToTrash
     ) throws(FolderWriteError) {
         try discard(folder, trash: trash) { try holds($0, exactly: children) }
@@ -58,17 +72,26 @@ extension FolderWriter {
         try FileManager.default.trashItem(at: url, resultingItemURL: nil)
     }
 
-    private static func build(_ children: [FolderNode], in folder: URL) throws {
+    private static func build(_ children: [NewItem], in folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-        for node in children { try build(node.folders, in: child(of: folder, named: node.name)) }
+        for item in children {
+            let url = item.url(in: folder)
+            switch item {
+            case .folder(_, let children): try build(children, in: url)
+            case .file(_, let data): try data.write(to: url, options: .withoutOverwriting)
+            }
+        }
     }
 
-    /// 決まったフォルダだけがあり、ほかに何も無いか
-    private static func holds(_ folder: URL, exactly children: [FolderNode]) throws -> Bool {
+    /// 決まったフォルダとファイルだけがあり、ほかに何も無いか
+    private static func holds(_ folder: URL, exactly children: [NewItem]) throws -> Bool {
         guard try count(in: folder) == children.count else { return false }
-        return try children.allSatisfy { node in
-            let url = child(of: folder, named: node.name)
-            return try type(of: url) == S_IFDIR && holds(url, exactly: node.folders)
+        return try children.allSatisfy { item in
+            let url = item.url(in: folder)
+            return switch item {
+            case .folder(_, let children): try type(of: url) == S_IFDIR && holds(url, exactly: children)
+            case .file(_, let data): try type(of: url) == S_IFREG && Data(contentsOf: url) == data
+            }
         }
     }
 

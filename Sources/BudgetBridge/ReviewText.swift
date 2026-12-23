@@ -54,6 +54,10 @@ extension BalanceRules.Problem {
     }
 }
 
+extension StageRule {
+    var summary: String { "\(name)は\(deducts ? "引く" : "引かない")" }
+}
+
 extension Ledger {
     static let unreadRulesMessage = "読めていないので、番号の既定で計算しています"
 
