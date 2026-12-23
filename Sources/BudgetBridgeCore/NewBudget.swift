@@ -10,6 +10,10 @@ public struct NewBudget: Identifiable, Sendable {
     public var amount = ""
     /// 1 行に 1 つ
     public var stages: String
+    /// 段階の並びをまねた予算。標準の段階にしたなら `nil`
+    public let model: FolderPath?
+    /// まねた予算の、残額から引く段階の設定も入れる
+    public var inheritsRules = true
 
     public static let standardStages = [
         "10_検討中", "15_見積中", "20_発注済", "30_受取済", "40_印刷済", "50_カード処理待", "60_事務提出済",
@@ -28,6 +32,28 @@ public struct NewBudget: Identifiable, Sendable {
             .sorted { ($0.stage.number, $0.stage.name) < ($1.stage.number, $1.stage.name) }
         let isUsable = own.count >= 2 && own.contains { $0.stage.phase == .completed }
         stages = (isUsable ? own.compactMap(\.path.name) : Self.standardStages).joined(separator: "\n")
+        self.model = isUsable ? model?.path : nil
+    }
+
+    /// まねた予算の設定のうち、今の段階の並びで、番号の既定と違うもの。番号の順
+    ///
+    /// 読み直すと変わるので、覚えずに毎回求める。
+    public func rulesToInherit(in ledger: Ledger) -> [StageRule] {
+        guard let rules = ledger.budgets.first(where: { $0.path == model })?.rules else { return [] }
+        let stages = stageNames.compactMap(Stage.init(folderName:))
+            .sorted { ($0.number, $0.name) < ($1.number, $1.name) }
+        var seen: Set<String> = []
+        return stages.filter { seen.insert($0.name).inserted }.compactMap { stage in
+            rules[stage.name].flatMap { stages.ruleToWrite($0, for: stage.name) }
+                .map { StageRule(name: stage.name, deducts: $0, isChanged: true) }
+        }
+    }
+
+    /// まねた予算の設定を読めていないので、引き継ぐものがあるか分からない
+    public func isMissingRules(in ledger: Ledger) -> Bool {
+        guard let model else { return false }
+        return !ledger.budgets.contains { $0.path == model }
+            || ledger.unread.contains(model.appending(BalanceRules.fileName))
     }
 
     /// 作るフォルダ
@@ -36,6 +62,8 @@ public struct NewBudget: Identifiable, Sendable {
         public let budget: FolderPath
         /// 予算の中に作る段階
         public let stages: [FolderNode]
+        /// `残額の計算.txt` の内容。書くことが無ければ空で、ファイルも作らない
+        public let rules: BalanceRules
     }
 
     /// 作るフォルダを決める。
@@ -65,7 +93,11 @@ public struct NewBudget: Identifiable, Sendable {
         }
         guard !excluded.contains(where: path.isInside) else { throw .excluded }
 
-        let plan = Plan(budget: path, stages: stages.map { .folder($0) })
+        var rules = BalanceRules()
+        for rule in inheritsRules ? rulesToInherit(in: ledger) : [] {
+            guard rules.set(rule.deducts, for: rule.name) else { throw .misread }
+        }
+        let plan = Plan(budget: path, stages: stages.map { .folder($0) }, rules: rules)
         var node = FolderNode.folder(folderName, plan.stages)
         if !period.isEmpty { node = .folder(period, [node]) }
         let reading = Ledger.read(root: .folder(rootName, [node]), excluded: Set(excluded))
@@ -82,9 +114,13 @@ public struct NewBudget: Identifiable, Sendable {
         return read
     }
 
-    private func readStages() throws(NewBudgetProblem) -> [String] {
-        let names = stages.split(whereSeparator: \.isNewline)
+    private var stageNames: [String] {
+        stages.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    private func readStages() throws(NewBudgetProblem) -> [String] {
+        let names = stageNames
         var seen: Set<String> = []
         var phases: Set<Stage.Phase> = []
         for name in names {

@@ -99,6 +99,87 @@ import Testing
         #expect(try names("2026年度/科研費B_10万円/10_検討中") == ["電球_500円"])
     }
 
+    /// 残額から引く段階を変えた予算を、ルートの下に置く
+    private func makeModel(in period: String) throws {
+        let model = root.appending(path: "\(period)/科研費B_10万円")
+        for stage in ["15_見積中", "80_完了"] {
+            try FileManager.default.createDirectory(
+                at: model.appending(path: stage), withIntermediateDirectories: true)
+        }
+        try Data("見積中: 引く\n\n去年の控え".utf8).write(to: model.appending(path: "残額の計算.txt"))
+    }
+
+    @Test("まねた予算の設定も一緒に入り、1 回で取り消せて、やり直せる", arguments: ["2025年度", "2026年度"])
+    func inheritRules(period: String) async throws {
+        try makeModel(in: period)
+        let store = try await store()
+        #expect(await store.create(try newBudget(store)) == Self.a)
+        try await wait { budgets(store).count == 2 }
+        let expected: Set = ["15_見積中", "80_完了", "残額の計算.txt"]
+        #expect(try names("2026年度/科研費A_10万円") == expected)
+        let budget = try #require(store.ledger?.budgets.first { $0.path == Self.a })
+        #expect(budget.stageRules.filter(\.isChanged).map(\.summary) == ["見積中は引く"])
+        #expect(store.ledger?.reviews.isEmpty == true)
+
+        undoManager.undo()
+        try await wait { budgets(store).count == 1 }
+        #expect(try names() == [period])
+        #expect(try names("\(period)/科研費B_10万円") == expected)
+        undoManager.redo()
+        try await wait { budgets(store).count == 2 }
+        #expect(try names("2026年度/科研費A_10万円") == expected)
+    }
+
+    @Test("引き継ぐのをやめたら、設定のファイルを作らない")
+    func withoutRules() async throws {
+        try makeModel(in: "2025年度")
+        let store = try await store()
+        var new = try newBudget(store)
+        new.inheritsRules = false
+        #expect(await store.create(new) == Self.a)
+        #expect(try names("2026年度/科研費A_10万円") == ["15_見積中", "80_完了"])
+    }
+
+    @Test("作った後に設定のファイルが書き換えられていれば、取り消さずに残して知らせる")
+    func undoWithEditedRules() async throws {
+        try makeModel(in: "2025年度")
+        let store = try await store()
+        _ = await store.create(try newBudget(store))
+        try await wait { budgets(store).count == 2 }
+        let file = root.appending(path: "2026年度/科研費A_10万円/残額の計算.txt")
+        let edited = try Data(contentsOf: file) + Data("控え".utf8)
+        try edited.write(to: file)
+        undoManager.undo()
+        try await wait { store.problem != nil }
+        #expect(store.problem == FolderWriteError.notEmpty.message(for: .discardBudget))
+        #expect(try Data(contentsOf: file) == edited)
+    }
+
+    @Test("作った後に変えた設定を取り消せば、作成も取り消せる")
+    func undoRuleChangeThenCreation() async throws {
+        try makeModel(in: "2025年度")
+        let store = try await store()
+        // 作成と設定の変更を、別々に取り消せるようにする
+        undoManager.groupsByEvent = false
+        undoManager.beginUndoGrouping()
+        _ = await store.create(try newBudget(store))
+        undoManager.endUndoGrouping()
+        try await wait { budgets(store).count == 2 }
+        let file = root.appending(path: "2026年度/科研費A_10万円/残額の計算.txt")
+        let original = try Data(contentsOf: file)
+        let budget = try #require(store.ledger?.budgets.first { $0.path == Self.a })
+        undoManager.beginUndoGrouping()
+        #expect(await store.setDeducts(false, stage: "完了", in: budget))
+        undoManager.endUndoGrouping()
+        #expect(try Data(contentsOf: file) != original)
+
+        undoManager.undo()
+        try await wait { (try? Data(contentsOf: file)) == original }
+        undoManager.undo()
+        try await wait { budgets(store).count == 1 }
+        #expect(try names() == ["2025年度"])
+    }
+
     @Test("作った後に案件が入っていれば、取り消さずに残して知らせる")
     func undoWithCase() async throws {
         let store = try await store()

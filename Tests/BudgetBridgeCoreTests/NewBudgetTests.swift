@@ -107,6 +107,78 @@ import Testing
         #expect(NewBudget(in: ledger, today: Self.december).period == "")
     }
 
+    /// 設定のある予算 1 つだけの台帳
+    private func ledger(rules: String, unread: Bool = false, stages: [String] = Self.stages) -> Ledger {
+        let path = FolderPath(["A_10万円"])
+        return Ledger.read(
+            root: .folder("研究費", [.folder("A_10万円", stages.map { .folder($0) })]),
+            rules: unread ? [:] : [path: BalanceRules(text: rules)], unreadRules: unread ? [path] : [])
+    }
+
+    private static let stages = ["10_検討中", "15_見積中", "20_発注済", "80_完了"]
+
+    private func like(_ ledger: Ledger, stages: String? = nil) -> NewBudget {
+        var new = NewBudget(in: ledger, today: Self.december)
+        new.name = "B"
+        if let stages { new.stages = stages }
+        return new
+    }
+
+    @Test("まねた予算の、残額から引く段階の設定を引き継ぐ。その予算の控えは写さない")
+    func inheritRules() throws {
+        let ledger = ledger(rules: "完了: 引かない\n担当: 山田\n見積中: 引く\n\n年度末に見直す。")
+        var new = like(ledger)
+        #expect(
+            new.rulesToInherit(in: ledger) == [
+                StageRule(name: "見積中", deducts: true, isChanged: true),
+                StageRule(name: "完了", deducts: false, isChanged: true),
+            ])
+        let rules = try new.plan(in: ledger, rootName: "研究費").rules
+        #expect(rules.text.hasPrefix("見積中: 引く\n完了: 引かない\n\n"))
+        #expect(!rules.text.contains("山田") && !rules.text.contains("年度末"))
+        #expect(BalanceRules(text: rules.text)["見積中"] == true)
+
+        new.inheritsRules = false
+        #expect(try new.plan(in: ledger, rootName: "研究費").rules.text.isEmpty)
+        // やめても、何を引き継げるかは分かる
+        #expect(new.rulesToInherit(in: ledger).count == 2)
+    }
+
+    @Test(
+        "新しい予算に無い段階と、番号の既定と同じになる段階の設定は書かない",
+        arguments: [
+            ("10_検討中\n80_完了", ""), ("15_見積\n80_完了", ""), ("25_見積中\n80_完了", ""),
+            ("18_見積中\n80_完了", "見積中"), ("15_見積中\n25_見積中\n80_完了", "見積中"),
+        ])
+    func onlyOwnStages(stages: String, expected: String) throws {
+        let ledger = ledger(rules: "見積中: 引く\n受取済: 引かない")
+        let new = like(ledger, stages: stages)
+        #expect(new.rulesToInherit(in: ledger).map(\.name).joined() == expected)
+        #expect(try new.plan(in: ledger, rootName: "研究費").rules.text.isEmpty == expected.isEmpty)
+    }
+
+    @Test("標準の段階にしたときと、設定が無いときは、引き継がない")
+    func nothingToInherit() {
+        let unusable = ledger(rules: "検討中: 引く", stages: ["10_検討中", "20_発注済"])
+        #expect(like(unusable).model == nil)
+        #expect(like(unusable).rulesToInherit(in: unusable).isEmpty)
+        #expect(!like(unusable).isMissingRules(in: unusable))
+        let plain = ledger(rules: "発注済: 引く\n見積中: たぶん")
+        #expect(like(plain).rulesToInherit(in: plain).isEmpty)
+        #expect(!like(plain).isMissingRules(in: plain))
+    }
+
+    @Test("まねた予算の設定を読めていなければ、そうと分かり、読めたら引き継ぐ")
+    func unreadRules() {
+        let unread = ledger(rules: "", unread: true)
+        let new = like(unread)
+        #expect(new.isMissingRules(in: unread))
+        #expect(new.isMissingRules(in: Ledger()))
+        let read = ledger(rules: "見積中: 引く")
+        #expect(!new.isMissingRules(in: read))
+        #expect(new.rulesToInherit(in: read).map(\.name) == ["見積中"])
+    }
+
     @Test(
         "入力したとおりに読まれない名前は断る",
         arguments: [
