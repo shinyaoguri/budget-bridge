@@ -6,6 +6,10 @@
 	<string>ja</string>
 	<key>CFBundleExecutable</key>
 	<string>BudgetBridge</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.shinyaoguri.BudgetBridge</string>
 	<key>CFBundleName</key>
