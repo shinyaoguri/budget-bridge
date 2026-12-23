@@ -1,0 +1,119 @@
+import AppKit
+import BudgetBridgeCore
+import SwiftUI
+
+/// まとまりを打つ欄。押すと、すでにあるまとまりの一覧が開く。
+///
+/// 標準の `textInputSuggestions` は使わない。一覧から Return で選ぶと `onSubmit` まで動いて予算ができ、
+/// 開いたまま打ち直した名前が、前に選んだ行で置き換わることがある。
+struct PeriodField: View {
+    @Binding var period: String
+    @Binding var list: PeriodList
+    let choices: [PeriodList.Choice]
+    let submit: () -> Void
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        LabeledContent("まとまり") {
+            HStack(spacing: 6) {
+                TextField("まとまり", text: typed, prompt: Text("例: 2026年度"))
+                    .labelsHidden()
+                    .multilineTextAlignment(.trailing)
+                    .focused($isFocused)
+                    .onSubmit(submit)
+                    .onKeyPress(.downArrow) { handle { list.move(by: 1, in: choices) } }
+                    .onKeyPress(.upArrow) { handle { list.move(by: -1, in: choices) } }
+                    .onKeyPress(.escape) { list.isOpen ? handle { list.close() } : .ignored }
+                    .onKeyPress(.return) { list.highlighted == nil ? .ignored : handle(choose) }
+                Button("まとまりの一覧", systemImage: "chevron.down") {
+                    isFocused = true
+                    list.open()
+                }
+                .labelStyle(.iconOnly).buttonStyle(.borderless)
+            }
+        }
+        .onChange(of: isFocused) { isFocused ? list.open() : list.close() }
+    }
+
+    /// 打ったときだけ一覧を開き直す。一覧から選んだときは `period` が直接変わる
+    private var typed: Binding<String> {
+        Binding {
+            period
+        } set: {
+            guard $0 != period else { return }
+            period = $0
+            list.typed()
+        }
+    }
+
+    private func choose() {
+        if let choice = list.confirm() { period = choice.name }
+    }
+
+    /// 日本語の変換中のキーは、変換の候補を選ぶためのもの
+    private func handle(_ action: () -> Void) -> KeyPress.Result {
+        if let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.hasMarkedText() {
+            return .ignored
+        }
+        action()
+        return .handled
+    }
+}
+
+/// 欄の下に重ねる一覧
+struct PeriodListView: View {
+    let choices: [PeriodList.Choice]
+    let current: String
+    let highlighted: PeriodList.Choice?
+    let choose: (PeriodList.Choice) -> Void
+    @State private var hovered: PeriodList.Choice?
+
+    private static let rowHeight: CGFloat = 26
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(choices, id: \.self) { choice in
+                        Button {
+                            choose(choice)
+                        } label: {
+                            row(choice)
+                        }
+                        .buttonStyle(.plain)
+                        .onHover { hovered = $0 ? choice : nil }
+                    }
+                }
+            }
+            .onChange(of: highlighted) { if let highlighted { proxy.scrollTo(highlighted) } }
+        }
+        .frame(height: Self.rowHeight * CGFloat(min(choices.count, 6)))
+        .padding(5)
+        .background(.background, in: .rect(cornerRadius: 10))
+        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator) }
+        // まとめてから影を付けないと、文字にも影が付く
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
+    }
+
+    private func row(_ choice: PeriodList.Choice) -> some View {
+        let isActive = (hovered ?? highlighted) == choice
+        return HStack(spacing: 6) {
+            switch choice {
+            case .existing(let name):
+                Image(systemName: "checkmark").opacity(name == current ? 1 : 0)
+                Text(name)
+            case .new(let name):
+                Image(systemName: "plus")
+                Text("「\(name)」を新しく作る")
+            }
+            Spacer(minLength: 0)
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 6)
+        .frame(height: Self.rowHeight)
+        .foregroundStyle(isActive ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .background(isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 6))
+        .contentShape(.rect)
+    }
+}
