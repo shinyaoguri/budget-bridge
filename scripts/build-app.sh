@@ -18,13 +18,25 @@ swift build --configuration release --product BudgetBridge
 bin="$(swift build --configuration release --show-bin-path)/BudgetBridge"
 
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/BudgetBridge"
 # シンボリックリンクを保って写す
 sparkle="$app/Contents/Frameworks/Sparkle.framework"
 ditto .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework "$sparkle"
 # サンドボックスのアプリだけが使う部品
 rm -rf "$sparkle/XPCServices" "$sparkle/Versions/B/XPCServices"
+# 使うのは Assets.car と AppIcon.icns だけ。Info.plist に足す値は Resources/Info.plist に書いてある。
+# パスは絶対で渡す。実際に働く常駐のプロセスが、相対パスを前に呼ばれた場所から探すことがある
+xcrun actool "$PWD/Resources/AppIcon.icon" --compile "$PWD/$app/Contents/Resources" --app-icon AppIcon \
+    --platform macosx --minimum-deployment-target 26.0 --target-device mac \
+    --output-partial-info-plist "$PWD/build/icon-info.plist" --output-format human-readable-text --errors --warnings
+# actool は、名前が合わないとアイコンを作らずに成功で終わる
+for icon in Assets.car AppIcon.icns; do
+    if [[ ! -s "$app/Contents/Resources/$icon" ]]; then
+        echo "アイコンを作れなかった: $icon" >&2
+        exit 1
+    fi
+done
 cp Resources/Info.plist "$app/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$version" "$app/Contents/Info.plist"
