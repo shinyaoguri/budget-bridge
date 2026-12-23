@@ -82,7 +82,17 @@ struct Notices {
         // 一覧を読めていないことは、どの予算を見ていても関わる
         let list = FolderPath([ExclusionList.fileName])
         unread = ledger.unread.filter { $0 == list || $0.isInside(scope) }
-            .map { Row(path: $0, message: $0 == list ? "読めていないので、対象外にしたものも混ざっているかもしれません" : nil) }
+            .map { path in
+                let message: String? =
+                    if path == list {
+                        "読めていないので、対象外にしたものも混ざっているかもしれません"
+                    } else if path.name == BalanceRules.fileName {
+                        Ledger.unreadRulesMessage
+                    } else {
+                        nil
+                    }
+                return Row(path: path, message: message)
+            }
         others = ledger.others.filter { $0.isInside(scope) }
             .map { Row(path: $0, message: nil, action: .exclude) }
         excluded = exclusions.filter { $0.isInside(scope) }

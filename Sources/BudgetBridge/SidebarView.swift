@@ -55,6 +55,7 @@ struct SidebarView: View {
 private struct BudgetRow: View {
     let budget: Budget
     let balance: Balance?
+    @State private var isChoosingStages = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -66,6 +67,13 @@ private struct BudgetRow: View {
                     Text(balance.remaining.yenText)
                         .font(.title3.weight(.semibold)).monospacedDigit()
                         .foregroundStyle(balance.remaining < 0 ? .red : .primary)
+                    Spacer(minLength: 0)
+                    Button("残額から引く段階…", systemImage: "checklist") { isChoosingStages = true }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                        .help("残額から引く段階を選びます")
+                        .popover(isPresented: $isChoosingStages, arrowEdge: .trailing) {
+                            BalanceRulesView(budget: budget)
+                        }
                 }
                 if balance.isIncomplete {
                     Label(
@@ -78,17 +86,26 @@ private struct BudgetRow: View {
                     row("予算", balance.budget)
                     row("確定", balance.settled)
                     row("未確定", balance.pending)
+                    if balance.withheld > 0 { row("引いていない", balance.withheld) }
                     if balance.considering > 0 {
                         row("検討中", balance.considering)
                         row("すべて買うと", balance.remainingIfPurchased)
                     }
                 }
                 .font(.caption).foregroundStyle(.secondary)
+                if budget.stageRules.contains(where: \.isChanged) {
+                    Text("引く段階を既定から変えています").font(.caption).foregroundStyle(.secondary)
+                }
             } else {
                 Text("金額が無いので、残額は計算しません").font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)
+        .contextMenu {
+            if balance != nil {
+                Button("残額から引く段階…", systemImage: "checklist") { isChoosingStages = true }
+            }
+        }
     }
 
     private func row(_ label: String, _ yen: Int) -> some View {
