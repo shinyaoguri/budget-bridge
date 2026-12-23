@@ -14,6 +14,7 @@ extension Review.Reason {
         case .noCompletedStage: "完了 (80 番台) の段階がありません"
         case .singleStage: "段階が 1 つしかなく、段階の並びか決められません"
         case .looseDocument: "書類が、案件のフォルダに入っていません"
+        case .balanceRules(let problems): problems.map(\.message).joined(separator: "。")
         }
     }
 }
@@ -38,15 +39,29 @@ extension Review.Reason {
     var allowsExclusion: Bool {
         switch self {
         case .name, .caseOutsideStage, .stageWithoutNumber, .singleStage: true
-        case .duplicateName, .noBudgetAmount, .missingDate, .noCompletedStage, .looseDocument: false
+        case .duplicateName, .noBudgetAmount, .missingDate, .noCompletedStage, .looseDocument, .balanceRules:
+            false
+        }
+    }
+}
+
+extension BalanceRules.Problem {
+    var message: String {
+        switch self {
+        case .missingStage(let name): "段階「\(name)」が見つかりません。名前が変わったのかもしれません"
+        case .unclear(let name): "段階「\(name)」を引くか引かないか、読み取れません"
         }
     }
 }
 
 extension Ledger {
+    static let unreadRulesMessage = "読めていないので、番号の既定で計算しています"
+
     /// 残額に数えられなかった理由
     func uncountedReason(at path: FolderPath) -> String {
-        if unread.contains(path) { return "まだ中を読めていません (未取得)" }
+        if unread.contains(path) {
+            return path.name == BalanceRules.fileName ? Self.unreadRulesMessage : "まだ中を読めていません (未取得)"
+        }
         let reasons = reviews.filter { $0.path == path }.map(\.reason.message)
         return reasons.isEmpty ? "円の金額がありません" : reasons.joined(separator: "。")
     }
@@ -91,7 +106,11 @@ extension FolderWriteError {
             case .uncreate, .discardBudget: "作成を取り消しませんでした"
             case .exclude: "対象外にしませんでした"
             case .include: "対象に戻しませんでした"
+            case .setRule: "残額から引く段階を変えませんでした"
             }
+        if operation == .setRule, self == .sourceMissing {
+            return "予算のフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
+        }
         if [.exclude, .include].contains(operation), self == .sourceMissing || self == .destinationMissing {
             return "管理するフォルダが見つからないので、\(kept)"
         }
