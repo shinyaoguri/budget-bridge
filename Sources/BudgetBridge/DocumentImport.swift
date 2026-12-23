@@ -60,7 +60,15 @@ final class DocumentImport {
         case none
     }
 
+    /// 書類が 2 つ以上あるときの、案件への分け方
+    enum Grouping {
+        case together, separate
+    }
+
     private(set) var entries: [Entry]
+    private(set) var grouping = Grouping.together
+    /// 1 枚ずつ別の案件にするとき、今が何枚目か。0 から数える
+    private var index = 0
     /// 中身を見せている書類
     var shown: Entry.ID?
     @ObservationIgnored private var started: Set<Entry.ID> = []
@@ -87,10 +95,45 @@ final class DocumentImport {
         shown = entries.first?.id
     }
 
+    /// 今作ろうとしている案件に入れる書類
+    var included: [Entry] { grouping == .together ? entries : [entries[index]] }
+
+    /// 分け方を選べるか。1 枚ずつ進め始めたら、もう変えられない
+    var canRegroup: Bool { entries.count > 1 && index == 0 }
+
+    /// 1 枚ずつ別の案件にするときの、今の枚数と全体。まとめるときは `nil`
+    var position: (number: Int, total: Int)? {
+        grouping == .separate ? (index + 1, entries.count) : nil
+    }
+
+    /// この後に、別の案件にする書類が残っているか
+    var hasNext: Bool { grouping == .separate && index + 1 < entries.count }
+
+    func group(_ grouping: Grouping) {
+        guard canRegroup, grouping != self.grouping else { return }
+        self.grouping = grouping
+        showIncluded()
+    }
+
+    /// 次の書類へ進む
+    ///
+    /// - Returns: 進めたか。残っていなければ `false`
+    func advance() -> Bool {
+        guard hasNext else { return false }
+        index += 1
+        showIncluded()
+        return true
+    }
+
+    private func showIncluded() {
+        shown = included.first?.id
+        Task { await suggestTitle() }
+    }
+
     /// 写しを入れられる書類。まだ読んでいるか、読めないものがあれば `nil`
     var documents: [SourceDocument]? {
         var found: [SourceDocument] = []
-        for entry in entries {
+        for entry in included {
             guard case .ready(var document, _) = entry.state else { return nil }
             document.name = entry.copyDiskName
             found.append(document)
@@ -102,13 +145,13 @@ final class DocumentImport {
     var shownEntry: Entry? { entries.first { $0.id == shown } }
 
     var hasFailure: Bool {
-        entries.contains { if case .failed = $0.state { true } else { false } }
+        included.contains { if case .failed = $0.state { true } else { false } }
     }
 
     /// 書類から今までに読めた値
     var proposal: DocumentProposal {
         DocumentProposal(
-            entries.compactMap { entry in
+            included.compactMap { entry in
                 entry.reading.facts.map {
                     DocumentProposal.Source(kind: entry.kind, facts: $0, title: entry.reading.title)
                 }
@@ -118,7 +161,7 @@ final class DocumentImport {
     /// まだ値が増えるかもしれないか
     var isReading: Bool {
         isSuggesting
-            || entries.contains {
+            || included.contains {
                 switch ($0.state, $0.reading) {
                 case (.failed, _): false
                 case (_, .waiting): true
@@ -146,7 +189,7 @@ final class DocumentImport {
     }
 
     private func loadRemaining() async {
-        while let entry = entries.first(where: { !started.contains($0.id) }) {
+        while !Task.isCancelled, let entry = entries.first(where: { !started.contains($0.id) }) {
             started.insert(entry.id)
             let (read, url) = (read, entry.url)
             let result = await onOwnThread { try read(url) }
@@ -159,6 +202,8 @@ final class DocumentImport {
                     .failed(error as? DocumentProblem ?? .other(error.localizedDescription))
                 }
             if case .success(let found) = result { await readValues(from: found.data, for: entry.id) }
+            // 残りの書類を読み終わるまで、見せている書類の件名を待たせない
+            if grouping == .separate { await suggestTitle() }
         }
     }
 
@@ -171,13 +216,13 @@ final class DocumentImport {
 
     /// いちばん優先する書類から件名の案を作る。作れなければ、次の書類で試す
     ///
-    /// 内蔵モデルは 1 つに数秒かかるので、使わない案は作らない。
+    /// 内蔵モデルは 1 つに数秒かかるので、使わない案は作らない。1 枚ずつのときも、先の書類の案は作らない。
     private func suggestTitle() async {
         guard !isSuggesting else { return }
         isSuggesting = true
         defer { isSuggesting = false }
         while !Task.isCancelled {
-            let read = entries.filter { $0.reading.facts != nil }
+            let read = included.filter { $0.reading.facts != nil }
             let next = DocumentProposal.inPriority(read, kind: \.kind)
                 .first { $0.reading.title.map { DocumentProposal.usable($0) != nil } ?? true }
             guard let next, case .read(let text, let facts, nil) = next.reading else { return }
@@ -189,7 +234,9 @@ final class DocumentImport {
 
     /// この書類は案件に入れない
     func remove(_ id: Entry.ID) {
-        guard entries.count > 1, let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        guard grouping == .together, entries.count > 1,
+            let index = entries.firstIndex(where: { $0.id == id })
+        else { return }
         entries.remove(at: index)
         if shown == id { shown = entries[min(index, entries.count - 1)].id }
     }

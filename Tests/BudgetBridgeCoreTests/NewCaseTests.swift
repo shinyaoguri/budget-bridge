@@ -155,4 +155,33 @@ import Testing
         new.draft.amount = "500"
         #expect(new.suggestedTitle(in: ledger) == "電球 3")
     }
+
+    @Test("続けて作る案件は、場所だけを引き継ぐ。前に打った欄にも、読めた値が入る")
+    func following() throws {
+        var new = newCase("机", amount: "700円", column: try column("20_発注済"))
+        new.draft.labels = "備品"
+        var next = new.following()
+        #expect(next.id != new.id)
+        #expect(next.draft == CaseDraft())
+        #expect((next.budget, next.stage) == (new.budget, new.stage))
+        // 選んだ列も引き継ぐので、予算を変えても同じ列の段階になる
+        next.choose(budget: Self.c, in: ledger)
+        #expect(next.stage == Self.c.appending("20_発注済"))
+
+        next.fill(
+            with: DocumentProposal([
+                .init(kind: .receipt, facts: DocumentFacts(lines: ["領収書", "領収金額 14,300円"]), title: "棚")
+            ]))
+        #expect(next.draft.title == "棚")
+        #expect(next.draft.yen == 14300)
+    }
+
+    @Test("場所だけをほかの案件に合わせ、打った内容は残す")
+    func takePlace() throws {
+        var new = newCase("机")
+        new.take(placeOf: newCase("棚", in: Self.c, column: try column("80_完了")))
+        #expect(new.draft.title == "机")
+        #expect(
+            try new.destination(in: ledger) == Self.c.appending("80_完了").appending("机"))
+    }
 }
