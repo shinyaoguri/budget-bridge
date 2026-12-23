@@ -2,15 +2,15 @@ import Foundation
 
 /// 手続きの段階。`30_発注済` のような、2 桁の番号で始まるフォルダ。
 public struct Stage: Hashable, Sendable {
-    /// 番号が決める意味。残額の計算はこれだけを見る。
+    /// 番号が決める意味。残額から引くかどうかは、予算ごとに変えられる (`BalanceRules`)。
     public enum Phase: Hashable, Sendable, CaseIterable {
-        /// 10 番台。検討中。残額から引かない
+        /// 10 番台。検討中。決めていなければ、残額から引かない
         case considering
         /// 20〜70 番台。手続き中。未確定分として引く
         case inProgress
         /// 80 番台。完了。確定分として引く
         case completed
-        /// 90 番台。見送り・中止。残額から引かない
+        /// 90 番台。見送り・中止。決めていなければ、残額から引かない
         case dismissed
 
         init?(number: Int) {

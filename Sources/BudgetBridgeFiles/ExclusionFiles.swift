@@ -23,43 +23,16 @@ extension FolderWriter {
     public static func setExcluded(_ isExcluded: Bool, _ path: FolderPath, in root: URL)
         throws(FolderWriteError)
     {
-        var failure: FolderWriteError? = .other("ほかのアプリが使用中です")
-        var refusal: NSError?
-        NSFileCoordinator().coordinate(
-            writingItemAt: FolderScanner.exclusionFile(in: root), options: .forReplacing, error: &refusal
-        ) { url in
-            do {
-                try setExcluded(isExcluded, path, inFileAt: url)
-                failure = nil
-            } catch MemoWriteError.changed {
-                failure = .other("「\(ExclusionList.fileName)」が、ほかで書き換えられました")
-            } catch MemoWriteError.failed(let reason) {
-                failure = reason
-            } catch {
-                failure = reason(for: error)
+        try updateText(at: FolderScanner.exclusionFile(in: root)) { text throws(FolderWriteError) in
+            var list = ExclusionList(text: text)
+            if isExcluded {
+                guard list.add(path) else {
+                    throw .other("名前に「>」などがあり、一覧に書くと別の場所と読まれます")
+                }
+            } else {
+                list.remove(path)
             }
+            return list.text
         }
-        if let refusal { failure = reason(for: refusal) }
-        if let failure { throw failure }
-    }
-
-    private static func setExcluded(_ isExcluded: Bool, _ path: FolderPath, inFileAt url: URL) throws {
-        let current: String?
-        switch try FolderScanner.textFile(at: url) {
-        case .missing: current = nil
-        case .text(let text): current = text
-        case .unsupported:
-            throw FolderWriteError.other("「\(ExclusionList.fileName)」が UTF-8 のテキストではありません")
-        }
-        var list = ExclusionList(text: current ?? "")
-        if isExcluded {
-            guard list.add(path) else {
-                throw FolderWriteError.other("名前に「>」などがあり、一覧に書くと別の場所と読まれます")
-            }
-        } else {
-            list.remove(path)
-        }
-        guard list.text != current ?? "" else { return }
-        try replaceText(at: url, with: Data(list.text.utf8), expected: current)
     }
 }

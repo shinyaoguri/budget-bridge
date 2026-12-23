@@ -2,7 +2,7 @@
 
 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリです。専用のデータベースを持たないので、アプリが無くても Finder だけで同じ管理を続けられます。
 
-> 開発中です。今できるのは、残額とカンバンを見ること、予算と段階のフォルダを作ること、書類を落とし、読み取った金額・日付・件名を確かめて案件を作ること、別の段階や予算へ (まとめてでも) 動かすこと、日付・件名・金額・ラベルを直すこと、メモを読み書きすること、関係の無いフォルダを対象から外すことです。すでにある案件に書類を足すときは、Finder で入れます。設計は [#2](https://github.com/shinyaoguri/budget-bridge/issues/2) と [ADR 0002](docs/decisions/0002-folders-as-the-only-record.md) にあります。
+> 開発中です。今できるのは、残額とカンバンを見ること、予算と段階のフォルダを作ること、書類を落とし、読み取った金額・日付・件名を確かめて案件を作ること、別の段階や予算へ (まとめてでも) 動かすこと、日付・件名・金額・ラベルを直すこと、メモを読み書きすること、関係の無いフォルダを対象から外すこと、残額から引く段階を予算ごとに選ぶことです。すでにある案件に書類を足すときは、Finder で入れます。設計は [#2](https://github.com/shinyaoguri/budget-bridge/issues/2) と [ADR 0002](docs/decisions/0002-folders-as-the-only-record.md) にあります。
 
 ## 考え方
 
@@ -58,7 +58,7 @@ swift run -c release measure-documents <管理しているフォルダ>
 | [Sources/BudgetBridgeCore/](Sources/BudgetBridgeCore/) | 名前とメモの解釈、計算 |
 | [Sources/BudgetBridgeFiles/](Sources/BudgetBridgeFiles/) | 実際のフォルダの読み取りと変更 |
 | [Sources/BudgetBridge/](Sources/BudgetBridge/) | 画面 |
-| [Sources/BudgetBridgeDocuments/](Sources/BudgetBridgeDocuments/) | PDF の文字の読み取りと件名の案 (実験中。アプリにはまだ入れていない) |
+| [Sources/BudgetBridgeDocuments/](Sources/BudgetBridgeDocuments/) | PDF の文字の読み取りと件名の案 |
 | [Sources/MeasureDocuments/](Sources/MeasureDocuments/) | 読み取りの精度を測るコマンド |
 | [Resources/AppIcon.icon](Resources/AppIcon.icon) | アプリのアイコン。Xcode に付属する Icon Composer で開いて直す |
 | [docs/folder-format.md](docs/folder-format.md) | 置き方・名前・メモの規則の正本 |

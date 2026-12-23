@@ -17,6 +17,8 @@ final class LedgerStore {
     private(set) var urls: [FolderPath: URL] = [:]
     /// 管理の対象にしないフォルダ。一度も読めていなければ `nil`
     private(set) var exclusions: [FolderPath]?
+    /// 最後に読めた `残額の計算.txt`。一度も読めていないものは無い
+    @ObservationIgnored private var rules: [FolderPath: BalanceRules] = [:]
     private(set) var isFetching = false
     /// ルートを読めないときの理由
     private(set) var failure: String?
@@ -84,6 +86,7 @@ final class LedgerStore {
         ledger = nil
         urls = [:]
         exclusions = nil
+        rules = [:]
         failure = nil
         lastRead = nil
         problem = nil
@@ -126,7 +129,8 @@ final class LedgerStore {
             {
                 show(ledger, of: found)
             }
-            if ledger.unread.isEmpty, found.exclusions != nil { return }
+            let lacksRules = ledger.budgets.contains { found.unreadRules.contains($0.path) }
+            if ledger.unread.isEmpty, found.exclusions != nil, !lacksRules { return }
         }
         guard !isFetching else { return }
 
@@ -151,9 +155,17 @@ final class LedgerStore {
     private func read(_ scan: FolderScan) -> Ledger {
         // 読めなければ前の一覧を使う。それも無ければ、対象外のはずのものが混ざっているかもしれないと知らせる
         let excluded = scan.exclusions ?? exclusions
-        var ledger = Ledger.read(root: scan.root, excluded: Set(excluded ?? []))
+        let rules = knownRules(in: scan)
+        var ledger = Ledger.read(
+            root: scan.root, excluded: Set(excluded ?? []), rules: rules,
+            unreadRules: scan.unreadRules.subtracting(rules.keys))
         if excluded == nil { ledger.unread.append(FolderPath([ExclusionList.fileName])) }
         return ledger
+    }
+
+    /// 読めないものは、前に読めた内容を使う
+    private func knownRules(in scan: FolderScan) -> [FolderPath: BalanceRules] {
+        scan.rules.merging(rules.filter { scan.unreadRules.contains($0.key) }) { found, _ in found }
     }
 
     private func show(_ ledger: Ledger, of scan: FolderScan) {
@@ -166,6 +178,7 @@ final class LedgerStore {
         if self.ledger != ledger { self.ledger = ledger }
         if urls != scan.urls { urls = scan.urls }
         if let found = scan.exclusions, exclusions != found { exclusions = found }
+        rules = knownRules(in: scan)
         // 別の案件に入力の途中なら、そのまま続けてもらう
         if let createdCase, edit?.hasUnsavedInput != true { open(createdCase) }
         createdCase = nil
@@ -372,10 +385,12 @@ struct FolderChange: Sendable {
         case discardBudget
         /// 管理の対象にしないフォルダの一覧に足す・一覧から外す。元と先はルートにする
         case exclude, include
+        /// 段階を残額から引くかどうかを決める。元と先は予算のフォルダにする
+        case setRule
 
         var reversed: Operation {
             switch self {
-            case .move, .rename: self
+            case .move, .rename, .setRule: self
             case .create: .uncreate
             case .uncreate: .create
             case .createBudget: .discardBudget
@@ -393,6 +408,7 @@ struct FolderChange: Sendable {
             case .create, .uncreate: "案件の作成"
             case .createBudget, .discardBudget: "予算の作成"
             case .exclude, .include: "対象外の変更"
+            case .setRule: "残額から引く段階の変更"
             }
         }
     }
@@ -408,12 +424,23 @@ struct FolderChange: Sendable {
     var documents: [SourceDocument] = []
     /// 予算を作るときに、中に入れるフォルダ
     var contents: [FolderNode] = []
+    /// 残額から引くかどうかを決める段階
+    var rule: RuleChange?
 
     var reversed: FolderChange {
         FolderChange(
             operation: operation.reversed, source: destination, destination: source, from: to, to: from,
-            memo: memo, documents: documents, contents: contents)
+            memo: memo, documents: documents, contents: contents, rule: rule?.reversed)
     }
+}
+
+/// 段階 1 つ分の決めごとの変更。`nil` は、書かずに番号の既定に任せること
+struct RuleChange: Sendable {
+    let stage: String
+    let old: Bool?
+    let new: Bool?
+
+    var reversed: RuleChange { RuleChange(stage: stage, old: new, new: old) }
 }
 
 /// 取り消しの記録 1 つ分。まとめて行った変更は、1 回で取り消す
@@ -543,6 +570,40 @@ extension LedgerStore {
                 to: item))
     }
 
+    /// 段階を、この予算の残額から引くかどうかを決める
+    ///
+    /// - Returns: 変えられたか。変えられなければ `problem` に理由が残る
+    @discardableResult
+    func setDeducts(_ deducts: Bool, stage: String, in budget: Budget) async -> Bool {
+        await setRules([stage: budget.ruleToWrite(deducts, for: stage)], in: budget)
+    }
+
+    /// 引く段階を、すべて番号の既定に戻す
+    func resetRules(of budget: Budget) async {
+        await setRules(
+            Dictionary(uniqueKeysWithValues: budget.writtenRules.map { ($0, nil) }), in: budget)
+    }
+
+    /// 見つからない段階の行を消す
+    func removeRule(for stage: String, in budget: Budget) async { await setRules([stage: nil], in: budget) }
+
+    @discardableResult
+    private func setRules(_ new: [String: Bool?], in budget: Budget) async -> Bool {
+        guard let folder = urls[budget.path] else {
+            problem = FolderWriteError.sourceMissing.message(for: .setRule)
+            return false
+        }
+        let changes = new.sorted { $0.key < $1.key }.map { stage, value in
+            FolderChange(
+                operation: .setRule, source: folder, destination: folder, from: budget.path, to: budget.path,
+                rule: RuleChange(stage: stage, old: budget.rules[stage], new: value))
+        }
+        guard !changes.isEmpty else { return true }
+        let failures = await run(changes)
+        report(failures, of: changes.count)
+        return failures.isEmpty
+    }
+
     /// 変更を行い、できたら取り消せるようにする。できなければ `problem` に理由を残す
     @discardableResult
     private func run(_ change: FolderChange) async -> Bool {
@@ -627,6 +688,9 @@ extension LedgerStore {
                 try FolderWriter.discard(change.source, containing: change.contents, trash: trash)
             case .exclude: try FolderWriter.setExcluded(true, change.from, in: change.source)
             case .include: try FolderWriter.setExcluded(false, change.from, in: change.source)
+            case .setRule:
+                guard let rule = change.rule else { return }
+                try FolderWriter.setRule(rule.new, for: rule.stage, in: change.source)
             }
         }
         pendingChanges -= 1
