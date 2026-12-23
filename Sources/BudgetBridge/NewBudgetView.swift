@@ -24,6 +24,16 @@ struct NewBudgetView: View {
                     TextField("予算の名前", text: $new.name, prompt: Text("例: 科研費A")).onSubmit(create)
                     TextField("金額", text: $new.amount, prompt: Text("例: 120万円")).onSubmit(create)
                     TextField("まとまり", text: $new.period, prompt: Text("例: 2026年度")).onSubmit(create)
+                    if let periods = store.ledger?.periods, !periods.isEmpty {
+                        Menu("既存のまとまりから選ぶ") {
+                            ForEach(periods, id: \.self) { period in
+                                Toggle(
+                                    period,
+                                    isOn: Binding(
+                                        get: { new.period == period }, set: { _ in new.period = period }))
+                            }
+                        }
+                    }
                 }
                 Section {
                     TextEditor(text: $new.stages).font(.body).frame(height: 180)

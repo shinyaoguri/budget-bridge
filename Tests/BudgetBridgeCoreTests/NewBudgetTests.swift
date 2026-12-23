@@ -58,6 +58,28 @@ import Testing
         #expect(plan.budget == FolderPath(["科研費A_120万円"]))
     }
 
+    @Test("すでにあるまとまりを、重ねずに名前の順で選べる")
+    func existingPeriods() throws {
+        let stages: [FolderNode] = [.folder("10_検討中"), .folder("80_完了")]
+        let ledger = Ledger.read(
+            root: .folder(
+                "研究費",
+                [
+                    .folder("2027年度", [.folder("科研費A_10万円", stages)]),
+                    .folder("2026年度", [.folder("科研費A_10万円", stages), .folder("科研費B_10万円", stages)]),
+                    // まとまりに入っていない予算と、予算の無いフォルダ
+                    .folder("寄付金_10万円", stages), .folder("資料"),
+                    // 選んでも、同じ場所には作れない
+                    .folder("過去", [.folder("2020年度", [.folder("科研費C_10万円", stages)])]),
+                ]))
+        #expect(ledger.budgets.count == 5)
+        #expect(ledger.periods == ["2026年度", "2027年度"])
+        #expect(Ledger().periods.isEmpty)
+        // 選んだものは、そのまとまりの中に作られる
+        let plan = try new("科研費D", period: ledger.periods[1]).plan(in: ledger, rootName: "研究費")
+        #expect(plan.budget == FolderPath(["2027年度", "科研費D_120万円"]))
+    }
+
     @Test("すでに予算があれば、選んでいる予算か最後の予算の段階をまねる")
     func likeExisting() {
         let ledger = Ledger.read(

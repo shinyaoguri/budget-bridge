@@ -107,6 +107,16 @@ public struct NewBudget: Identifiable, Sendable {
     }
 }
 
+extension Ledger {
+    /// 新しい予算を置ける、すでにあるまとまり。
+    ///
+    /// 予算はルートの直下のまとまりにだけ作るので、より深い場所にあるものは入れない。
+    public var periods: [String] {
+        Set(budgets.map(\.path.parent).filter { $0.components.count == 1 }.compactMap(\.name))
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+}
+
 /// 予算のフォルダを作れない理由。
 public enum NewBudgetProblem: Error, Hashable, Sendable {
     case missingName
