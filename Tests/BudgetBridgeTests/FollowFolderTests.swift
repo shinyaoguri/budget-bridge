@@ -25,14 +25,14 @@ import Testing
             }) {
                 gate.wait()
             }
-            return FolderScan(
-                root: .folder(
-                    "研究費",
-                    [
-                        .folder(
-                            "科研費A_10万円",
-                            [.folder("20_発注済", [.folder("\(title)_500円")]), .folder("80_完了")])
-                    ]), urls: [:])
+            let root = FolderNode.folder(
+                "研究費",
+                [
+                    .folder(
+                        "科研費A_10万円",
+                        [.folder("20_発注済", [.folder("\(title)_500円")]), .folder("80_完了")])
+                ])
+            return FolderScan(ledger: Ledger.read(root: root), urls: [:])
         }
     }
 

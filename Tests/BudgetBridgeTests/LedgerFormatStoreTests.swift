@@ -132,9 +132,9 @@ import Testing
         let store = try await store { url, fetching in
             let found = try FolderScanner.scan(url, fetching: true)
             let isRead = isLocal.withLock { $0 } || fetching && canFetch.withLock { $0 }
-            return FolderScan(
-                root: found.root, urls: found.urls, identifiers: found.identifiers,
-                format: isRead ? found.format : .unread)
+            var ledger = found.ledger
+            if !isRead { ledger.format = .unread }
+            return FolderScan(ledger: ledger, urls: found.urls, identifiers: found.identifiers)
         }
         #expect(try notes(store).first == Self.unknownFormat)
         await store.setExcluded(true, Self.item)

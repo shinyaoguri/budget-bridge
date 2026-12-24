@@ -27,7 +27,7 @@ private final class FakeFolder: Sendable {
         let take = { (rest: inout [FolderNode?]) in rest.count > 1 ? rest.removeFirst() : rest[0] }
         let next = fetching ? remote.withLock { take(&$0) } : local.withLock { take(&$0) }
         guard let next else { throw Offline() }
-        return FolderScan(root: next, urls: [:])
+        return FolderScan(ledger: Ledger.read(root: next), urls: [:])
     }
 }
 
@@ -72,9 +72,9 @@ private final class FakeFolder: Sendable {
         let tree = Self.tree("電球")
         let store = LedgerStore(defaults: defaults) { _, fetching in
             if fetching { gate.wait() }
-            return FolderScan(
-                root: tree, urls: [:],
-                budgetMemos: [path: fetching ? .text("開始: 2026-04-01\n終了: 2027-01-31") : .unread])
+            var ledger = Ledger.read(root: tree)
+            ledger.budgetMemos = [path: fetching ? .text("開始: 2026-04-01\n終了: 2027-01-31") : .unread]
+            return FolderScan(ledger: ledger, urls: [:])
         }
         let schedule = { try #require(store.ledger).schedule(of: try #require(store.ledger?.budgets.first)) }
         let choosing = Task { await store.choose(Self.url) }
