@@ -4,13 +4,8 @@ import SwiftUI
 /// まとまりごとの予算と残額。輪の付いた行が予算で、付いていない見出しがまとまり
 struct SidebarView: View {
     @Environment(LedgerStore.self) private var store
+    @Environment(SheetPresenter.self) private var sheets
     @Binding var selection: BudgetSelection?
-    let createBudget: () -> Void
-    /// 書類を入れた新しい案件を、この予算に作る
-    let importDocuments: ([URL], FolderPath) -> Void
-    let editFolder: (FolderEdit) -> Void
-    /// ゴミ箱へ移すかを確かめている予算
-    @State private var budgetToDelete: Budget?
 
     var body: some View {
         List(selection: $selection) {
@@ -29,7 +24,7 @@ struct SidebarView: View {
                             .dropTarget(cornerRadius: Look.controlRadius) {
                                 move($0, to: budget)
                             } importDocuments: {
-                                importDocuments($0, budget.path)
+                                sheets.importDocuments($0, to: budget.path)
                             }
                             .tag(BudgetSelection.budget(budget.path))
                         }
@@ -45,7 +40,7 @@ struct SidebarView: View {
                         .contextMenu {
                             if let rename = PeriodRename(period.path) {
                                 Button("まとまりの名前を変える…", systemImage: "pencil") {
-                                    editFolder(.period(rename))
+                                    sheets.rename(rename)
                                 }
                             }
                             if store.budgetOrder.isArranged(in: period.path) {
@@ -59,12 +54,12 @@ struct SidebarView: View {
             }
         }
         .safeAreaInset(edge: .bottom, alignment: .leading) {
-            Button("予算を作る…", systemImage: "plus", action: createBudget)
+            Button("予算を作る…", systemImage: "plus", action: sheets.createBudget)
                 .buttonStyle(.borderless).padding(12)
                 .disabled(store.ledger == nil)
         }
         .alert(
-            deletionWarning?.title ?? "", isPresented: isConfirmingDeletion, presenting: budgetToDelete
+            deletionWarning?.title ?? "", isPresented: isConfirmingDeletion, presenting: sheets.budgetToDelete
         ) { budget in
             Button("ゴミ箱に入れる", role: .destructive) { Task { await store.delete(budget) } }
             // 既定のボタンにすると、Esc で閉じられなくなる。このままでも Return では消えない
@@ -76,20 +71,19 @@ struct SidebarView: View {
 
     private func perform(_ command: BudgetCommand, on budget: Budget) {
         switch command {
-        case .edit:
-            editFolder(.budget(BudgetEdit(budget, memo: store.ledger?.budgetMemos[budget.path])))
+        case .edit: sheets.edit(budget)
         case .moveUp: store.shift(budget.path, by: -1)
         case .moveDown: store.shift(budget.path, by: 1)
-        case .delete: budgetToDelete = budget
+        case .delete: sheets.confirmDeletion(of: budget)
         }
     }
 
     private var deletionWarning: BudgetDeletionWarning? {
-        budgetToDelete.map { BudgetDeletionWarning($0, in: store.ledger ?? Ledger()) }
+        sheets.budgetToDelete.map { BudgetDeletionWarning($0, in: store.ledger ?? Ledger()) }
     }
 
     private var isConfirmingDeletion: Binding<Bool> {
-        Binding(get: { budgetToDelete != nil }, set: { if !$0 { budgetToDelete = nil } })
+        Binding(get: { sheets.budgetToDelete != nil }, set: { if !$0 { sheets.closeDeletion() } })
     }
 
     /// 段階はそのままで、予算だけを変える

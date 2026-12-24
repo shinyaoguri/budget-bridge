@@ -14,16 +14,7 @@ enum BudgetSelection: Hashable {
 
 struct ContentView: View {
     @Environment(LedgerStore.self) private var store
-    @Binding var isChoosingRoot: Bool
-    @Binding var isChoosingDocuments: Bool
-    /// 作ろうとしている案件。あればシートを出す
-    @Binding var newCase: CaseEntry?
-    /// 作ろうとしている予算。あればシートを出す
-    @Binding var newBudget: NewBudget?
-    /// 変えようとしている予算かまとまり。あればシートを出す
-    @Binding var folderEdit: FolderEdit?
-    /// 見せている診断情報。あればシートを出す
-    @Binding var problemReport: ProblemReport?
+    @Environment(SheetPresenter.self) private var sheets
     /// メニューから検索を頼まれた回数。増えたら検索欄へ移る
     let searchRequests: Int
     @FocusState private var isSearchFocused: Bool
@@ -34,7 +25,8 @@ struct ContentView: View {
     @Environment(\.undoManager) private var undoManager
 
     var body: some View {
-        Group {
+        @Bindable var sheets = sheets
+        return Group {
             if store.root == nil {
                 VStack(spacing: 0) {
                     UpdateBar()
@@ -45,7 +37,7 @@ struct ContentView: View {
                             "予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。まだ無ければ、空のフォルダを選んで予算を作れます。中のものが変わるのは、予算や案件を作るか動かすか、書類を足すか、予算や案件の内容、対象外にするものを変えたとき、予算を削除したときだけです。"
                         )
                     } actions: {
-                        Button("フォルダを選ぶ…") { isChoosingRoot = true }
+                        Button("フォルダを選ぶ…") { sheets.open(.root) }
                             .buttonStyle(.borderedProminent)
                     }
                     .frame(maxHeight: .infinity)
@@ -54,14 +46,14 @@ struct ContentView: View {
                 main
             }
         }
-        .fileImporter(isPresented: $isChoosingRoot, allowedContentTypes: [.folder]) { result in
+        .fileImporter(isPresented: sheets.isChoosing(.root), allowedContentTypes: [.folder]) { result in
             guard case .success(let url) = result,
                 store.mayDiscardInput({ DiscardAlert.run(folderName: $0, discard: "入力を捨てて選び直す") })
             else { return }
             Task { await store.choose(url) }
         }
-        // フォルダを選べないときも報告できるよう、ほかのシートより外側に付ける
-        .sheet(item: $problemReport) { ProblemReportView(report: $0) }
+        // フォルダを選んでいないときも報告できるよう、いちばん外側に付ける
+        .sheet(item: $sheets.sheet, content: sheet)
         // 閉じた後に終了を止めても画面は戻らないので、閉じる前に確かめる
         .dismissalConfirmationDialog(
             DiscardAlert.title, shouldPresent: store.edit?.hasUnsavedInput == true
@@ -96,12 +88,8 @@ struct ContentView: View {
     private var main: some View {
         @Bindable var store = store
         return NavigationSplitView(columnVisibility: $columns) {
-            SidebarView(
-                selection: $store.sidebarSelection, createBudget: createBudget,
-                importDocuments: { importDocuments($0, budget: $1) },
-                editFolder: { folderEdit = $0 }
-            )
-            .navigationSplitViewColumnWidth(min: 220, ideal: 270)
+            SidebarView(selection: $store.sidebarSelection)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 270)
         } detail: {
             VStack(spacing: 0) {
                 UpdateBar()
@@ -125,12 +113,10 @@ struct ContentView: View {
                         BoardView(
                             board: Board(budget: budget, filter: store.labelFilter),
                             selectedCase: $store.selectedCase,
-                            create: {
-                                newCase = CaseEntry(new: NewCase(in: ledger, budget: budget.path, column: $0))
-                            },
-                            importDocuments: { importDocuments($0, budget: budget.path, column: $1) })
+                            create: { sheets.createCase(in: budget.path, column: $0) },
+                            importDocuments: { sheets.importDocuments($0, to: budget.path, column: $1) })
                     } else if ledger.budgets.isEmpty {
-                        EmptyBoardView(hasUnread: !ledger.unread.isEmpty, createBudget: createBudget)
+                        EmptyBoardView(hasUnread: !ledger.unread.isEmpty, createBudget: sheets.createBudget)
                     } else {
                         SummaryView(
                             ledger: ledger, today: .today,
@@ -147,7 +133,7 @@ struct ContentView: View {
                     } description: {
                         Text(failure)
                     } actions: {
-                        Button("フォルダを選び直す…") { isChoosingRoot = true }
+                        Button("フォルダを選び直す…") { sheets.open(.root) }
                     }
                 } else {
                     ProgressView("読み込み中").frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -159,13 +145,9 @@ struct ContentView: View {
                 if !store.isSearching, let budget = store.selectedBudget {
                     LabelFilterMenu(filter: $store.labelFilter, budget: budget)
                 }
-                Button("新しい案件", systemImage: "plus") {
-                    if let ledger = store.ledger {
-                        newCase = CaseEntry(new: NewCase(in: ledger, budget: selection?.budget))
-                    }
-                }
-                .disabled(!store.canCreateCase)
-                .help("新しい案件を作る (⌘N)")
+                Button("新しい案件", systemImage: "plus") { sheets.createCase() }
+                    .disabled(!sheets.canCreateCase)
+                    .help("新しい案件を作る (⌘N)")
             }
         }
         // ツールバーに置くと、詳細を開いたときにそのボタンの場所を取り、ボタンを隠してしまう
@@ -195,24 +177,12 @@ struct ContentView: View {
         // 受け取らずに断ると、値が変わらないので SwiftUI が欄を戻さず、空の欄が開いたままになる
         .onChange(of: isDetailOpen) { isDetailOpen = store.settleDetail(isOpen: isDetailOpen) }
         .fileImporter(
-            isPresented: $isChoosingDocuments, allowedContentTypes: [.data], allowsMultipleSelection: true
+            isPresented: sheets.isChoosing(.documents), allowedContentTypes: [.data],
+            allowsMultipleSelection: true
         ) { result in
-            if case .success(let urls) = result { importDocuments(urls, budget: selection?.budget) }
-        }
-        .sheet(item: $newCase) { entry in
-            NewCaseView(new: entry.new, documents: entry.documents) { budget in
-                // 見ている予算の外に作ったら、作ったものが見えるようにする
-                if selection?.budget != budget { store.budgetSelection = .budget(budget) }
-            }
-        }
-        .sheet(item: $newBudget) { new in
-            NewBudgetView(new: new) { store.budgetSelection = .budget($0) }
-        }
-        .sheet(item: $folderEdit) { edit in
-            switch edit {
-            case .budget(let edit): EditBudgetView(edit: edit)
-            case .period(let period): RenamePeriodView(period: period)
-            }
+            // 閉じたことが届く前に、選んだものが届くことがある
+            sheets.close(.documents)
+            if case .success(let urls) = result { sheets.importDocuments(urls) }
         }
         .confirmationDialog(
             DiscardAlert.title, isPresented: isHoldingSelection, presenting: store.heldSelection
@@ -224,15 +194,18 @@ struct ContentView: View {
         }
     }
 
-    /// 書類を見ながら新しい案件を作る画面を開く。ほかの入力の途中なら、何もしない
-    private func importDocuments(_ urls: [URL], budget: FolderPath?, column: Board.Column.ID? = nil) {
-        guard let ledger = store.ledger, newCase == nil, newBudget == nil, folderEdit == nil,
-            problemReport == nil, store.heldSelection == nil, !urls.isEmpty
-        else { return }
-        // Finder から落とした後、そのまま打てるようにする
-        NSApp.activate()
-        newCase = CaseEntry(
-            new: NewCase(in: ledger, budget: budget, column: column), documents: DocumentImport(urls))
+    @ViewBuilder private func sheet(_ sheet: OpenSheet) -> some View {
+        switch sheet {
+        case .newCase(let entry):
+            NewCaseView(new: entry.new, documents: entry.documents) { budget in
+                // 見ている予算の外に作ったら、作ったものが見えるようにする
+                if selection?.budget != budget { store.budgetSelection = .budget(budget) }
+            }
+        case .newBudget(let new): NewBudgetView(new: new) { store.budgetSelection = .budget($0) }
+        case .folderEdit(.budget(let edit)): EditBudgetView(edit: edit)
+        case .folderEdit(.period(let period)): RenamePeriodView(period: period)
+        case .problemReport(let report): ProblemReportView(report: report)
+        }
     }
 
     /// 日本語入力の変換中か。↓ は候補を選ぶのに使う
@@ -244,11 +217,6 @@ struct ContentView: View {
     private func moveToResults() {
         guard store.selectFirstResult() else { return }
         isResultsFocused = true
-    }
-
-    private func createBudget() {
-        guard let ledger = store.ledger else { return }
-        newBudget = NewBudget(in: ledger, today: .today)
     }
 
     private var selection: BudgetSelection? { store.budgetSelection }

@@ -9,7 +9,7 @@ struct CaseDetailView: View {
     let edit: CaseEdit
     let close: () -> Void
     @State private var files: Result<[CaseFile], any Error>?
-    @State private var isChoosingDocuments = false
+    @Environment(SheetPresenter.self) private var sheets
 
     private var card: Board.Card { edit.card }
     private var url: URL? { store.urls[card.id] }
@@ -53,7 +53,7 @@ struct CaseDetailView: View {
                     Text("書類を足しています…").foregroundStyle(.secondary)
                 }
             }
-            AddDocumentsButton { isChoosingDocuments = true }
+            AddDocumentsButton { sheets.open(.addedDocuments) }
             if case .success(let files) = files, files.contains(where: \.isPDF) {
                 Button("書類から読み取る") { Task { await store.readDocuments() } }
                     .disabled(edit.readings.isReading || edit.isSaving)
@@ -69,10 +69,13 @@ struct CaseDetailView: View {
             Task { await store.addDocuments(documents, to: card.id) }
         }
         .fileImporter(
-            isPresented: $isChoosingDocuments, allowedContentTypes: [.data], allowsMultipleSelection: true
+            isPresented: sheets.isChoosing(.addedDocuments), allowedContentTypes: [.data],
+            allowsMultipleSelection: true
         ) { result in
             Task { await store.addChosenDocuments(result, to: card.id) }
         }
+        // 選んでいる間に案件が無くなると、閉じたことが届かない。開いたままとみなすと、何も開けなくなる
+        .onDisappear { sheets.close(.addedDocuments) }
     }
 
     @ViewBuilder private var fileList: some View {

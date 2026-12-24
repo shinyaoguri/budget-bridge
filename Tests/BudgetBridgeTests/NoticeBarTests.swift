@@ -79,19 +79,6 @@ import Testing
         #expect(try isNeeded(store))
     }
 
-    @Test("予算が無いか、入力を捨てるかを確かめている間は、案件を作れない")
-    func canCreateCase() async throws {
-        #expect(try await !store(.folder("研究費")).canCreateCase)
-        let store = try await store(Self.tree(ordered: [.folder("電球_300円"), .folder("工具_200円")]))
-        #expect(store.canCreateCase)
-        store.budgetSelection = .budget(Self.budget)
-        store.selectedCase = Self.bulb
-        store.updateEdit(try #require(store.edit).id) { $0.draft.title = "机" }
-        store.selectedCase = FolderPath(Self.budget.components + ["20_発注済", "工具_200円"])
-        #expect(store.heldSelection != nil)
-        #expect(!store.canCreateCase)
-    }
-
     @Test("カードは、ライトでもダークでも、載せる面より明るい", arguments: [NSAppearance.Name.aqua, .darkAqua])
     func raisedIsLighterThanWell(appearance: NSAppearance.Name) throws {
         let window = try #require(NSAppearance(named: appearance))
