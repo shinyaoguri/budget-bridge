@@ -42,6 +42,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 
 ## 非自明な注意
 
+- 使い方の説明は [docs/usage.md](docs/usage.md) に書く。機能を足しても README には足さず、「できること」の項目が変わるときだけ直す
 - 同梱するものや署名を変えたら `./scripts/check-launch.sh` を通す。誤りは組み立てを通り、起動したときに初めて現れる
 - 名前の規則の正本は [docs/folder-format.md](docs/folder-format.md)。`BudgetBridgeCore` の解釈を変えたら同じ PR で直す
 - フォルダを変更するコードは `FolderWriter` だけに置き、上書きと、中身のあるフォルダの削除をしない。例外は、人が警告を確かめた予算の削除だけで、中身ごとゴミ箱へ移す ([ADR 0107](docs/decisions/0107-deleting-budgets.md))。取り消しで片付けるときも、作ったときのままのものをゴミ箱へ移すだけにする ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
