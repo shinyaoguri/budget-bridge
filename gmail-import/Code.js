@@ -1,18 +1,16 @@
 /**
- * Gmail で「BudgetBridge/予算の名前」のラベルを付けたメールの添付を、Google Drive のその予算の「Inbox」に案件として入れる。
- * ラベルは「Inbox」の段階がある予算ごとに作る。ほかのラベルには触れない。
- * 入れ方と使い方は docs/gmail-import.md、決めたことは docs/decisions/0152-one-label-per-budget.md。
+ * Gmail で `BudgetBridge/2026年度/科研費A` のようなラベルを付けたメールの添付を、Google Drive のその予算の、先頭の段階に案件として入れる。
+ * ラベルは、段階の並ぶフォルダごとに、フォルダの場所と同じ並びで作る。ほかのラベルには触れない。
+ * 入れ方と使い方は docs/gmail-import.md、決めたことは docs/decisions/0158-import-into-first-stage.md。
  *
  * 人が実行するのは `preview` (何も変えずに確かめる) と `setup` (ラベルを作り、5 分ごとの実行を始める) だけ。
  */
 
-/** この下に、予算の名前のラベルを作る */
+/** この下に、予算のラベルを作る */
 const PARENT_LABEL = 'BudgetBridge';
 const DONE_LABEL = PARENT_LABEL + '/済み';
 const REVIEW_LABEL = PARENT_LABEL + '/要確認';
 
-/** この名前の段階に入れる。番号・残額に入れない印のかっこ・大文字と小文字は見ない */
-const INBOX_STAGE = 'Inbox';
 const MEMO_NAME = 'メモ.txt';
 /** `_` で始まるフォルダはアプリの対象外なので、作りかけがカンバンに出ない */
 const UNFINISHED_PREFIX = '_取込中 ';
@@ -28,11 +26,11 @@ const SYNC_INTERVAL_MS = 15 * 60 * 1000;
 
 /** 何も変えずに、次の実行で行うことをログに出す */
 function preview() {
-  const inboxes = findInboxesWithLog();
+  const targets = findTargetsWithLog();
   const queue = queuedThreads();
   if (queue.length === 0) console.log('ラベルの付いたメールはありません');
   for (const thread of queue) {
-    const plan = planFor(thread, inboxes);
+    const plan = planFor(thread, targets);
     if (plan.problem) {
       console.log(`要確認: ${thread.getFirstMessageSubject()} (${plan.problem})`);
       continue;
@@ -46,26 +44,24 @@ function preview() {
 
 /** ラベルを作り、5 分ごとの実行を始める。何度実行しても増えない */
 function setup() {
-  syncLabels(findInboxesWithLog());
+  syncLabels(findTargetsWithLog());
   const isRunning = ScriptApp.getProjectTriggers().some((it) => it.getHandlerFunction() === 'importMail');
   if (!isRunning) ScriptApp.newTrigger('importMail').timeBased().everyMinutes(5).create();
   console.log('準備ができました。5 分ごとにメールを確かめます');
 }
 
 /** どこを調べて何が見つかったかをログに出す。`ROOT_FOLDER` の指し違いに気づけるように、フォルダの名前も出す */
-function findInboxesWithLog() {
+function findTargetsWithLog() {
   const root = rootFolder();
   console.log(`調べたフォルダ: ${root.getName()}`);
-  const inboxes = findInboxes(root);
-  if (inboxes.size === 0) {
-    console.warn(`「${INBOX_STAGE}」の段階がある予算がありません。フォルダが違うなら、ROOT_FOLDER を直してください`);
-  }
-  for (const { label, folders } of inboxes.values()) {
+  const targets = findTargets(root);
+  if (targets.size === 0) console.warn('段階の並ぶ予算がありません。フォルダが違うなら、ROOT_FOLDER を直してください');
+  for (const { label, stages } of targets.values()) {
     const state = existingLabel(label) ? '' : ' (ラベルを作ります)';
-    for (const folder of folders) console.log(`対応: ${label} → ${pathOf(folder)}${state}`);
-    if (folders.length > 1) console.warn(`要確認: 「${label}」に当たる段階が 2 つ以上あるので、どれにも入れません`);
+    for (const stage of stages) console.log(`対応: ${label} → ${pathOf(stage)}${state}`);
+    if (stages.length > 1) console.warn(`要確認: 「${label}」に当たる予算が 2 つ以上あるので、どれにも入れません`);
   }
-  return inboxes;
+  return targets;
 }
 
 /** 定期的に実行される本体 */
@@ -80,11 +76,11 @@ function importMail() {
     const syncedAt = Number(PropertiesService.getScriptProperties().getProperty('syncedAt') || 0);
     const needsSync = startedAt - syncedAt >= SYNC_INTERVAL_MS;
     if (queue.length === 0 && !needsSync) return;
-    const inboxes = findInboxes(rootFolder());
-    syncLabels(inboxes);
+    const targets = findTargets(rootFolder());
+    syncLabels(targets);
     for (const thread of queue) {
       if (Date.now() - startedAt > TIME_LIMIT_MS) return;
-      importThread(thread, inboxes);
+      importThread(thread, targets);
     }
   } finally {
     lock.releaseLock();
@@ -92,17 +88,21 @@ function importMail() {
 }
 
 /** 予算ごとのラベルを作る。予算の改名か別の予算かを見分けられないので、使わなくなったラベルは消さない */
-function syncLabels(inboxes) {
-  const names = [...inboxes.values()].map((inbox) => inbox.label);
-  [PARENT_LABEL, DONE_LABEL, REVIEW_LABEL, ...names].forEach((name) => labelNamed(name));
+function syncLabels(targets) {
+  const names = new Set([DONE_LABEL, REVIEW_LABEL]);
+  for (const { label } of targets.values()) {
+    // Gmail で入れ子に見えるように、途中のラベルも作る
+    label.split('/').forEach((_, index, parts) => names.add(parts.slice(0, index + 1).join('/')));
+  }
+  [PARENT_LABEL, ...names].forEach((name) => labelNamed(name));
   PropertiesService.getScriptProperties().setProperty('syncedAt', String(Date.now()));
 }
 
-function importThread(thread, inboxes) {
+function importThread(thread, targets) {
   const properties = PropertiesService.getScriptProperties();
   const triesKey = 'tries:' + thread.getId();
   try {
-    const plan = planFor(thread, inboxes);
+    const plan = planFor(thread, targets);
     if (plan.problem) {
       sendToReview(thread, plan.problem);
       return;
@@ -140,7 +140,7 @@ function queuedThreads() {
     (thread) => !thread.getLabels().some((label) => labelKey(label.getName()) === labelKey(REVIEW_LABEL)));
 }
 
-/** 親のラベルだけを付けたメールも、黙って放っておかずに要確認にするため、ここに含める */
+/** 途中のラベルだけを付けたメールも、黙って放っておかずに要確認にするため、ここに含める */
 function isBudgetLabel(label) {
   const name = label.getName();
   return (name === PARENT_LABEL || name.startsWith(PARENT_LABEL + '/')) && !isStatusLabel(name);
@@ -151,18 +151,18 @@ function isStatusLabel(name) {
 }
 
 /** どの段階に、どのメールを入れるか。決めきれなければ、推測せずに `problem` を返す */
-function planFor(thread, inboxes) {
-  const names = thread.getLabels().filter(isBudgetLabel).map((label) => label.getName())
-    .filter((name) => name !== PARENT_LABEL);
-  if (names.length === 0) return { problem: '予算の名前のラベルがありません' };
-  if (names.length > 1) return { problem: '予算のラベルが 2 つ以上あります' };
-  const inbox = inboxes.get(labelKey(names[0]));
-  if (!inbox) return { problem: `ラベルと同じ名前で、「${INBOX_STAGE}」の段階がある予算がありません` };
-  if (inbox.folders.length > 1) return { problem: `入れる「${INBOX_STAGE}」が 2 つ以上あります` };
+function planFor(thread, targets) {
+  const names = thread.getLabels().filter(isBudgetLabel).map((label) => label.getName());
+  // 上のラベルも一緒に付いていれば、いちばん下のものだけを見る
+  const lowest = names.filter((name) => !names.some((it) => it.startsWith(name + '/')));
+  if (lowest.length > 1) return { problem: '予算のラベルが 2 つ以上あります' };
+  const target = targets.get(labelKey(lowest[0]));
+  if (!target) return { problem: 'ラベルと同じ場所に、段階の並ぶ予算がありません' };
+  if (target.stages.length > 1) return { problem: 'ラベルに当たる予算が 2 つ以上あります' };
   const messages = thread.getMessages().filter(
     (message) => !message.isDraft() && !message.isInTrash() && attachmentsOf(message).length > 0);
   if (messages.length === 0) return { problem: '添付がありません' };
-  return { stage: inbox.folders[0], messages };
+  return { stage: target.stages[0], messages };
 }
 
 /** 1 通を 1 つの案件にする。途中で止まっていれば続きから行い、済んでいれば何もしない。ゴミ箱へ移されていれば作り直す */
@@ -261,36 +261,41 @@ function documentNames(attachments) {
   });
 }
 
-/** 「Inbox」の段階を、予算のラベルごとに集める。値は `{ label, folders }` */
-function findInboxes(root) {
-  const inboxes = new Map();
+/**
+ * 段階の並ぶフォルダを探し、先頭の段階をラベルごとに集める。値は `{ label, stages }`。
+ *
+ * 段階が並んでいるとみなす条件は、アプリの LedgerReader と同じ。
+ */
+function findTargets(root) {
+  const targets = new Map();
   const visit = (folder, parents) => {
-    for (const child of all(folder.getFolders())) {
-      const name = child.getName();
-      if (/^[_＿]/.test(name)) continue;
-      if (isStage(name)) {
-        if (stageName(name).toLowerCase() !== INBOX_STAGE.toLowerCase()) continue;
-        const label = `${PARENT_LABEL}/${budgetOf(parents).replace(/\//g, '／')}`;
-        if (isStatusLabel(label)) {
-          console.warn(`「${label}」は印に使うので、この名前の予算には入れません`);
-          continue;
-        }
-        const inbox = inboxes.get(labelKey(label)) || { label, folders: [] };
-        inbox.folders.push(child);
-        inboxes.set(labelKey(label), inbox);
-      } else if (parents.length <= MAX_DEPTH) {
-        visit(child, [...parents, name]);
+    const children = all(folder.getFolders()).filter((child) => !/^[_＿]/.test(child.getName()));
+    const stages = children.filter((child) => isStage(child.getName()));
+    const name = budgetName(folder.getName());
+    // ルートの名前は、段階がルートに並んでいるときだけ使う
+    const path = [...parents, name.name.replace(/\//g, '／')];
+    if (stages.length >= 2 || (stages.length === 1 && name.hasAmount)) {
+      const label = [PARENT_LABEL, ...(path.length > 1 ? path.slice(1) : path)].join('/');
+      if (isStatusLabel(label)) {
+        console.warn(`「${label}」は印に使うので、この名前の予算には入れません`);
+      } else {
+        const target = targets.get(labelKey(label)) || { label, stages: [] };
+        target.stages.push(firstStage(stages));
+        targets.set(labelKey(label), target);
       }
     }
+    if (parents.length < MAX_DEPTH) {
+      children.filter((child) => !stages.includes(child)).forEach((child) => visit(child, path));
+    }
   };
-  visit(root, [root.getName()]);
-  return inboxes;
+  visit(root, []);
+  return targets;
 }
 
-/** 段階の並ぶフォルダから上へたどり、最初に金額の付いた名前。無ければ、段階の並ぶフォルダ (LedgerReader と同じ) */
-function budgetOf(parents) {
-  const names = parents.map(budgetName);
-  return ([...names].reverse().find((it) => it.hasAmount) || names[names.length - 1]).name;
+/** 番号がいちばん小さい段階。段階の名前には意味を持たせない */
+function firstStage(stages) {
+  const key = (stage) => stage.getName().normalize('NFKC').trim();
+  return stages.reduce((first, stage) => (key(stage) < key(first) ? stage : first));
 }
 
 /** 予算のフォルダの名前から金額を除く。アプリの BudgetName と同じに読むことを、tests/budgets.json で確かめている */
@@ -313,16 +318,11 @@ function isAmount(text) {
   });
 }
 
-/** `10月分` や `12-22` のような日付・数量は、段階とみなさない */
+/** 2 桁の番号と名前。`10月分` や `12-22` のような日付・数量は段階とみなさない。アプリの Stage と同じに読むことを、tests/stages.json で確かめている */
 function isStage(folderName) {
-  return /^[1-9][0-9](?![0-9年月日円万個枚回本件%]|[-.][0-9])/.test(folderName.normalize('NFKC').trim());
-}
-
-/** 番号・枝の英字・全体を囲むかっこを除いた、段階の名前 */
-function stageName(folderName) {
-  const name = folderName.normalize('NFKC').trim().replace(/^[0-9]{2}(?:[a-z](?=_))?[_ .-]?/, '').trim();
-  const inside = name.match(/^\((.*)\)$/);
-  return inside ? inside[1].trim() : name;
+  const name = folderName.normalize('NFKC').trim();
+  return /^[1-9][0-9](?![0-9年月日円万個枚回本件%]|[-.][0-9])/.test(name)
+    && name.slice(2).replace(/^(?:[a-z](?=_))?[_ .-]?/, '').trim() !== '';
 }
 
 function rootFolder() {

@@ -2,7 +2,7 @@
 
 ## 状態
 
-試作 (2026-12-24、[#152](https://github.com/shinyaoguri/budget-bridge/issues/152))。[0146](0146-import-from-gmail.md) のうち、合図のラベルを別に付ける決定と、段階の `メモ.txt` にラベルを書く決定を置き換える
+試作 (2026-12-24、[#152](https://github.com/shinyaoguri/budget-bridge/issues/152))。[0146](0146-import-from-gmail.md) のうち、合図のラベルを別に付ける決定と、段階の `メモ.txt` にラベルを書く決定を置き換える。「Inbox」という名前の段階に入れる決定と、ラベルを予算の名前だけにする決定は、[0158](0158-import-into-first-stage.md) が置き換えた。取り込みにだけ使うラベルをスクリプトが作り、人が 1 つだけ付けることは変わらない
 
 ## 文脈
 

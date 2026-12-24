@@ -1,0 +1,20 @@
+[
+  { "folder": "10_検討中", "isStage": true },
+  { "folder": "10_(検討中)", "isStage": true },
+  { "folder": "30a_発注済", "isStage": true },
+  { "folder": "４０＿発注済", "isStage": true },
+  { "folder": "10 発注済", "isStage": true },
+  { "folder": "10発注済", "isStage": true },
+  { "folder": "10-発注済", "isStage": true },
+  { "folder": "10A", "isStage": true },
+  { "folder": "10", "isStage": false },
+  { "folder": "10_", "isStage": false },
+  { "folder": "09_発注済", "isStage": false },
+  { "folder": "100_発注済", "isStage": false },
+  { "folder": "10月分", "isStage": false },
+  { "folder": "12-22", "isStage": false },
+  { "folder": "10.5", "isStage": false },
+  { "folder": "50%", "isStage": false },
+  { "folder": "発注済", "isStage": false },
+  { "folder": "2026年度", "isStage": false }
+]

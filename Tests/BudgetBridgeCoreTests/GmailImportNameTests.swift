@@ -15,6 +15,11 @@ import Testing
         let hasAmount: Bool
     }
 
+    private struct StageFolder: Decodable {
+        let folder: String
+        let isStage: Bool
+    }
+
     private func samples<Sample: Decodable>(_ file: String) throws -> [Sample] {
         let url = URL(filePath: #filePath).deletingLastPathComponent()
             .appending(path: "../../gmail-import/tests/\(file)")
@@ -32,6 +37,14 @@ import Testing
             #expect(reading.issues.isEmpty, "\(name)")
             #expect(reading.name == CaseName(title: name), "\(name)")
             #expect(reading.name.folderName == name, "\(name)")
+        }
+    }
+
+    /// 違って読むと、アプリの先頭の段階でない場所に入る
+    @Test func 同じフォルダを段階とみなす() throws {
+        let samples: [StageFolder] = try samples("stages.json")
+        for sample in samples {
+            #expect((Stage(folderName: sample.folder) != nil) == sample.isStage, "\(sample.folder)")
         }
     }
 
