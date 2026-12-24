@@ -219,6 +219,21 @@ private final class FakeFolder: Sendable {
         #expect(reasons["80_完了"] == "まだ中を読めていません (未取得)")
     }
 
+    @Test("小計はカンマと約を付け、足していない案件があれば断る")
+    func subtotalDisplay() {
+        let ledger = Ledger.read(
+            root: .folder(
+                "科研費A_10万円",
+                [
+                    .folder("20_発注済", [.folder("電球_約12800円"), .folder("工具")]),
+                    .folder("80_完了", [.folder("本棚_500円")]),
+                ]))
+        let subtotals = Board(budgets: ledger.budgets).columns.map(\.subtotal)
+        #expect(subtotals.map(\.display) == ["約12,800円", "500円"])
+        #expect(subtotals.map(\.uncountedNote) == ["ほか 1 件は含まない", nil])
+        #expect(subtotals.map(\.spoken) == ["小計 約12,800円、ほか 1 件は含まない", "小計 500円"])
+    }
+
     @Test("金額はカンマを付け、内訳と約を残す")
     func amountDisplay() throws {
         #expect(try #require(Amount(text: "約15000円+500円")).display == "約15,000円 + 500円")

@@ -23,8 +23,7 @@ extension Ledger {
 
         for item in budget.cases {
             let deducts = budget.rules.deducts(item.stage)
-            // 推測した金額では計算しない
-            guard let amount = item.name.amount, !item.issues.contains(where: \.affectsAmount) else {
+            guard let amount = item.countableAmount else {
                 if deducts { uncounted.append(item.path) }
                 continue
             }
