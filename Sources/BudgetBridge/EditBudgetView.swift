@@ -36,19 +36,24 @@ struct EditBudgetView: View {
                 Section {
                     StageList(
                         stages: $flow.stages, scroller: scroller, deducts: { edit.deducts($0) },
-                        setDeducts: { edit.setDeducts($0, for: $1) },
-                        isFilled: { stage in
-                            !edit.canRemove(
-                                stage, in: store.ledger ?? Ledger(), excluded: store.exclusions ?? [])
-                        }
+                        setDeducts: { edit.setDeducts($0, for: $1) }, isFilled: isFilled
                     )
                     .onSubmit(save)
                 } header: {
                     StageListHeader(title: flow.name.map { "段階 (\($0))" } ?? "段階")
+                } footer: {
+                    if flow.stages.contains(where: isFilled) {
+                        Text("案件などが入っている段階は消せません。先に案件を移してください")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
         }
         .frame(width: 480, height: 640)
+    }
+
+    private func isFilled(_ stage: NewStage) -> Bool {
+        !edit.canRemove(stage, in: store.ledger ?? Ledger(), excluded: store.exclusions ?? [])
     }
 }
 

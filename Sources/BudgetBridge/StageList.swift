@@ -56,7 +56,9 @@ struct StageList: View {
             StageNameField(name: stage.name, id: stage.wrappedValue.id, original: original, added: $added)
             BranchMenu(name: name, branch: stage.branch, used: Set(stages.compactMap(\.branch)))
             Button("\(name)を消す", systemImage: "minus.circle") { remove(stage.wrappedValue) }
-                .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
+                .labelStyle(.iconOnly).buttonStyle(.borderless)
+                // 色を決めると、押せないときの薄い表示が無くなる
+                .foregroundStyle(isFilled ? .quaternary : .secondary)
                 .disabled(isFilled)
                 .help(isFilled ? "案件などが入っているので消せません" : "この段階を消す")
                 .accessibilityHint(isFilled ? "案件などが入っているので消せません" : "")
