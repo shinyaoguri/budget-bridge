@@ -64,7 +64,7 @@ struct CaseDetailView: View {
         .padding(6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
-        .dropTarget(cornerRadius: 6, move: nil) { documents in
+        .dropTarget(cornerRadius: Look.controlRadius, move: nil) { documents in
             NSApp.activate()
             Task { await store.addDocuments(documents, to: card.id) }
         }
@@ -118,9 +118,9 @@ private struct AddDocumentsButton: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-            .background(.quaternary.opacity(isHovering ? 0.6 : 0.2), in: .rect(cornerRadius: 6))
+            .background(isHovering ? Look.well : .clear, in: .rect(cornerRadius: Look.controlRadius))
             .overlay {
-                RoundedRectangle(cornerRadius: 6)
+                RoundedRectangle(cornerRadius: Look.controlRadius)
                     .strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: [4]))
             }
             .contentShape(.rect)

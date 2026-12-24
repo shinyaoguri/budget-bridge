@@ -106,7 +106,6 @@ struct ContentView: View {
                     if !store.isSearching, let budget = store.selectedBudget {
                         LabelFilterBar(filter: $store.labelFilter, budgets: [budget])
                     }
-                    Divider()
                     if store.isSearching {
                         SearchResultsView(
                             results: store.searchResults, ledger: ledger,
@@ -147,6 +146,18 @@ struct ContentView: View {
             }
             .navigationTitle(title)
             .navigationSubtitle(subtitle)
+            .toolbar {
+                if !store.isSearching, let budget = store.selectedBudget {
+                    LabelFilterMenu(filter: $store.labelFilter, budget: budget)
+                }
+                Button("新しい案件", systemImage: "plus") {
+                    if let ledger = store.ledger {
+                        newCase = CaseEntry(new: NewCase(in: ledger, budget: selection?.budget))
+                    }
+                }
+                .disabled(!store.canCreateCase)
+                .help("新しい案件を作る (⌘N)")
+            }
         }
         // ツールバーに置くと、詳細を開いたときにそのボタンの場所を取り、ボタンを隠してしまう
         .searchable(text: $store.searchText, placement: .sidebar, prompt: "すべての予算から探す")

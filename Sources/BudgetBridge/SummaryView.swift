@@ -37,10 +37,10 @@ struct SummaryView: View {
                 }
             }
             .frame(maxWidth: 960, alignment: .leading)
-            .padding(16)
+            .padding(Look.margin)
             .frame(maxWidth: .infinity)
         }
-        .background { SummaryBackground() }
+        .background(Look.well)
     }
 
     /// 初めから開いておくまとまり。終わった年度は畳むが、すべて終わっていれば、いちばん新しいものを開く
@@ -172,7 +172,7 @@ private struct BudgetSummaryRow: View {
                     }
                 }
                 if let balance {
-                    BudgetBar(balance: balance, elapsed: elapsed).frame(height: 12)
+                    BudgetBar(balance: balance, elapsed: elapsed).frame(height: Look.barHeight)
                     HStack {
                         Text(balance.usageText)
                             .font(.callout).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
@@ -309,7 +309,7 @@ private struct LabelSpendingCard: View {
                                 width: max(
                                     Double(row.yen) / Double(longest) * space.size.width, space.size.height))
                     }
-                    .frame(height: 12).accessibilityHidden(true)
+                    .frame(height: Look.barHeight).accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .combine)
             }

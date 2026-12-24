@@ -107,7 +107,7 @@ extension View {
     ///   - isInside: 案件は外側の場所に落としたことになる。案件を重ねたときの縁も、外側に出す
     ///   - move: 案件を受けないなら `nil`
     func dropTarget(
-        cornerRadius: CGFloat = 10, isInside: Bool = false, move: (([FolderPath]) -> Void)?,
+        cornerRadius: CGFloat = Look.panelRadius, isInside: Bool = false, move: (([FolderPath]) -> Void)?,
         importDocuments: @escaping ([URL]) -> Void
     ) -> some View {
         modifier(

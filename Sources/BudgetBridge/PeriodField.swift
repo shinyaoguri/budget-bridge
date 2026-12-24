@@ -98,8 +98,8 @@ struct PeriodListView: View {
         .frame(minWidth: 100, maxWidth: maxWidth)
         .fixedSize(horizontal: true, vertical: false)
         .padding(5)
-        .background(.background, in: .rect(cornerRadius: 10))
-        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator) }
+        .background(.background, in: .rect(cornerRadius: Look.cardRadius))
+        .overlay { RoundedRectangle(cornerRadius: Look.cardRadius).strokeBorder(.separator) }
         // まとめてから影を付けないと、文字にも影が付く
         .compositingGroup()
         .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
@@ -122,7 +122,10 @@ struct PeriodListView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: Self.rowHeight)
         .foregroundStyle(isActive ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-        .background(isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 6))
+        .background(
+            isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear),
+            in: .rect(cornerRadius: Look.controlRadius)
+        )
         .contentShape(.rect)
     }
 }

@@ -14,7 +14,7 @@ struct BoardView: View {
 
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: 10) {
                 ForEach(board.columns) { column in
                     if isFolded(column) {
                         FoldedColumn(column: column) { store.setFolded(false, column: column.id) }
@@ -38,7 +38,7 @@ struct BoardView: View {
                     }
                 }
             }
-            .padding(16)
+            .padding(.horizontal, Look.margin).padding(.top, 8).padding(.bottom, Look.margin)
         }
     }
 
@@ -99,10 +99,10 @@ private struct FoldedColumn: View {
                 Image(systemName: "chevron.right")
                 StageLabel(name: column.name, branch: column.branch).font(.headline)
                 Text("\(column.cards.count) 件").foregroundStyle(.secondary)
-                SubtotalView(subtotal: column.subtotal, alignment: .center)
+                SubtotalView(subtotal: column.subtotal)
             }
             .padding(12).frame(minWidth: 90)
-            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
+            .background(Look.well, in: .rect(cornerRadius: Look.panelRadius))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(column.name) \(column.cards.count) 件を開く。\(column.subtotal.spoken)")
@@ -112,16 +112,17 @@ private struct FoldedColumn: View {
 /// 列の案件の合計と、足していない件数
 private struct SubtotalView: View {
     let subtotal: Board.Subtotal
-    var alignment: HorizontalAlignment = .leading
 
     var body: some View {
-        VStack(alignment: alignment, spacing: 1) {
-            Text(subtotal.display).font(.callout).monospacedDigit()
+        // 隣の列とカードの上端が揃うように、断りを次の行へ送らない
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(subtotal.display).font(.callout).monospacedDigit().foregroundStyle(.secondary)
             if let note = subtotal.uncountedNote {
                 Text(note).font(.caption).foregroundStyle(.orange)
                     .help("金額が無いか、確認が必要な案件は、小計に足していません")
             }
         }
+        .lineLimit(1).minimumScaleFactor(0.8)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(subtotal.spoken)
     }
@@ -140,46 +141,60 @@ private struct ColumnView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                StageLabel(name: column.name, branch: column.branch).font(.headline)
-                Text("\(column.cards.count)").foregroundStyle(.secondary)
-                Spacer()
-                Button("\(column.name)に新しい案件を作る", systemImage: "plus", action: create)
-                    .labelStyle(.iconOnly).buttonStyle(.borderless)
-                    .help("この段階に新しい案件を作る")
-                Button("\(column.name)を畳む", systemImage: "chevron.left", action: fold)
-                    .labelStyle(.iconOnly).buttonStyle(.borderless)
-                    .help("この列を畳む")
+            VStack(alignment: .leading, spacing: 2) {
+                header
+                SubtotalView(subtotal: column.subtotal)
             }
-            SubtotalView(subtotal: column.subtotal)
+            .padding(.horizontal, 10).padding(.top, 4)
             ScrollView {
                 LazyVStack(spacing: 8) {
                     ForEach(column.cards) { card in
-                        Button {
-                            click(card)
-                        } label: {
-                            CardView(card: card, isSelected: isSelected(card))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(isSelected(card) ? .isSelected : [])
-                        .accessibilityAction(
-                            named: store.selection.items.contains(card.id) ? "選択から外す" : "選択に加える"
-                        ) { store.selection.toggle(card.id, opened: shownCase) }
-                        .draggable(CaseReference(dragged(with: card))) {
-                            DragPreview(card: card, count: dragged(with: card).count)
-                        }
-                        .contextMenu { menu(for: card) }
-                        .dropTarget(cornerRadius: 8, isInside: true, move: move) { documents in
-                            // Finder から落とした後、そのまま内容を直せるようにする
-                            NSApp.activate()
-                            Task { await store.addDocuments(documents, to: card.id) }
-                        }
+                        cardButton(card)
                     }
                 }
+                // カードの影が、端で切れないようにする
+                .padding(.bottom, 2)
             }
         }
-        .padding(12).frame(width: 250)
-        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
+        .padding(Look.panelPadding).frame(width: 250)
+        .background(Look.well, in: .rect(cornerRadius: Look.panelRadius))
+    }
+
+    private var header: some View {
+        HStack {
+            StageLabel(name: column.name, branch: column.branch).font(.headline).lineLimit(1)
+            Text("\(column.cards.count)").foregroundStyle(.secondary).monospacedDigit()
+            Spacer()
+            Group {
+                Button("\(column.name)に新しい案件を作る", systemImage: "plus", action: create)
+                    .help("この段階に新しい案件を作る")
+                Button("\(column.name)を畳む", systemImage: "chevron.left", action: fold)
+                    .help("この列を畳む")
+            }
+            .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
+        }
+    }
+
+    private func cardButton(_ card: Board.Card) -> some View {
+        Button {
+            click(card)
+        } label: {
+            CardView(card: card, isSelected: isSelected(card))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected(card) ? .isSelected : [])
+        .accessibilityAction(
+            named: store.selection.items.contains(card.id) ? "選択から外す" : "選択に加える"
+        ) { store.selection.toggle(card.id, opened: shownCase) }
+        .draggable(CaseReference(dragged(with: card))) {
+            DragPreview(card: card, count: dragged(with: card).count)
+        }
+        .contextMenu { menu(for: card) }
+        .dropTarget(cornerRadius: Look.cardRadius, isInside: true, move: move) { documents in
+            // Finder から落とした後、そのまま内容を直せるようにする
+            NSApp.activate()
+            Task { await store.addDocuments(documents, to: card.id) }
+        }
     }
 }
 
@@ -224,7 +239,7 @@ private struct DragPreview: View {
     let count: Int
 
     var body: some View {
-        CardView(card: card, isSelected: true).frame(width: 226)
+        CardView(card: card, isSelected: true).frame(width: 234)
             .overlay(alignment: .topTrailing) {
                 if count > 1 {
                     Text("\(count)").font(.callout.bold()).foregroundStyle(.white)
@@ -245,7 +260,8 @@ private struct CardView: View {
             Text(name.title.isEmpty ? "件名なし" : name.title).lineLimit(3)
             HStack {
                 if let amount = name.amount {
-                    Text((amount.isApproximate ? "約" : "") + amount.yen.yenText).monospacedDigit()
+                    Text((amount.isApproximate ? "約" : "") + amount.yen.yenText).fontWeight(.medium)
+                        .monospacedDigit()
                 } else {
                     Text("金額なし").foregroundStyle(.secondary)
                 }
@@ -256,9 +272,13 @@ private struct CardView: View {
             }
             .font(.callout)
             if card.item.flow != nil || !name.labels.isEmpty {
-                HStack(spacing: 6) {
+                HStack(spacing: 4) {
                     if let flow = card.item.flow { Text(flow) }
-                    ForEach(name.labels, id: \.self) { Text("#\($0)") }
+                    ForEach(name.labels, id: \.self) { label in
+                        Text(label).padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(Look.well, in: .capsule)
+                            .accessibilityLabel("ラベル \(label)")
+                    }
                 }
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -269,13 +289,7 @@ private struct CardView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(.background, in: .rect(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(
-                    isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator),
-                    lineWidth: isSelected ? 2 : 1)
-        }
+        .raisedCard(radius: Look.cardRadius, isSelected: isSelected)
         .contentShape(.rect)
     }
 }

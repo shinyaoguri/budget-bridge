@@ -60,7 +60,7 @@ struct BudgetHeader: View {
                             figures(balance)
                         }
                     }
-                    BudgetBar(balance: balance, elapsed: nil).frame(height: 8)
+                    BudgetBar(balance: balance, elapsed: nil).frame(height: Look.barHeight)
                     if let note = balance.consideringNote {
                         Text(note).font(.callout).foregroundStyle(.orange)
                     }
@@ -70,7 +70,7 @@ struct BudgetHeader: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 4)
+        .barPadding()
     }
 
     private func remaining(_ balance: Balance) -> some View {

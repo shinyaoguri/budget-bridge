@@ -18,7 +18,6 @@ struct SummaryCard<Content: View>: View {
     /// 見出しの右に小さく添えるもの
     var detail: String?
     @ViewBuilder let content: Content
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -35,15 +34,8 @@ struct SummaryCard<Content: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(colorScheme == .dark ? Color.white.opacity(0.07) : .white, in: .rect(cornerRadius: 14))
+        .raisedCard(radius: Look.panelRadius)
     }
-}
-
-/// カードを浮かせて見せる、サマリーの地の色
-struct SummaryBackground: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View { colorScheme == .dark ? Color.clear : Color(white: 0.95) }
 }
 
 /// 大きな数字に、小さな灰色の単位を添えた金額
