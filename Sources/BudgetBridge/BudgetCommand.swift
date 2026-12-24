@@ -5,12 +5,14 @@ import SwiftUI
 ///
 /// 足すときは、ここの `case` と `groups(for:)` に加える。動きは `SidebarView.perform` に書く。
 enum BudgetCommand: Hashable {
-    case edit, stageRules, delete
+    case edit, stageRules, moveUp, moveDown, delete
 
     var title: String {
         switch self {
         case .edit: "名前・金額・段階を変える…"
         case .stageRules: "残額から引く段階…"
+        case .moveUp: "上へ"
+        case .moveDown: "下へ"
         case .delete: "削除…"
         }
     }
@@ -19,6 +21,8 @@ enum BudgetCommand: Hashable {
         switch self {
         case .edit: "pencil"
         case .stageRules: "checklist"
+        case .moveUp: "arrow.up"
+        case .moveDown: "arrow.down"
         case .delete: "trash"
         }
     }
@@ -33,13 +37,18 @@ enum BudgetCommand: Hashable {
     }
 
     /// この予算に行えること。区切り線で分ける組ごとに、出す順に並べる
-    static func groups(for budget: Budget) -> [[BudgetCommand]] {
+    ///
+    /// - Parameter siblings: 同じまとまりの予算。出ている順
+    static func groups(for budget: Budget, among siblings: [Budget]) -> [[BudgetCommand]] {
         // ルート自身が予算なら、名前を変えるか消すと、管理するフォルダを見失う
         let isRoot = budget.path.components.isEmpty
         var settings: [BudgetCommand] = []
         if !isRoot { settings.append(.edit) }
         if budget.amount != nil { settings.append(.stageRules) }
-        return [settings, isRoot ? [] : [.delete]].filter { !$0.isEmpty }
+        var moves: [BudgetCommand] = []
+        if let first = siblings.first, first.path != budget.path { moves.append(.moveUp) }
+        if let last = siblings.last, last.path != budget.path { moves.append(.moveDown) }
+        return [settings, moves, isRoot ? [] : [.delete]].filter { !$0.isEmpty }
     }
 }
 

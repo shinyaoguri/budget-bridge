@@ -52,6 +52,8 @@ final class LedgerStore {
     private(set) var collapsedPeriods: Set<FolderPath> = []
     /// カンバンで畳んでいる列
     private(set) var foldedColumns: Set<Board.Column.ID> = []
+    /// 人が並べ替えた、予算の順番
+    private(set) var budgetOrder = BudgetOrder()
     /// 作成・移動・改名を取り消すための記録先。ウィンドウが持つものを使う
     @ObservationIgnored weak var undoManager: UndoManager?
 
@@ -92,6 +94,8 @@ final class LedgerStore {
     private static let collapsedKey = "collapsedPeriods"
     /// ルートの場所ごとの、畳んでいる列の名前
     private static let foldedKey = "foldedColumns"
+    /// ルートの場所ごとの、並べ替えた予算の順番
+    private static let orderKey = "budgetOrder"
 
     init(
         defaults: UserDefaults = .standard,
@@ -116,6 +120,7 @@ final class LedgerStore {
         root = defaults.string(forKey: Self.rootKey).map { URL(filePath: $0, directoryHint: .isDirectory) }
         collapsedPeriods = savedCollapsedPeriods()
         foldedColumns = savedFoldedColumns()
+        budgetOrder = savedBudgetOrder()
     }
 
     func choose(_ url: URL) async {
@@ -124,6 +129,7 @@ final class LedgerStore {
         root = url
         collapsedPeriods = savedCollapsedPeriods()
         foldedColumns = savedFoldedColumns()
+        budgetOrder = savedBudgetOrder()
         ledger = nil
         urls = [:]
         format = .unread
@@ -163,6 +169,54 @@ final class LedgerStore {
         var saved = defaults.dictionary(forKey: Self.foldedKey) ?? [:]
         saved[root.path] = foldedColumns.isEmpty ? nil : foldedColumns.map(\.name)
         defaults.set(saved, forKey: Self.foldedKey)
+    }
+
+    /// まとまりの中の予算を、渡した順に並べる。空なら名前の順に戻す
+    func arrange(_ budgets: [FolderPath], in period: FolderPath) {
+        var order = budgetOrder
+        order.arrange(budgets, in: period)
+        // 動かさずに離しただけなら、名前の順のままにする
+        guard budgets != self.budgets(in: period), order != budgetOrder else { return }
+        change(order)
+    }
+
+    /// 同じまとまりの中で、予算を上 (負) か下へ動かす
+    func shift(_ budget: FolderPath, by offset: Int) {
+        var budgets = budgets(in: budget.parent)
+        guard let index = budgets.firstIndex(of: budget), budgets.indices.contains(index + offset) else {
+            return
+        }
+        budgets.swapAt(index, index + offset)
+        arrange(budgets, in: budget.parent)
+    }
+
+    private func budgets(in period: FolderPath) -> [FolderPath] {
+        (ledger?.budgets ?? []).map(\.path).filter { $0.parent == period }
+    }
+
+    /// 並べ替えも取り消せるようにする。できないと、⌘Z でその前の別の変更が戻る
+    private func change(_ order: BudgetOrder) {
+        let old = budgetOrder
+        keep(order)
+        ledger?.arrange(by: order)
+        undoManager?.registerUndo(withTarget: self) { store in
+            MainActor.assumeIsolated { store.change(old) }
+        }
+        undoManager?.setActionName("予算の並べ替え")
+    }
+
+    private func keep(_ order: BudgetOrder) {
+        guard let root, order != budgetOrder else { return }
+        budgetOrder = order
+        var saved = defaults.dictionary(forKey: Self.orderKey) ?? [:]
+        saved[root.path] = order.paths.isEmpty ? nil : order.paths.map(\.components)
+        defaults.set(saved, forKey: Self.orderKey)
+    }
+
+    private func savedBudgetOrder() -> BudgetOrder {
+        guard let root else { return BudgetOrder() }
+        let saved = defaults.dictionary(forKey: Self.orderKey)?[root.path] as? [[String]]
+        return BudgetOrder((saved ?? []).map { FolderPath($0) })
     }
 
     private func savedFoldedColumns() -> Set<Board.Column.ID> {
@@ -321,6 +375,10 @@ final class LedgerStore {
             setCollapsed(false, period: period)
             setCollapsed(true, period: new)
         }
+        var order = budgetOrder
+        order.relocate(by: renames)
+        keep(order)
+        ledger.arrange(by: order)
         unshownChanges = []
         identifiers = scan.identifiers
         if self.ledger != ledger { self.ledger = ledger }
@@ -1099,6 +1157,8 @@ extension LedgerStore {
     private func forgetUndo() {
         for target in undoTargets { undoManager?.removeAllActions(withTarget: target) }
         undoTargets = []
+        // 予算の並べ替え
+        undoManager?.removeAllActions(withTarget: self)
     }
 
     /// 取り消しとやり直しの両方で呼ばれる

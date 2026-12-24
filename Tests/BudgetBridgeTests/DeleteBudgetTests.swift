@@ -158,11 +158,26 @@ import Testing
     @Test("金額の無い予算に残額の設定を出さず、ルート自身が予算なら名前の変更と削除を出さない")
     func groups() throws {
         let normal = try budget(.folder("研究費", [.folder("科研費A_10万円", Self.stages)]))
-        #expect(BudgetCommand.groups(for: normal) == [[.edit, .stageRules], [.delete]])
+        #expect(BudgetCommand.groups(for: normal, among: [normal]) == [[.edit, .stageRules], [.delete]])
         let withoutAmount = try budget(.folder("研究費", [.folder("科研費A", Self.stages)]))
-        #expect(BudgetCommand.groups(for: withoutAmount) == [[.edit], [.delete]])
-        #expect(BudgetCommand.groups(for: try budget(.folder("科研費A_10万円", Self.stages))) == [[.stageRules]])
-        #expect(BudgetCommand.groups(for: try budget(.folder("科研費A", Self.stages))).isEmpty)
+        #expect(BudgetCommand.groups(for: withoutAmount, among: [withoutAmount]) == [[.edit], [.delete]])
+        let root = try budget(.folder("科研費A_10万円", Self.stages))
+        #expect(BudgetCommand.groups(for: root, among: [root]) == [[.stageRules]])
+        let bare = try budget(.folder("科研費A", Self.stages))
+        #expect(BudgetCommand.groups(for: bare, among: [bare]).isEmpty)
+    }
+
+    @Test("端の予算には、動けない向きを出さない")
+    func moves() throws {
+        let budgets = Ledger.read(
+            root: .folder("研究費", ["A", "B", "C"].map { .folder("\($0)_10万円", Self.stages) })
+        ).budgets
+        try #require(budgets.count == 3)
+        let moves = budgets.map { budget in
+            BudgetCommand.groups(for: budget, among: budgets).flatMap(\.self)
+                .filter { [.moveUp, .moveDown].contains($0) }
+        }
+        #expect(moves == [[.moveDown], [.moveUp, .moveDown], [.moveUp]])
     }
 
     @Test("警告に、中の別の予算も含めた案件の数を出す。似た名前の予算は数えない")

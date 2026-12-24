@@ -328,20 +328,33 @@ import Testing
     @Test("前の版が覚えた、選んだフォルダと畳み方を引き継ぐ")
     func settings() async throws {
         try FormatSample(named: "format-1/procedure.json").write(to: root)
-        let file = FormatSample.directory.appending(path: "settings/1.json")
-        let text = try String(contentsOf: file, encoding: .utf8)
-            .replacingOccurrences(of: "{root}", with: root.path)
-        let saved = try #require(
-            try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
-        let defaults = try defaults()
-        for (key, value) in saved { defaults.set(value, forKey: key) }
-
-        let store = LedgerStore(defaults: defaults)
+        let store = LedgerStore(defaults: try defaults(savedAs: "settings/1.json"))
         #expect(store.root?.path == root.path)
         #expect(store.collapsedPeriods == [FolderPath(["2026年度"])])
         #expect(store.foldedColumns == [Board.Column.ID(name: "完了"), Board.Column.ID(name: "見送り")])
         await store.refresh()
         #expect(store.ledger?.budgets.count == 1)
+    }
+
+    @Test("前の版が覚えた、予算の順番を引き継ぐ")
+    func budgetOrder() throws {
+        let store = LedgerStore(defaults: try defaults(savedAs: "settings/2.json"))
+        #expect(store.collapsedPeriods == [FolderPath(["2025年度"])])
+        #expect(
+            store.budgetOrder.paths == [
+                FolderPath(["2026年度", "学内_10万円"]), FolderPath(["2026年度", "科研費A_10万円"]),
+            ])
+    }
+
+    /// 見本の設定を、このテストのルートのものとして入れる
+    private func defaults(savedAs sample: String) throws -> UserDefaults {
+        let text = try String(contentsOf: FormatSample.directory.appending(path: sample), encoding: .utf8)
+            .replacingOccurrences(of: "{root}", with: root.path)
+        let saved = try #require(
+            try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        let defaults = try defaults()
+        for (key, value) in saved { defaults.set(value, forKey: key) }
+        return defaults
     }
 
     @Test("設定の置き場所を決めるアプリの ID を変えない")
