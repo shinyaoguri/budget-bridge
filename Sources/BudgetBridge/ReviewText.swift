@@ -215,9 +215,9 @@ extension NewBudgetProblem {
         switch self {
         case .missingName: "予算の名前を入力してください"
         case .unreadableAmount: "金額は「120万円」や「1200000円」のように入力してください"
-        case .unreadableStage(let name): "段階「\(name)」は「10_検討中」のように、10〜99 の番号と名前にしてください"
         case .repeatedStage(let name): "段階「\(name)」が 2 つあります"
         case .tooFewStages: "段階は 2 つ以上必要です"
+        case .tooManyStages: "段階は 90 個までです"
         case .hiddenName: "「.」で始まる名前は使えません。フォルダが隠れてしまいます"
         case .unusableCharacter: "「:」や改行は、フォルダ名に使えません"
         case .nameTaken(let path): "「\(path)」は、すでにあります"

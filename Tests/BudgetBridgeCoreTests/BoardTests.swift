@@ -19,7 +19,7 @@ import Testing
         #expect(columns.map(\.cards.count) == [0, 1, 0])
     }
 
-    @Test("予算と流れをまたいで同じ名前の段階を合わせ、小さい方の番号で並べる")
+    @Test("予算と流れをまたいで、同じ名前の段階を合わせる")
     func mergesAcrossBudgets() {
         let ledger = ledger([
             .folder(
@@ -40,13 +40,33 @@ import Testing
         #expect(columns[0].cards.count == 3)
     }
 
-    @Test("番号が大きく違っても、名前が同じ段階は 1 列に合わせる")
-    func mergesDistantNumbers() {
-        let ledger = ledger([
-            .folder("科研費A_10万円", [.folder("15_確認済"), .folder("90_見送り")]),
-            .folder("科研費B_10万円", [.folder("20_発注済"), .folder("80_確認済")]),
-        ])
-        #expect(Board(budgets: ledger.budgets).columns.map(\.name) == ["確認済", "発注済", "見送り"])
+    /// 段階だけを持つ予算を並べたときの、列の名前
+    private func columns(_ budgets: [String]...) -> [String] {
+        let folders = budgets.enumerated().map { index, stages in
+            FolderNode.folder("予算\(index)_10万円", stages.map { .folder($0) })
+        }
+        return Board(budgets: ledger(folders).budgets).columns.map(\.name)
+    }
+
+    @Test("番号の付け方が予算ごとに違っても、それぞれの予算の中での前後を崩さない")
+    func keepsOrderInEachBudget() {
+        // 間に「内定」を足した予算は、後ろの番号がずれる
+        let old = ["10_検討中", "15_見積中", "20_発注済", "80_完了"]
+        let new = ["10_検討中", "20_見積中", "30_内定", "40_発注済", "50_完了"]
+        #expect(columns(old, new) == ["検討中", "見積中", "内定", "発注済", "完了"])
+        #expect(columns(new, old) == ["検討中", "見積中", "内定", "発注済", "完了"])
+        #expect(columns(["15_確認済", "90_見送り"], ["20_発注済", "80_確認済"]) == ["発注済", "確認済", "見送り"])
+    }
+
+    @Test("どちらが先とも決まらない列は、番号の順に並べる")
+    func unrelatedStages() {
+        #expect(columns(["20_発注済", "80_完了"], ["10_申請済", "30_精算済"]) == ["申請済", "発注済", "精算済", "完了"])
+        #expect(columns(["20_乙", "20_甲", "30_完了"], ["10_甲", "20_乙"]) == ["甲", "乙", "完了"])
+    }
+
+    @Test("予算どうしで順番が食い違っても、すべての列を 1 度ずつ並べる")
+    func contradictingBudgets() {
+        #expect(columns(["10_受取済", "20_発注済", "30_完了"], ["15_発注済", "25_受取済"]) == ["受取済", "発注済", "完了"])
     }
 
     @Test("渡した予算の段階と案件だけを並べる")

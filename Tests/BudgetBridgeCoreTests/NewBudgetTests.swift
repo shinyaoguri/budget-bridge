@@ -6,13 +6,13 @@ import Testing
     private static let december = CalendarDate(year: 2026, month: 12, day: 23)!
 
     private func new(
-        _ name: String, amount: String = "120万円", period: String = "2026年度", stages: String? = nil
+        _ name: String, amount: String = "120万円", period: String = "2026年度", stages: [String]? = nil
     ) -> NewBudget {
         var new = NewBudget(in: Ledger(), today: Self.december)
         new.name = name
         new.amount = amount
         new.period = period
-        if let stages { new.stages = stages }
+        if let stages { new.stages = stages.map { NewStage(name: $0) } }
         return new
     }
 
@@ -25,11 +25,20 @@ import Testing
         } catch { return error }
     }
 
+    /// 残額に入れない段階の名前
+    private func ignored(_ new: NewBudget, in ledger: Ledger) -> [String] {
+        new.stages.filter { !new.deducts($0, in: ledger) }.map(\.name)
+    }
+
     @Test("何も無いところから、標準の段階を持つ予算になる")
     func standard() throws {
         let plan = try new(" 科研費A ").plan(in: Ledger(), rootName: "研究費")
         #expect(plan.budget == FolderPath(["2026年度", "科研費A_120万円"]))
-        #expect(plan.stages.map(\.name) == NewBudget.standardStages)
+        #expect(
+            plan.stages.map(\.name) == [
+                "10_検討中", "20_見積中", "30_発注済", "40_受取済", "50_印刷済", "60_カード処理待", "70_事務提出済",
+                "80_財務システム確認済", "90_見送り",
+            ])
         #expect(plan.rules.text.hasPrefix("検討中: 引かない\n見積中: 引かない\n見送り: 引かない\n\n"))
         let ledger = Ledger.read(
             root: .folder("研究費", [.folder("2026年度", [.folder("科研費A_120万円", plan.stages)])]),
@@ -93,17 +102,18 @@ import Testing
                     // 流れに分かれているので、段階だけではまねられない
                     .folder("C_10万円", [.folder("出張", [.folder("20_申請"), .folder("80_精算")])]),
                 ]))
-        func stages(like budget: String?) -> String {
-            NewBudget(in: ledger, like: budget.map { FolderPath([$0]) }, today: Self.december).stages
+        func stages(like budget: String?) -> [String] {
+            NewBudget(in: ledger, like: budget.map { FolderPath([$0]) }, today: Self.december).stages.map(
+                \.name)
         }
-        #expect(stages(like: "A_10万円") == "20_注文\n85_終わり")
-        #expect(stages(like: "B_10万円") == "10_検討\n80_完了")
-        #expect(stages(like: nil) == NewBudget.standardStages.joined(separator: "\n"))
-        // 80 番台が無くても、まねられる
-        let unfinished = Ledger.read(
-            root: .folder("研究費", [.folder("D_10万円", [.folder("10_検討"), .folder("20_注文")])]))
-        #expect(
-            NewBudget(in: unfinished, today: Self.december).stages == "10_検討\n20_注文")
+        #expect(stages(like: "A_10万円") == ["注文", "終わり"])
+        #expect(stages(like: "B_10万円") == ["検討", "完了"])
+        #expect(stages(like: nil) == NewBudget.standardStages)
+        // 番号だけが違う同じ名前は、1 つにする
+        let repeated = Ledger.read(
+            root: .folder(
+                "研究費", [.folder("D_10万円", [.folder("10_検討"), .folder("20_注文"), .folder("30_検討")])]))
+        #expect(NewBudget(in: repeated, today: Self.december).stages.map(\.name) == ["検討", "注文"])
         // まとまりを使っていないなら、それに合わせる
         #expect(NewBudget(in: ledger, today: Self.december).period == "")
     }
@@ -118,57 +128,57 @@ import Testing
 
     private static let stages = ["10_検討中", "15_見積中", "20_発注済", "80_完了"]
 
-    private func like(_ ledger: Ledger, stages: String? = nil) -> NewBudget {
+    private func like(_ ledger: Ledger) -> NewBudget {
         var new = NewBudget(in: ledger, today: Self.december)
         new.name = "B"
-        if let stages { new.stages = stages }
         return new
     }
 
     @Test("まねた予算の、残額に入れない段階の設定を引き継ぐ。その予算の控えは写さない")
     func inheritRules() throws {
-        let ledger = ledger(rules: "完了: 引かない\n担当: 山田\n発注済: 引く\n見積中: 引かない\n\n年度末に見直す。")
-        var new = like(ledger)
-        #expect(new.stagesToIgnore(in: ledger) == ["見積中", "完了"])
+        let ledger = ledger(rules: "完了: 引かない\n担当: 山田\n発注済: 引く\n見積中: 引かない\n受取済: 引かない\n\n年度末に見直す。")
+        let new = like(ledger)
+        #expect(ignored(new, in: ledger) == ["見積中", "完了"])
         let rules = try new.plan(in: ledger, rootName: "研究費").rules
         #expect(rules.text.hasPrefix("見積中: 引かない\n完了: 引かない\n\n"))
         #expect(!rules.text.contains("山田") && !rules.text.contains("年度末"))
         #expect(BalanceRules(text: rules.text)["見積中"] == false)
+    }
 
-        new.ignoresStages = false
+    @Test("引くかどうかは人が選んだものを優先し、並べ替えても改名しても変わらない")
+    func chosen() throws {
+        let ledger = ledger(rules: "見積中: 引かない\n完了: 引かない")
+        var new = like(ledger)
+        new.stages[0].deducts = false
+        new.stages[3].deducts = true
+        new.stages[1].name = "見積り"
+        new.stages.swapAt(1, 2)
+        let plan = try new.plan(in: ledger, rootName: "研究費")
+        #expect(plan.stages.map(\.name) == ["10_検討中", "20_発注済", "30_見積り", "40_完了"])
+        #expect(plan.rules.text.hasPrefix("検討中: 引かない\n見積り: 引かない\n\n"))
+
+        for index in new.stages.indices { new.stages[index].deducts = true }
         #expect(try new.plan(in: ledger, rootName: "研究費").rules.text.isEmpty)
-        // やめても、何を引き継げるかは分かる
-        #expect(new.stagesToIgnore(in: ledger).count == 2)
     }
 
-    @Test(
-        "新しい予算に無い段階の設定は書かない。番号が変わっても引き継ぐ",
-        arguments: [
-            ("10_検討中\n80_完了", ""), ("15_見積\n80_完了", ""), ("85_見積中\n90_完了", "見積中"),
-            ("18_見積中\n80_完了", "見積中"), ("15_見積中\n25_見積中\n80_完了", "見積中"),
-        ])
-    func onlyOwnStages(stages: String, expected: String) throws {
-        let ledger = ledger(rules: "見積中: 引かない\n受取済: 引かない")
-        let new = like(ledger, stages: stages)
-        #expect(new.stagesToIgnore(in: ledger).joined() == expected)
-        #expect(try new.plan(in: ledger, rootName: "研究費").rules.text.isEmpty == expected.isEmpty)
-    }
-
-    @Test("標準の段階で始めるときは、まねずに決まった段階を外す。欄から消した段階は書かない")
+    @Test("標準の段階で始めるときは、まねずに決まった段階を外す。消した段階は書かず、足した段階は引く")
     func standardIgnored() throws {
         // 段階が 1 つでは、まねられない
         let unusable = ledger(rules: "発注済: 引かない", stages: ["20_発注済"])
-        #expect(like(unusable).model == nil)
-        #expect(like(unusable).stagesToIgnore(in: unusable) == ["検討中", "見積中", "見送り"])
-        #expect(!like(unusable).isMissingRules(in: unusable))
-        #expect(like(unusable, stages: "10_検討中\n20_発注済").stagesToIgnore(in: unusable) == ["検討中"])
-        #expect(like(unusable, stages: "10_申請\n20_発注済").stagesToIgnore(in: unusable).isEmpty)
+        var new = like(unusable)
+        #expect(new.model == nil)
+        #expect(ignored(new, in: unusable) == ["検討中", "見積中", "見送り"])
+        #expect(!new.isMissingRules(in: unusable))
+        new.stages.removeAll { $0.name == "見積中" }
+        new.stages.append(NewStage(name: "見積中"))
+        let rules = try new.plan(in: unusable, rootName: "研究費").rules
+        #expect(rules.text.hasPrefix("検討中: 引かない\n見送り: 引かない\n\n"))
     }
 
     @Test("まねた予算に設定が無ければ、標準の段階と同じ名前でも外さない")
     func nothingToInherit() {
         let plain = ledger(rules: "発注済: 引く\n見積中: たぶん")
-        #expect(like(plain).stagesToIgnore(in: plain).isEmpty)
+        #expect(ignored(like(plain), in: plain).isEmpty)
         #expect(!like(plain).isMissingRules(in: plain))
     }
 
@@ -180,7 +190,7 @@ import Testing
         #expect(new.isMissingRules(in: Ledger()))
         let read = ledger(rules: "見積中: 引かない")
         #expect(!new.isMissingRules(in: read))
-        #expect(new.stagesToIgnore(in: read) == ["見積中"])
+        #expect(ignored(new, in: read) == ["見積中"])
     }
 
     @Test(
@@ -213,18 +223,27 @@ import Testing
     @Test(
         "段階の間違いを見分ける",
         arguments: [
-            ("", .tooFewStages), ("80_完了", .tooFewStages),
-            ("検討中\n80_完了", .unreadableStage("検討中")), ("09_準備\n80_完了", .unreadableStage("09_準備")),
-            ("80_Done\n80_done", .repeatedStage("80_done")), ("20_発:注\n80_完了", .unusableCharacter),
-        ] as [(String, NewBudgetProblem)])
-    func stages(text: String, expected: NewBudgetProblem) {
-        #expect(problem(new("科研費A", stages: text)) == expected)
+            ([], .tooFewStages), (["完了", " "], .tooFewStages),
+            (["Done", "発注済", "ｄone"], .repeatedStage("ｄone")), (["発:注", "完了"], .unusableCharacter),
+            ((1...91).map { "段階\($0)" }, .tooManyStages),
+        ] as [([String], NewBudgetProblem)])
+    func stages(names: [String], expected: NewBudgetProblem) {
+        #expect(problem(new("科研費A", stages: names)) == expected)
     }
 
     @Test("空の行と前後の空白は読み飛ばす")
     func blankLines() throws {
-        let plan = try new("科研費A", stages: "\n 10_検討中 \n\n80_完了\n").plan(in: Ledger(), rootName: "研究費")
-        #expect(plan.stages.map(\.name) == ["10_検討中", "80_完了"])
+        let plan = try new("科研費A", stages: ["", " 検討中 ", " ", "完了"]).plan(in: Ledger(), rootName: "研究費")
+        #expect(plan.stages.map(\.name) == ["10_検討中", "20_完了"])
+    }
+
+    @Test("段階がいくつあっても、並べた順の番号が 2 桁に収まる", arguments: [2, 9, 10, 46, 90])
+    func numbers(count: Int) throws {
+        let names = (1...count).map { "段階\($0)" }
+        let plan = try new("科研費A", stages: names).plan(in: Ledger(), rootName: "研究費")
+        let stages = plan.stages.compactMap { Stage(folderName: $0.name) }
+        #expect(stages.map(\.name) == names)
+        #expect(zip(stages, stages.dropFirst()).allSatisfy { $0.number < $1.number })
     }
 
     @Test("すでにある予算と、対象外の場所には作らない")

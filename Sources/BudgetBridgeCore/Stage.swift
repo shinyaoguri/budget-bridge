@@ -38,6 +38,17 @@ public struct Stage: Hashable, Sendable {
         self.name = trimmed
     }
 
+    /// 名前を並べた順に番号を付けた、段階のフォルダ名。
+    ///
+    /// Finder で間に足せるように、9 個までは 10 ずつ空ける。それより多ければ、2 桁に収まるように詰める。
+    ///
+    /// - Returns: 2 桁に収まらない数なら `nil`
+    public static func folderNames(for names: [String]) -> [String]? {
+        guard names.count <= 90 else { return nil }
+        let step = names.count <= 9 ? 10 : 89 / (names.count - 1)
+        return names.enumerated().map { index, name in "\(10 + index * step)_\(name)" }
+    }
+
     /// 番号の直後にあれば、段階ではなく日付や数量とみなす文字
     private static let counters: Set<Character> = ["年", "月", "日", "円", "万", "個", "枚", "回", "本", "件", "%"]
 }

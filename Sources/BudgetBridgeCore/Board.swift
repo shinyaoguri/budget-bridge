@@ -12,7 +12,7 @@ public struct Board: Hashable, Sendable {
         }
 
         public let id: ID
-        /// 合わせた段階のうち、いちばん小さい番号。列の並びを決める
+        /// 合わせた段階のうち、いちばん小さい番号。予算の中の前後だけでは決まらない列の並びを決める
         public fileprivate(set) var number: Int
         public fileprivate(set) var cards: [Card] = []
 
@@ -60,13 +60,38 @@ public struct Board: Hashable, Sendable {
                     Card(item: item, budgetName: budget.name, budgetPath: budget.path))
             }
         }
-        self.columns = columns.values
+        self.columns = Self.ordered(columns, in: budgets)
             .map { column in
                 var column = column
                 column.cards.sort(by: Self.isOrderedBefore)
                 return column
             }
-            .sorted { ($0.number, $0.name) < ($1.number, $1.name) }
+    }
+
+    /// どの予算の中での前後も崩さない順に並べる。
+    ///
+    /// 番号の付け方は予算ごとに違うので、別の予算の番号とは、どちらが先でもよいときにだけ比べる。
+    /// 予算どうしで順番が食い違うときも、番号で決める。
+    private static func ordered(_ columns: [Column.ID: Column], in budgets: [Budget]) -> [Column] {
+        var previous: [Column.ID: Set<Column.ID>] = [:]
+        for budget in budgets {
+            let numbers = Dictionary(
+                budget.stages.map { (Column.ID($0.stage), $0.stage.number) }, uniquingKeysWith: min)
+            // 同じ番号の段階は、どちらが先とも決めない
+            let steps = Dictionary(grouping: numbers.keys) { numbers[$0] ?? 0 }.sorted { $0.key < $1.key }
+            for (earlier, later) in zip(steps, steps.dropFirst()) {
+                for id in later.value { previous[id, default: []].formUnion(earlier.value) }
+            }
+        }
+
+        var rest = columns.values.sorted { ($0.number, $0.name) < ($1.number, $1.name) }
+        var result: [Column] = []
+        while !rest.isEmpty {
+            let waiting = Set(rest.map(\.id))
+            let next = rest.firstIndex { previous[$0.id, default: []].isDisjoint(with: waiting) } ?? 0
+            result.append(rest.remove(at: next))
+        }
+        return result
     }
 
     /// 日付の古い順。日付の無いものは後ろ

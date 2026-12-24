@@ -11,6 +11,10 @@ import Testing
     private let root: URL
     private let bin: URL
     private let undoManager = UndoManager()
+    private static let standardFolders: Set = [
+        "10_検討中", "20_見積中", "30_発注済", "40_受取済", "50_印刷済", "60_カード処理待", "70_事務提出済",
+        "80_財務システム確認済", "90_見送り", "残額の計算.txt",
+    ]
     private static let a = FolderPath(["2026年度", "科研費A_10万円"])
 
     init() throws {
@@ -67,7 +71,7 @@ import Testing
         #expect(store.ledger?.budgets.isEmpty == true)
         #expect(await store.create(try newBudget(store)) == Self.a)
         try await wait { budgets(store) == [Self.a] }
-        #expect(try names("2026年度/科研費A_10万円") == Set(NewBudget.standardStages + ["残額の計算.txt"]))
+        #expect(try names("2026年度/科研費A_10万円") == Self.standardFolders)
         #expect(store.ledger?.reviews.isEmpty == true)
         #expect(NewCase(in: try #require(store.ledger)).stage?.name == "10_検討中")
         #expect(undoManager.undoActionName == "予算の作成")
@@ -79,7 +83,7 @@ import Testing
 
         undoManager.redo()
         try await wait { budgets(store) == [Self.a] }
-        #expect(try names("2026年度/科研費A_10万円") == Set(NewBudget.standardStages + ["残額の計算.txt"]))
+        #expect(try names("2026年度/科研費A_10万円") == Self.standardFolders)
     }
 
     @Test("まとまりがあれば、その中に作り、取り消してもほかの予算に触れない")
@@ -91,7 +95,7 @@ import Testing
         let store = try await store()
         #expect(await store.create(try newBudget(store)) == Self.a)
         try await wait { budgets(store).count == 2 }
-        #expect(try names("2026年度/科研費A_10万円") == ["10_検討中", "80_完了"])
+        #expect(try names("2026年度/科研費A_10万円") == ["10_検討中", "20_完了"])
 
         undoManager.undo()
         try await wait { budgets(store).count == 1 }
@@ -115,7 +119,7 @@ import Testing
         let store = try await store()
         #expect(await store.create(try newBudget(store)) == Self.a)
         try await wait { budgets(store).count == 2 }
-        let expected: Set = ["15_見積中", "80_完了", "残額の計算.txt"]
+        let expected: Set = ["10_見積中", "20_完了", "残額の計算.txt"]
         #expect(try names("2026年度/科研費A_10万円") == expected)
         let budget = try #require(store.ledger?.budgets.first { $0.path == Self.a })
         #expect(budget.stageRules.filter { !$0.deducts }.map(\.name) == ["見積中"])
@@ -124,20 +128,20 @@ import Testing
         undoManager.undo()
         try await wait { budgets(store).count == 1 }
         #expect(try names() == [period])
-        #expect(try names("\(period)/科研費B_10万円") == expected)
+        #expect(try names("\(period)/科研費B_10万円") == ["15_見積中", "80_完了", "残額の計算.txt"])
         undoManager.redo()
         try await wait { budgets(store).count == 2 }
         #expect(try names("2026年度/科研費A_10万円") == expected)
     }
 
-    @Test("引き継ぐのをやめたら、設定のファイルを作らない")
+    @Test("すべての段階を引くことにしたら、設定のファイルを作らない")
     func withoutRules() async throws {
         try makeModel(in: "2025年度")
         let store = try await store()
         var new = try newBudget(store)
-        new.ignoresStages = false
+        for index in new.stages.indices { new.stages[index].deducts = true }
         #expect(await store.create(new) == Self.a)
-        #expect(try names("2026年度/科研費A_10万円") == ["15_見積中", "80_完了"])
+        #expect(try names("2026年度/科研費A_10万円") == ["10_見積中", "20_完了"])
     }
 
     @Test("作った後に設定のファイルが書き換えられていれば、取り消さずに残して知らせる")
@@ -185,7 +189,7 @@ import Testing
         let store = try await store()
         _ = await store.create(try newBudget(store))
         try await wait { budgets(store) == [Self.a] }
-        let item = root.appending(path: "2026年度/科研費A_10万円/20_発注済/電球_500円")
+        let item = root.appending(path: "2026年度/科研費A_10万円/30_発注済/電球_500円")
         try FileManager.default.createDirectory(at: item, withIntermediateDirectories: false)
 
         undoManager.undo()
