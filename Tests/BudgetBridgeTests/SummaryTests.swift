@@ -189,12 +189,16 @@ import Testing
         #expect(lines.map(\.isPast) == [true, false, false])
     }
 
-    @Test("期間を決められない理由と、暦に無い日付を書く")
+    @Test("期間を決められない理由と、暦に無い日付と、読まれていない行を書く")
     func scheduleNotes() {
         #expect(Self.schedule("終了: 2027-01-31").notes.isEmpty)
         #expect(
             Self.schedule("終了: 1月末\n提出: 2026-11-31").notes == [
                 "「メモ.txt」の「終了」の日付を決められないので、期間が分かりません", "「提出」が、暦に無い日付になっています",
+            ])
+        #expect(
+            Self.schedule("終了 2027-01-31").notes == [
+                "「メモ.txt」の「終了 2027-01-31」を日付として読んでいません。最初の空行より前に「終了: 2027-01-31」のような形で書いてください"
             ])
         #expect(BudgetSchedule(memo: .unread, fiscalYear: nil).notes.count == 1)
     }
