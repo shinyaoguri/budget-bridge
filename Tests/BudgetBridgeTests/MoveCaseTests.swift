@@ -114,6 +114,21 @@ import Testing
         #expect(store.problem == MoveProblem.noStage(budget: "科研費A", stage: "受取済").message)
     }
 
+    @Test("詳細で段階を選ぶと移る。今の段階か予算を選び直しても、失敗にせず、取り消すものも増えない")
+    func chooseStage() async throws {
+        let store = try await store()
+        await store.apply(Move(item: Self.bulb, stage: Self.bulb.parent))
+        await store.move(Self.bulb, to: try column("10_検討中"), inBudget: FolderPath(["科研費A_10万円"]))
+        #expect(store.problem == nil)
+        #expect(!undoManager.canUndo)
+        #expect(exists("10_検討中/電球_500円"))
+
+        await store.apply(Move(item: Self.bulb, stage: FolderPath(["科研費A_10万円", "80_完了"])))
+        try await wait { shown(store) == ["完了"] }
+        #expect(exists("80_完了/電球_500円"))
+        #expect(store.problem == nil)
+    }
+
     @Test("移す前に始めた読み取りの結果で、カードを元の列へ戻さない")
     func discardsStaleRead() async throws {
         let gate = DispatchSemaphore(value: 0)
