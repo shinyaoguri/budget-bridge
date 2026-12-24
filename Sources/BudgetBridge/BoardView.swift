@@ -106,12 +106,31 @@ private struct FoldedColumn: View {
                 Image(systemName: "chevron.right")
                 Text(column.name).font(.headline)
                 Text("\(column.cards.count) 件").foregroundStyle(.secondary)
+                SubtotalView(subtotal: column.subtotal, alignment: .center)
             }
             .padding(12).frame(minWidth: 90)
             .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(column.name) \(column.cards.count) 件を開く")
+        .accessibilityLabel("\(column.name) \(column.cards.count) 件を開く。\(column.subtotal.spoken)")
+    }
+}
+
+/// 列の案件の合計と、足していない件数
+private struct SubtotalView: View {
+    let subtotal: Board.Subtotal
+    var alignment: HorizontalAlignment = .leading
+
+    var body: some View {
+        VStack(alignment: alignment, spacing: 1) {
+            Text(subtotal.display).font(.callout).monospacedDigit()
+            if let note = subtotal.uncountedNote {
+                Text(note).font(.caption).foregroundStyle(.orange)
+                    .help("金額が無いか、確認が必要な案件は、小計に足していません")
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(subtotal.spoken)
     }
 }
 
@@ -139,6 +158,7 @@ private struct ColumnView: View {
                     .labelStyle(.iconOnly).buttonStyle(.borderless)
                     .help("この列を畳む")
             }
+            SubtotalView(subtotal: column.subtotal)
             ScrollView {
                 LazyVStack(spacing: 8) {
                     ForEach(column.cards) { card in

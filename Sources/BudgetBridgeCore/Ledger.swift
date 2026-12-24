@@ -42,6 +42,11 @@ public struct Case: Hashable, Sendable {
     public let flow: String?
     public let name: CaseName
     public let issues: [NameIssue]
+
+    /// 残額や小計に足してよい金額。金額が無いか、推測になるなら `nil`
+    public var countableAmount: Amount? {
+        issues.contains(where: \.affectsAmount) ? nil : name.amount
+    }
 }
 
 /// 「確認が必要」の 1 件。

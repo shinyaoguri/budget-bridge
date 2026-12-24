@@ -17,6 +17,23 @@ public struct Board: Hashable, Sendable {
         public fileprivate(set) var cards: [Card] = []
 
         public var name: String { id.name }
+        public var subtotal: Subtotal { Subtotal(of: cards.map(\.item)) }
+    }
+
+    /// 1 つの列の案件の合計。残額に入れない段階でも、同じように足す
+    public struct Subtotal: Hashable, Sendable {
+        public let yen: Int
+        /// 足した中に、まだ確定していない金額がある
+        public let isApproximate: Bool
+        /// 金額が無いか決めきれず、足していない案件の数
+        public let uncounted: Int
+
+        init(of cases: [Case]) {
+            let amounts = cases.compactMap(\.countableAmount)
+            yen = amounts.reduce(0) { $0 + $1.yen }
+            isApproximate = amounts.contains(where: \.isApproximate)
+            uncounted = cases.count - amounts.count
+        }
     }
 
     public struct Card: Hashable, Sendable, Identifiable {

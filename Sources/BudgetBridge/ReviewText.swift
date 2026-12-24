@@ -75,6 +75,16 @@ extension Amount {
     }
 }
 
+extension Board.Subtotal {
+    var display: String { (isApproximate ? "約" : "") + yen.yenText }
+
+    /// 足していない案件があることの断り。黙って除くと、合計が正しいように見える
+    var uncountedNote: String? { uncounted == 0 ? nil : "ほか \(uncounted) 件は含まない" }
+
+    /// 読み上げ用
+    var spoken: String { ["小計 " + display, uncountedNote].compactMap(\.self).joined(separator: "、") }
+}
+
 extension Int {
     var yenText: String { formatted(.number.grouping(.automatic)) + "円" }
 }
