@@ -39,8 +39,7 @@ public enum DocumentReader {
         let pages = (0..<min(document.pageCount, maxPages)).compactMap { document.page(at: $0) }
         let embedded = pages.compactMap(\.string).joined(separator: "\n")
         if isMeaningful(embedded) {
-            return DocumentText(
-                lines: embedded.split(whereSeparator: \.isNewline).map(String.init), source: .embedded)
+            return DocumentText(lines: pages.flatMap { rows(of: words(in: $0)) }, source: .embedded)
         }
         var lines: [String] = []
         for image in pages.compactMap(image(of:)) { lines += try await recognize(image) }
@@ -70,22 +69,43 @@ public enum DocumentReader {
         return rows(of: pieces)
     }
 
+    /// PDF に入っている文字を、空白で区切った言葉ごとに、見える向きでの位置と一緒に取り出す
+    ///
+    /// `PDFPage.string` は書かれた順に近く、見出しをまとめて先に書いた PDF では、値と別の行になる。
+    private static func words(in page: PDFPage) -> [(text: String, box: CGRect)] {
+        guard let text = page.string else { return [] }
+        let upright = page.transform(for: .cropBox)
+        return text.split(whereSeparator: \.isWhitespace).compactMap { word in
+            page.selection(for: NSRange(word.startIndex..<word.endIndex, in: text)).map {
+                (text: String(word), box: $0.bounds(for: page).applying(upright))
+            }
+        }
+    }
+
     /// 横に並んだ文字を、左から順につないで 1 行にする
+    ///
+    /// 小さい字から先に行を作る。大きい字は上下の行にも重なるので、先に置くと、隣の行の文字を引き寄せる。
     ///
     /// - Parameter pieces: 位置は、左下を原点とする
     static func rows(of pieces: [(text: String, box: CGRect)]) -> [String] {
         var rows: [[(text: String, box: CGRect)]] = []
-        for piece in pieces.sorted(by: { $0.box.midY > $1.box.midY }) {
-            if let first = rows.last?.first,
-                abs(first.box.midY - piece.box.midY) < min(first.box.height, piece.box.height) / 2
-            {
-                rows[rows.count - 1].append(piece)
+        for piece in pieces.sorted(by: { $0.box.height < $1.box.height }) {
+            let distances = rows.map { row in
+                row.filter { isAligned($0.box, piece.box) }.map { abs($0.box.midY - piece.box.midY) }.min()
+            }
+            if let nearest = distances.compactMap(\.self).min(), let row = distances.firstIndex(of: nearest) {
+                rows[row].append(piece)
             } else {
                 rows.append([piece])
             }
         }
-        return rows.map { row in
+        return rows.sorted { $0[0].box.midY > $1[0].box.midY }.map { row in
             row.sorted { $0.box.minX < $1.box.minX }.map(\.text).joined(separator: " ")
         }
+    }
+
+    /// 低い方の半分より多くが、縦に重なっているか
+    private static func isAligned(_ lhs: CGRect, _ rhs: CGRect) -> Bool {
+        min(lhs.maxY, rhs.maxY) - max(lhs.minY, rhs.minY) > min(lhs.height, rhs.height) / 2
     }
 }
