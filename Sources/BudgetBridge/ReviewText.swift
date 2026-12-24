@@ -195,7 +195,62 @@ enum SearchGap {
 extension FiscalYear {
     /// 年度末までの日数。年度の外なら `nil`
     func remainingText(on today: CalendarDate) -> String? {
-        daysLeft(on: today).map { $0 == 0 ? "今日が年度末" : "年度末まであと \($0) 日" }
+        span.daysLeft(on: today).map { $0 == 0 ? "今日が年度末" : "年度末まであと \($0) 日" }
+    }
+}
+
+extension BudgetSchedule {
+    /// 次に来る日付までの日数。書いてある終了を過ぎていて、後に何も無ければ、過ぎた日数。
+    /// 日付を書いていなければ `nil`。年度末は、まとまりの見出しに出ている
+    func nextText(on today: CalendarDate) -> String? {
+        let next = next(on: today)
+        guard let first = next.first else {
+            return daysOverdue(on: today).map { "終了を \($0) 日過ぎています" }
+        }
+        let days = first.date.days(since: today)
+        guard next.map(\.kind) != [.end] else {
+            return days == 0
+                ? "今日が終了の日" : "\(first.date.shortText(on: today)) まで・あと \(days) 日"
+        }
+        let labels = next.map(\.label).joined(separator: "・")
+        return days == 0 ? "今日が\(labels)" : "\(labels)まであと \(days) 日"
+    }
+
+    /// 書いてある日付の 1 つと、過ぎたか
+    struct Line: Hashable {
+        let text: String
+        let isPast: Bool
+    }
+
+    /// 書いてある日付のすべて。次に来るものには、あと何日かを添える
+    func lines(on today: CalendarDate) -> [Line] {
+        let next = next(on: today)
+        return entries.map { entry in
+            let days = entry.date.days(since: today)
+            let left = next.contains(entry) ? days == 0 ? " (今日)" : " (あと \(days) 日)" : ""
+            return Line(
+                text: "\(entry.date.shortText(on: today)) \(entry.label)\(left)", isPast: entry.date < today)
+        }
+    }
+
+    /// 読めなかったもの。線や日付が出ない理由になる
+    var notes: [String] {
+        let reason: String? =
+            switch problem {
+            case nil: nil
+            case .unread: "「\(Memo.fileName)」をまだ読めていないので、期間が分かりません"
+            case .unsupported: "「\(Memo.fileName)」が UTF-8 のテキストではないので、期間が分かりません"
+            case .undecided(let item): "「\(Memo.fileName)」の「\(item)」の日付を決められないので、期間が分かりません"
+            case .reversed: "終了が開始より前なので、期間が分かりません"
+            }
+        return [reason].compactMap(\.self) + impossible.map { "「\($0)」が、暦に無い日付になっています" }
+    }
+}
+
+extension CalendarDate {
+    /// `1/31`。今日から 1 年以上離れていれば、取り違えないように年も書く
+    func shortText(on today: CalendarDate) -> String {
+        abs(days(since: today)) < 365 ? "\(month)/\(day)" : "\(year)/\(month)/\(day)"
     }
 }
 

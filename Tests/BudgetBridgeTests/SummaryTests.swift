@@ -145,13 +145,58 @@ import Testing
 
     @Test("終わった年度は畳んでおく。すべて終わっていれば、いちばん新しいものを開く")
     func initiallyOpen() async throws {
-        let periods = try #require(try await store().ledger).periodGroups
-        let opened = { SummaryView.initiallyOpen(periods, on: $0) }
+        var ledger = try #require(try await store().ledger)
+        let opened = { SummaryView.initiallyOpen(ledger, on: $0) }
         let (older, newer) = (FolderPath(["2025年度"]), FolderPath(["2026年度"]))
         #expect(opened(try Self.today(2026, 3)) == [older, newer])
         #expect(opened(try Self.today(2026, 12)) == [newer])
         #expect(opened(try Self.today(2030, 1)) == [newer])
-        #expect(SummaryView.initiallyOpen([], on: try Self.today(2026, 12)).isEmpty)
+        #expect(SummaryView.initiallyOpen(Ledger(), on: try Self.today(2026, 12)).isEmpty)
+        // 年度が終わっていても、終わりの来ていない予算が 1 つでもあれば開いておく
+        ledger.budgetMemos[FolderPath(["2025年度", "寄附金"])] = .text("終了: 2026-12-01")
+        #expect(opened(try Self.today(2026, 12)) == [older, newer])
+        #expect(opened(try Self.today(2027, 1)) == [newer])
+    }
+
+    private static func schedule(_ memo: String?) -> BudgetSchedule {
+        BudgetSchedule(memo: memo.map { .text($0) }, fiscalYear: FiscalYear(periodName: "2026年度"))
+    }
+
+    @Test(
+        "次に来る日付までの日数を書く。終了だけなら、いつまでかも書く",
+        arguments: [
+            // 年度末は、まとまりの見出しに出ている
+            (nil, nil), ("種別: 補助金", nil),
+            ("終了: 2027-01-31", "1/31 まで・あと 61 日"), ("終了: 2026-12-01", "今日が終了の日"),
+            ("終了: 2026-11-30", "終了を 1 日過ぎています"), ("終了: 2028-03-31", "2028/3/31 まで・あと 486 日"),
+            ("発注の締切: 2026-12-18\n終了: 2027-01-31", "発注の締切まであと 17 日"),
+            ("納品: 2027-01-31\n終了: 2027-01-31", "納品・終了まであと 61 日"),
+            ("発注の締切: 2026-12-01", "今日が発注の締切"),
+            // 過ぎた日付だけなら、書くことが無い
+            ("中間報告: 2026-10-30", nil),
+            // 終了の後にも、報告などが残ることがある
+            ("終了: 2026-11-30\n報告: 2026-12-02", "報告まであと 1 日"),
+        ] as [(String?, String?)])
+    func nextText(memo: String?, expected: String?) throws {
+        #expect(Self.schedule(memo).nextText(on: try Self.today(2026, 12)) == expected)
+    }
+
+    @Test("予算の画面には日付をすべて並べ、過ぎたものを見分け、次のものに日数を添える")
+    func scheduleLines() throws {
+        let lines = Self.schedule("中間報告: 2026-10-30\n発注: 2026-12-18\n終了: 2027-01-31")
+            .lines(on: try Self.today(2026, 12))
+        #expect(lines.map(\.text) == ["10/30 中間報告", "12/18 発注 (あと 17 日)", "1/31 終了"])
+        #expect(lines.map(\.isPast) == [true, false, false])
+    }
+
+    @Test("期間を決められない理由と、暦に無い日付を書く")
+    func scheduleNotes() {
+        #expect(Self.schedule("終了: 2027-01-31").notes.isEmpty)
+        #expect(
+            Self.schedule("終了: 1月末\n提出: 2026-11-31").notes == [
+                "「メモ.txt」の「終了」の日付を決められないので、期間が分かりません", "「提出」が、暦に無い日付になっています",
+            ])
+        #expect(BudgetSchedule(memo: .unread, fiscalYear: nil).notes.count == 1)
     }
 
     @Test("日付からの日数を書き、日付が無いか先の日付なら、日数と読めない形にする")
@@ -190,6 +235,10 @@ import Testing
         let zero = BudgetBar.Lengths(Self.balance(0, 0), elapsed: 0.5)
         #expect([zero.used, zero.considering, zero.remaining, zero.over] == [0, 0, 0, 0])
         #expect(zero.elapsed == nil)
+        // 日付の印も、線と同じく予算の分の中で測る
+        #expect(
+            BudgetBar.Lengths(Self.balance(500, 2000), elapsed: nil, marks: [0.5, 1]).marks == [0.125, 0.25])
+        #expect(BudgetBar.Lengths(Self.balance(0, 0), elapsed: nil, marks: [0.5]).marks.isEmpty)
     }
 
     @Test(

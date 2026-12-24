@@ -1,7 +1,7 @@
 import BudgetBridgeCore
 import SwiftUI
 
-/// すべての予算のサマリー。左の一覧では分からない、止まっている手続き、年度末までに使い切れるか、
+/// すべての予算のサマリー。左の一覧では分からない、止まっている手続き、期限までに使い切れるか、
 /// 何に使ったかを出す (docs/decisions/0101)。
 ///
 /// 年度の違う予算を足しても使える額にならないので、まとまりをまたいだ総計は出さない。
@@ -17,14 +17,16 @@ struct SummaryView: View {
 
     var body: some View {
         let periods = ledger.periodGroups
-        let opened = Self.initiallyOpen(periods, on: today)
+        let opened = Self.initiallyOpen(ledger, on: today)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 UnderwayCasesView(cases: ledger.underway, today: today, open: openCase)
                 // 名前の順に並ぶので、最後がいちばん新しい
                 ForEach(periods.reversed(), id: \.path) { period in
                     PeriodSummary(
-                        period: period, today: today, balance: ledger.balance(of:), open: openBudget,
+                        period: period, today: today, balance: ledger.balance(of:),
+                        schedule: ledger.schedule(of:),
+                        open: openBudget,
                         isExpanded: Binding {
                             opened.contains(period.path) != toggled.contains(period.path)
                         } set: { isExpanded in
@@ -43,9 +45,12 @@ struct SummaryView: View {
         .background(Look.well)
     }
 
-    /// 初めから開いておくまとまり。終わった年度は畳むが、すべて終わっていれば、いちばん新しいものを開く
-    static func initiallyOpen(_ periods: [PeriodGroup], on today: CalendarDate) -> Set<FolderPath> {
-        let current = periods.filter { $0.fiscalYear?.isOver(on: today) != true }
+    /// 初めから開いておくまとまり。中の予算がどれも終わっていれば畳むが、すべて畳むことになれば、いちばん新しいものを開く
+    static func initiallyOpen(_ ledger: Ledger, on today: CalendarDate) -> Set<FolderPath> {
+        let periods = ledger.periodGroups
+        let current = periods.filter { period in
+            !period.budgets.allSatisfy { ledger.schedule(of: $0).isOver(on: today) }
+        }
         return Set((current.isEmpty ? periods.suffix(1) : current).map(\.path))
     }
 }
@@ -59,6 +64,7 @@ private struct PeriodSummary: View {
     let period: PeriodGroup
     let today: CalendarDate
     let balance: (Budget) -> Balance?
+    let schedule: (Budget) -> BudgetSchedule
     let open: (Budget) -> Void
     @Binding var isExpanded: Bool
 
@@ -74,7 +80,7 @@ private struct PeriodSummary: View {
             .accessibilityValue(isExpanded ? "開いています" : "畳んでいます")
             if isExpanded {
                 RemainingCard(
-                    period: period, balance: balance, elapsed: period.fiscalYear?.elapsedRatio(on: today),
+                    period: period, today: today, balance: balance, schedule: schedule,
                     detail: period.fiscalYear?.remainingText(on: today), open: open)
                 let spending = period.labelSpending
                 if !spending.rows.isEmpty {
@@ -103,8 +109,9 @@ private struct PeriodSummary: View {
 /// まとまりの残りの合計と、予算ごとの使い方
 private struct RemainingCard: View {
     let period: PeriodGroup
+    let today: CalendarDate
     let balance: (Budget) -> Balance?
-    let elapsed: Double?
+    let schedule: (Budget) -> BudgetSchedule
     let detail: String?
     let open: (Budget) -> Void
 
@@ -127,13 +134,20 @@ private struct RemainingCard: View {
                     Button {
                         open(budget)
                     } label: {
-                        BudgetSummaryRow(name: budget.name, balance: balance(budget), elapsed: elapsed)
+                        BudgetSummaryRow(
+                            name: budget.name, balance: balance(budget), schedule: schedule(budget),
+                            today: today)
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("この予算の案件を開く")
                 }
             }
-            if !balances.isEmpty { BudgetBarLegend(balances: balances, elapsed: elapsed) }
+            if !balances.isEmpty {
+                // 棒を出すのは、金額のある予算だけ
+                BudgetBarLegend(
+                    balances: balances,
+                    schedules: period.budgets.filter { balance($0) != nil }.map(schedule), today: today)
+            }
         }
     }
 }
@@ -153,7 +167,8 @@ private struct BudgetSummaryRow: View {
     let name: String
     /// 金額が無ければ `nil`
     let balance: Balance?
-    let elapsed: Double?
+    let schedule: BudgetSchedule
+    let today: CalendarDate
 
     var body: some View {
         HStack(spacing: 14) {
@@ -172,7 +187,8 @@ private struct BudgetSummaryRow: View {
                     }
                 }
                 if let balance {
-                    BudgetBar(balance: balance, elapsed: elapsed).frame(height: Look.barHeight)
+                    BudgetBar(balance: balance, schedule: schedule, today: today)
+                        .frame(height: Look.barHeight)
                     HStack {
                         Text(balance.usageText)
                             .font(.callout).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
@@ -182,6 +198,11 @@ private struct BudgetSummaryRow: View {
                 } else {
                     Text("金額が無いので、残額は計算しません").font(.callout).foregroundStyle(.secondary)
                 }
+                if let text = schedule.nextText(on: today) {
+                    Label(text, systemImage: "calendar")
+                        .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                }
+                ScheduleNotes(schedule: schedule)
             }
             Image(systemName: "chevron.right").font(.caption.weight(.semibold))
                 .foregroundStyle(.tertiary).accessibilityHidden(true)
@@ -204,26 +225,31 @@ struct BudgetBar: View {
         let remaining: Double
         /// 予算を超えて引いた額
         let over: Double
-        /// 年度の経過を示す線の位置。超えていれば、予算の分の中で測る
+        /// 期間の経過を示す線の位置。超えていれば、予算の分の中で測る
         let elapsed: Double?
+        /// ラベル付きの日付の位置。`elapsed` と同じ測り方にする
+        let marks: [Double]
 
-        init(_ balance: Balance, elapsed ratio: Double?) {
+        init(_ balance: Balance, elapsed ratio: Double?, marks: [Double] = []) {
             let scale = max(balance.budget, balance.deducted)
             let length = { (yen: Int) in scale > 0 ? Double(max(yen, 0)) / Double(scale) : 0 }
             used = length(min(balance.deducted, balance.budget))
             considering = length(min(balance.considering, balance.remaining))
             remaining = length(balance.remainingAfterConsidering)
             over = length(-balance.remaining)
-            elapsed = balance.budget > 0 ? ratio.map { $0 * length(balance.budget) } : nil
+            let place = { (ratio: Double) in ratio * length(balance.budget) }
+            elapsed = balance.budget > 0 ? ratio.map(place) : nil
+            self.marks = balance.budget > 0 ? marks.map(place) : []
         }
     }
 
     let balance: Balance
-    /// 年度のうち過ぎた割合。分からなければ `nil`
-    let elapsed: Double?
+    let schedule: BudgetSchedule
+    let today: CalendarDate
 
     var body: some View {
-        let lengths = Lengths(balance, elapsed: elapsed)
+        let lengths = Lengths(
+            balance, elapsed: schedule.elapsedRatio(on: today), marks: schedule.markRatios)
         GeometryReader { space in
             HStack(spacing: 1.5) {
                 segment(lengths.used, ChartStyle.used, in: space.size.width)
@@ -234,12 +260,17 @@ struct BudgetBar: View {
             // 区切りの隙間の分だけ、右へはみ出さないようにする
             .frame(width: space.size.width, alignment: .leading)
             .clipShape(.capsule)
+            ForEach(Array(lengths.marks.enumerated()), id: \.offset) { _, mark in
+                ScheduleMark().offset(
+                    x: mark * space.size.width - ScheduleMark.size / 2,
+                    y: (space.size.height - ScheduleMark.size) / 2)
+            }
             if let elapsed = lengths.elapsed {
                 Capsule().fill(.primary).frame(width: 2.5, height: space.size.height + 8)
                     .offset(x: elapsed * space.size.width - 1.25, y: -4)
             }
         }
-        // 金額は隣に文字で出している
+        // 金額も日付も、隣に文字で出している
         .accessibilityHidden(true)
     }
 
@@ -249,9 +280,33 @@ struct BudgetBar: View {
     }
 }
 
+/// 棒の中の、ラベル付きの日付の位置
+private struct ScheduleMark: View {
+    static let size: CGFloat = 6
+
+    var body: some View {
+        Circle().fill(Color(nsColor: .textBackgroundColor))
+            .strokeBorder(.primary, lineWidth: 1.5)
+            .frame(width: Self.size, height: Self.size)
+    }
+}
+
+/// 期間と日付について、人に直してもらうこと
+struct ScheduleNotes: View {
+    let schedule: BudgetSchedule
+
+    var body: some View {
+        ForEach(schedule.notes, id: \.self) { note in
+            Label(note, systemImage: "calendar.badge.exclamationmark")
+                .font(.callout).foregroundStyle(.orange)
+        }
+    }
+}
+
 private struct BudgetBarLegend: View {
     let balances: [Balance]
-    let elapsed: Double?
+    let schedules: [BudgetSchedule]
+    let today: CalendarDate
 
     var body: some View {
         HStack(spacing: 14) {
@@ -259,10 +314,16 @@ private struct BudgetBarLegend: View {
             if balances.contains(where: { $0.considering > 0 }) { item("検討中", ChartStyle.considering) }
             item("残り", ChartStyle.remaining)
             if balances.contains(where: { $0.remaining < 0 }) { item("予算を超えた額", ChartStyle.over) }
-            if let elapsed {
+            if schedules.contains(where: { $0.elapsedRatio(on: today) != nil }) {
                 HStack(spacing: 5) {
                     Capsule().fill(.primary).frame(width: 2.5, height: 12)
-                    Text("今日 (年度の \(Int((elapsed * 100).rounded(.down)))%)").monospacedDigit()
+                    Text("今日")
+                }
+            }
+            if schedules.contains(where: { !$0.markRatios.isEmpty }) {
+                HStack(spacing: 5) {
+                    ScheduleMark()
+                    Text("予定の日")
                 }
             }
         }

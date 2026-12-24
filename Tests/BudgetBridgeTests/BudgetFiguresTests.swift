@@ -59,7 +59,13 @@ import Testing
         let view = BudgetHeader(
             balance: Self.balance(
                 12_000_000, 5_135_000, notDeducted: 1_650_000, considering: 1_130_000, consideringUncounted: 2
-            ))
+            ),
+            schedule: BudgetSchedule(
+                memo: .text(
+                    (1...9).map { "とても長い名前の付いた締切\($0): 2026-12-0\($0)\n" }.joined() + "提出: 2026-11-31\n終了: 未定"
+                ),
+                fiscalYear: nil),
+            today: .today)
         let size = NSHostingController(rootView: view).sizeThatFits(in: CGSize(width: width, height: 1000))
         #expect(size.width <= width)
     }

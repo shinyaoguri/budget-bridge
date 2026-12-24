@@ -43,9 +43,13 @@ struct BudgetHeader: View {
 
     /// 金額が無ければ `nil`
     let balance: Balance?
+    let schedule: BudgetSchedule
+    let today: CalendarDate
+    /// 日付を書いていないときに出す、年度末までの日数
+    var yearText: String?
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 8) {
             if let balance {
                 VStack(alignment: .leading, spacing: 8) {
                     // 幅が足りなければ、内訳を次の行へ送る。詳細を開くとさらに狭くなるので、最後の形は幅に合わせて縮める
@@ -61,7 +65,8 @@ struct BudgetHeader: View {
                         }
                         narrow(balance)
                     }
-                    BudgetBar(balance: balance, elapsed: nil).frame(height: Look.barHeight)
+                    BudgetBar(balance: balance, schedule: schedule, today: today)
+                        .frame(height: Look.barHeight)
                     if let note = balance.consideringNote {
                         Text(note).font(.callout).foregroundStyle(.orange)
                     }
@@ -69,9 +74,31 @@ struct BudgetHeader: View {
             } else {
                 Text("金額が無いので、残額は計算しません").foregroundStyle(.secondary)
             }
+            dates
+            ScheduleNotes(schedule: schedule)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .barPadding()
+    }
+
+    /// 日付が多くても幅に収まるように、1 つの文にして折り返す
+    @ViewBuilder private var dates: some View {
+        let lines = schedule.lines(on: today)
+        if !lines.isEmpty {
+            let text = lines.enumerated().reduce(Text(Image(systemName: "calendar"))) { text, item in
+                let line = Text(item.element.text).foregroundStyle(
+                    item.element.isPast ? .tertiary : .secondary)
+                return Text("\(text)\(Text(item.offset == 0 ? "  " : "　"))\(line)")
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                text
+                if let days = schedule.daysOverdue(on: today) { Text("終了を \(days) 日過ぎています") }
+            }
+            .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+        } else if schedule.problem == nil, let yearText {
+            Label(yearText, systemImage: "calendar")
+                .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+        }
     }
 
     private func remaining(_ balance: Balance) -> some View {

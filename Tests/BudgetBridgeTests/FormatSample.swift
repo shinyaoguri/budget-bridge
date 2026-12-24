@@ -93,6 +93,8 @@ struct FolderMeaning: Decodable, Equatable {
         var name: String
         var amount: String?
         var balance: Balance?
+        /// メモに書いた日付の、名前と日付。早い順。無ければ `nil`
+        var dates: [[String]]?
         var stages: [Stage]
         var cases: [Case]
     }
@@ -173,6 +175,7 @@ extension FolderMeaning {
         let ledger = try #require(store.ledger)
         budgets = try ledger.budgets.map { budget in
             var seen: Set<String?> = []
+            let dates = ledger.schedule(of: budget).entries.map { [$0.label, $0.date.text] }
             let flows = budget.stages.map(\.flow).filter { seen.insert($0).inserted }
             return Budget(
                 period: budget.period, name: budget.name, amount: budget.amount?.text,
@@ -181,6 +184,7 @@ extension FolderMeaning {
                         deducted: $0.deducted, notDeducted: $0.notDeducted, remaining: $0.remaining,
                         isIncomplete: $0.isIncomplete ? true : nil)
                 },
+                dates: dates.isEmpty ? nil : dates,
                 stages: flows.flatMap { flow in
                     let stages = budget.stages(inFlow: flow).map(\.stage)
                     return stages.map { stage in

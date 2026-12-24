@@ -102,7 +102,9 @@ struct ContentView: View {
                 UpdateBar()
                 if let ledger = store.ledger {
                     if !store.isSearching, let budget = store.selectedBudget {
-                        BudgetHeader(balance: ledger.balance(of: budget))
+                        BudgetHeader(
+                            balance: ledger.balance(of: budget), schedule: ledger.schedule(of: budget),
+                            today: .today, yearText: budget.fiscalYear?.remainingText(on: .today))
                     }
                     NoticeBar(ledger: ledger, scope: scope)
                     if !store.isSearching, let budget = store.selectedBudget {

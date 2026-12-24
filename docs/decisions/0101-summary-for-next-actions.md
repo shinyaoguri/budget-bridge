@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-24、[#101](https://github.com/shinyaoguri/budget-bridge/issues/101))。[0082](0082-summary-of-all-budgets.md) のうち、サマリーの中身についての決定を置き換える
+採用 (2026-12-24、[#101](https://github.com/shinyaoguri/budget-bridge/issues/101))。[0082](0082-summary-of-all-budgets.md) のうち、サマリーの中身についての決定を置き換える。年度をまとまりの名前だけから読む決定と、終わった年度を畳む決定は、[0123](0123-budget-dates-in-memo.md) が置き換えた
 
 ## 文脈
 
