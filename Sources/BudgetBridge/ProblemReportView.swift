@@ -37,7 +37,7 @@ struct ProblemReportView: View {
                 Label("「GitHub で開く」を押すと、投稿する前でも、上の診断情報が GitHub に渡ります。", systemImage: "paperplane")
                 Label("文章や画像に、実際の予算・口座・取引の情報を入れないでください。", systemImage: "eye.slash")
             }
-            .font(.callout)
+            .font(.callout).labelReservedIconWidth(18)
             if hasFailed {
                 Label("ブラウザを開けませんでした", systemImage: "xmark.octagon.fill").foregroundStyle(.red)
             }
