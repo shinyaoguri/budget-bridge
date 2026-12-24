@@ -2,7 +2,7 @@
 
 ## 状態
 
-試作 (2026-12-24、[#146](https://github.com/shinyaoguri/budget-bridge/issues/146))。合図のラベル `取り込み` と、段階の `メモ.txt` にラベルを書く決定は、[0152](0152-one-label-per-budget.md) が置き換えた。受信の段階は、「Inbox」という名前の段階になった。Apps Script で入れることと、案件の作り方は変わらない
+試作 (2026-12-24、[#146](https://github.com/shinyaoguri/budget-bridge/issues/146))。合図のラベル `取り込み` と、段階の `メモ.txt` にラベルを書く決定は、[0152](0152-one-label-per-budget.md) が置き換えた。受信の段階に入れる決定は、[0158](0158-import-into-first-stage.md) が置き換え、先頭の段階に入れる。Apps Script で入れることと、案件の作り方は変わらない
 
 ## 文脈
 
