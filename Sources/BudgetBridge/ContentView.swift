@@ -27,6 +27,8 @@ struct ContentView: View {
     @FocusState private var isSearchFocused: Bool
     @FocusState private var isResultsFocused: Bool
     @State private var columns = NavigationSplitViewVisibility.automatic
+    /// 詳細の欄が開いているか。開いているべきかは `LedgerStore.shownEdit` が決める
+    @State private var isDetailOpen = false
     @Environment(\.undoManager) private var undoManager
 
     var body: some View {
@@ -174,13 +176,17 @@ struct ContentView: View {
             columns = .all
             Task { isSearchFocused = true }
         }
-        .inspector(isPresented: .constant(store.shownEdit != nil)) {
+        .inspector(isPresented: $isDetailOpen) {
             if let shownEdit = store.shownEdit {
                 CaseDetailView(edit: shownEdit) { store.selectedCase = nil }
                     .id(shownEdit.id)
                     .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
             }
         }
+        .onChange(of: store.shownEdit != nil, initial: true) { isDetailOpen = store.shownEdit != nil }
+        // 端のドラッグで開け閉めされた分は、値を一度受け取ってから戻す。
+        // 受け取らずに断ると、値が変わらないので SwiftUI が欄を戻さず、空の欄が開いたままになる
+        .onChange(of: isDetailOpen) { isDetailOpen = store.settleDetail(isOpen: isDetailOpen) }
         .fileImporter(
             isPresented: $isChoosingDocuments, allowedContentTypes: [.data], allowsMultipleSelection: true
         ) { result in

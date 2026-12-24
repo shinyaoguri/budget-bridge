@@ -55,6 +55,49 @@ import Testing
         #expect(store.shownEdit?.card.id == Self.bulb)
     }
 
+    @Test("案件を選んでいなければ、詳細の欄を開こうとしても開かない")
+    func keepsEmptyDetailClosed() async throws {
+        let store = try await store()
+        #expect(!store.settleDetail(isOpen: true))
+        store.budgetSelection = .budget(Self.budgetA)
+        #expect(!store.settleDetail(isOpen: true))
+        store.selectedCase = Self.bulb
+        #expect(store.settleDetail(isOpen: true))
+    }
+
+    @Test("詳細の欄を閉じると、案件を閉じる")
+    func closesCaseWithDetail() async throws {
+        let store = try await store()
+        store.budgetSelection = .budget(Self.budgetA)
+        store.selectedCase = Self.bulb
+        #expect(!store.settleDetail(isOpen: false))
+        #expect(store.selectedCase == nil)
+    }
+
+    @Test("保存していない入力があれば、詳細の欄を閉じる前に確かめ、それまで開いておく")
+    func confirmsBeforeClosingDetail() async throws {
+        let store = try await store()
+        store.budgetSelection = .budget(Self.budgetA)
+        store.selectedCase = Self.bulb
+        store.updateEdit(try #require(store.edit).id) { $0.draft.title = "机" }
+        #expect(store.settleDetail(isOpen: false))
+        #expect(store.heldSelection == HeldSelection(item: nil))
+        #expect(store.shownEdit?.draft.title == "机")
+        store.discardAndSelect()
+        #expect(store.shownEdit == nil)
+    }
+
+    @Test("ほかの予算へ移って欄が閉じても、案件は閉じない。戻るとまた出る")
+    func keepsCaseWhileAway() async throws {
+        let store = try await store()
+        store.budgetSelection = .budget(Self.budgetA)
+        store.selectedCase = Self.bulb
+        store.budgetSelection = .budget(Self.budgetB)
+        #expect(!store.settleDetail(isOpen: false))
+        store.budgetSelection = .budget(Self.budgetA)
+        #expect(store.shownEdit?.card.id == Self.bulb)
+    }
+
     @Test("選んだ予算が見つからなければ、選んでいないものとして扱う")
     func missingBudget() async throws {
         let store = try await store()
