@@ -24,7 +24,7 @@ import Testing
     private func store(
         moveFolder: @escaping LedgerStore.MoveFolder = { try FolderWriter.move($0, to: $1) }
     ) async throws -> LedgerStore {
-        let defaults = try #require(UserDefaults(suiteName: "StageRulesStoreTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let store = LedgerStore(defaults: defaults, moveFolder: moveFolder)
         store.undoManager = undoManager
         await store.choose(root)

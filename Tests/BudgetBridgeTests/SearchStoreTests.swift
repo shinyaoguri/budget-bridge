@@ -39,7 +39,7 @@ import Testing
     private func store(
         searchMemo: @escaping LedgerStore.SearchMemo = { try FolderScanner.memo(in: $0, fetching: $1) }
     ) async throws -> LedgerStore {
-        let defaults = try #require(UserDefaults(suiteName: "SearchStoreTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let store = LedgerStore(defaults: defaults, searchMemo: searchMemo)
         await store.choose(root)
         store.budgetSelection = .budget(Self.budget)

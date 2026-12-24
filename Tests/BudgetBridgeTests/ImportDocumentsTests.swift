@@ -31,7 +31,7 @@ import Testing
 
     /// - Parameter stuck: ゴミ箱へ移せないファイルの名前
     private func store(stuck: String? = nil) async throws -> LedgerStore {
-        let defaults = try #require(UserDefaults(suiteName: "ImportDocumentsTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let bin = bin
         let store = LedgerStore(
             defaults: defaults,

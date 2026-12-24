@@ -12,7 +12,7 @@ import Testing
     private static let period = FolderPath(["2026年度"])
 
     init() throws {
-        defaults = try #require(UserDefaults(suiteName: "ArrangeBudgetsTests-\(UUID().uuidString)"))
+        defaults = TemporaryDefaults()
         root = FileManager.default.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
         try makeBudgets("A_10万円", "B_10万円", "C_10万円")
     }

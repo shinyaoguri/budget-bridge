@@ -22,7 +22,7 @@ import Testing
     deinit { try? FileManager.default.removeItem(at: base) }
 
     private func defaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "CompatibilityTests-\(UUID().uuidString)"))
+        TemporaryDefaults()
     }
 
     private func open(_ sample: FormatSample) async throws -> LedgerStore {

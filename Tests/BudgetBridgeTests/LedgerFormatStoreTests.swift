@@ -28,7 +28,7 @@ import Testing
     private func store(
         scan: @escaping LedgerStore.Scan = { try FolderScanner.scan($0, fetching: $1) }
     ) async throws -> LedgerStore {
-        let defaults = try #require(UserDefaults(suiteName: "LedgerFormatStoreTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let store = LedgerStore(
             defaults: defaults, scan: scan, trash: { try FileManager.default.removeItem(at: $0) })
         store.undoManager = undoManager

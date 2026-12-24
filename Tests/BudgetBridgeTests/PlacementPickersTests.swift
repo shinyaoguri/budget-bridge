@@ -26,7 +26,7 @@ import Testing
     deinit { try? FileManager.default.removeItem(at: root) }
 
     private func open() async throws -> LedgerStore {
-        let defaults = try #require(UserDefaults(suiteName: "PlacementPickersTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let store = LedgerStore(defaults: defaults)
         await store.choose(root)
         store.selectedCase = Self.bulb

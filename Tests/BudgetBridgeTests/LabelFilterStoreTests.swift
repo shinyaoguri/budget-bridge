@@ -27,7 +27,7 @@ import Testing
 
     /// 「カード」で絞った状態
     private func store() async throws -> LedgerStore {
-        let defaults = try #require(UserDefaults(suiteName: "LabelFilterStoreTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let store = LedgerStore(defaults: defaults)
         await store.choose(root)
         store.budgetSelection = .budget(Self.budget)

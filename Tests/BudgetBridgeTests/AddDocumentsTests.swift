@@ -48,7 +48,7 @@ import Testing
         gates: [String: AsyncStream<Void>] = [:], stuck: String? = nil,
         suggest: @escaping DocumentImport.Suggest = { _ in "" }
     ) async throws -> LedgerStore {
-        let defaults = try #require(UserDefaults(suiteName: "AddDocumentsTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let bin = bin
         let store = LedgerStore(
             defaults: defaults,

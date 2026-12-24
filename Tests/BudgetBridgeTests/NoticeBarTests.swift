@@ -19,7 +19,7 @@ import Testing
     }
 
     private func store(_ trees: FolderNode?...) async throws -> LedgerStore {
-        let defaults = try #require(UserDefaults(suiteName: "NoticeBarTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let remaining = Trees(trees)
         let store = LedgerStore(
             defaults: defaults,

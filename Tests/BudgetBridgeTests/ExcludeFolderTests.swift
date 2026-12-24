@@ -23,7 +23,7 @@ import Testing
     deinit { try? FileManager.default.removeItem(at: root) }
 
     private func store() async throws -> LedgerStore {
-        let defaults = try #require(UserDefaults(suiteName: "ExcludeFolderTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let store = LedgerStore(defaults: defaults)
         store.undoManager = undoManager
         await store.choose(root)

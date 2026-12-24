@@ -45,7 +45,7 @@ import Testing
         let folder = folder
         self.send = send
         store = LedgerStore(
-            defaults: try #require(UserDefaults(suiteName: "FollowFolderTests-\(UUID().uuidString)")),
+            defaults: TemporaryDefaults(),
             scan: { _, _ in folder.scan() }, watch: { _ in changes })
     }
 

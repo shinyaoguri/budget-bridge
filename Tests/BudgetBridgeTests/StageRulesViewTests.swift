@@ -25,7 +25,7 @@ import Testing
             try FileManager.default.createDirectory(
                 at: folder.appending(path: stage), withIntermediateDirectories: true)
         }
-        let defaults = try #require(UserDefaults(suiteName: "StageRulesViewTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let store = LedgerStore(defaults: defaults)
         await store.choose(root)
 
