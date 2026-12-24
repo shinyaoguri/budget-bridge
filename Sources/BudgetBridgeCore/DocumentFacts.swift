@@ -43,6 +43,10 @@ public struct DocumentFacts: Hashable, Sendable {
     /// 案件の日付とみてよい、ただ 1 つの日付。決めきれなければ `nil`
     public let decisiveDate: CalendarDate?
     public let kind: DocumentKind?
+    /// 「請求書番号」のような言葉が付いた番号。書かれた順
+    public let labeledInvoiceNumbers: [String]
+    /// 請求書にある、何の番号か分からないもの
+    public let unlabeledInvoiceNumbers: [String]
 
     public var dates: [CalendarDate] { datedLabels.map(\.date) }
 
@@ -63,6 +67,9 @@ public struct DocumentFacts: Hashable, Sendable {
         decisiveDate =
             strongest.count == 1 && strongest[0].score >= Self.meaningful ? strongest[0].value : nil
         kind = Self.kind(in: lines)
+        let numbers = InvoiceNumbers(lines: lines)
+        labeledInvoiceNumbers = numbers.labeled
+        unlabeledInvoiceNumbers = kind == .invoice ? numbers.unlabeled : []
     }
 
     private struct Found<Value> {

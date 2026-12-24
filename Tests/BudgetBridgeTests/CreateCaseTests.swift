@@ -134,6 +134,47 @@ import Testing
         #expect(!undoManager.canUndo)
     }
 
+    private var deskMemo: URL { root.appending(path: "科研費A_10万円/10_検討中/机_700円/メモ.txt") }
+
+    @Test(
+        "請求書番号をメモに書く。ひな形があれば、その中の項目に入れる。⌘Z で消える",
+        arguments: [
+            (nil, "請求書番号: 0001\n"),
+            ("請求書番号:\r\n購入先: \r\n\r\n文\r\n", "請求書番号:0001\r\n購入先: \r\n\r\n文\r\n"),
+            ("購入先: \n\n文", "購入先: \n請求書番号: 0001\n\n文"),
+        ] as [(String?, String)])
+    func invoiceNumber(template: String?, memo: String) async throws {
+        if let template {
+            try Data(template.utf8).write(to: root.appending(path: Memo.templateFileName))
+        }
+        let store = try await store()
+        await store.readTemplate()
+        var new = try newCase(store)
+        new.invoiceNumber = " 0001 "
+        #expect(await store.create(new))
+        #expect(store.problem == nil)
+        #expect(try Data(contentsOf: deskMemo) == Data(memo.utf8))
+        try await wait { store.selectedCase == Self.desk }
+
+        undoManager.undo()
+        try await wait { shown(store) == ["電球_500円"] }
+        #expect(try names() == ["電球_500円"])
+        #expect(store.problem == nil)
+    }
+
+    @Test("ひな形が UTF-8 でなければ、壊さずにそのまま入れ、番号を書いていないことを知らせる")
+    func invoiceNumberWithUnsupportedTemplate() async throws {
+        let template = try #require("購入先: ".data(using: .shiftJIS))
+        try template.write(to: root.appending(path: Memo.templateFileName))
+        let store = try await store()
+        await store.readTemplate()
+        var new = try newCase(store)
+        new.invoiceNumber = "0001"
+        #expect(await store.create(new))
+        #expect(try Data(contentsOf: deskMemo) == template)
+        #expect(store.problem?.contains("請求書番号をメモに書いていません") == true)
+    }
+
     @Test("別の案件に入力の途中なら、作っても詳細を切り替えない")
     func keepsEditing() async throws {
         let store = try await store()

@@ -23,20 +23,25 @@ public struct DocumentProposal: Hashable, Sendable {
         case date(CalendarDate)
         case amount(Amount)
         case foreignAmount(ForeignAmount)
+        case invoiceNumber(String)
     }
 
     public private(set) var title: String?
     public private(set) var date: CalendarDate?
     public private(set) var amount: Amount?
     public private(set) var foreignAmount: ForeignAmount?
+    /// 言葉の付いた番号が、書類の全体で 1 つに決まるときだけ
+    public private(set) var invoiceNumber: String?
 
     /// 確からしい順
     public private(set) var dates: [DocumentFacts.DatedLabel] = []
     public private(set) var amounts: [Amount] = []
     public private(set) var foreignAmounts: [ForeignAmount] = []
+    public private(set) var invoiceNumbers: [String] = []
 
     public var isEmpty: Bool {
         title == nil && dates.isEmpty && amounts.isEmpty && foreignAmounts.isEmpty
+            && invoiceNumbers.isEmpty
     }
 
     /// これより後ろに正しいものがあることは、まれだった (#27)
@@ -57,6 +62,11 @@ public struct DocumentProposal: Hashable, Sendable {
         dates = Self.firsts(sources.flatMap(\.facts.datedLabels), by: \.date)
         amounts = Self.firsts(sources.flatMap(Self.amounts), by: \.yen)
         foreignAmounts = Self.firsts(sources.flatMap(\.facts.foreignAmounts), by: \.self)
+
+        let labeled = Self.firsts(sources.flatMap(\.facts.labeledInvoiceNumbers), by: \.self)
+        invoiceNumber = labeled.count == 1 ? labeled[0] : nil
+        invoiceNumbers = Self.firsts(
+            labeled + sources.flatMap(\.facts.unlabeledInvoiceNumbers), by: \.self)
     }
 
     /// すでにある値と食い違う項目だけを残す。値の無い項目の候補は、すべて残す
@@ -77,6 +87,19 @@ public struct DocumentProposal: Hashable, Sendable {
             ?? foreignAmounts.contains(where: { $0.text == draft.foreignAmount })
         {
             rest.foreignAmounts = []
+        }
+        return rest
+    }
+
+    /// すでにある請求書番号と食い違わなければ、番号の候補を除く
+    ///
+    /// - Parameter written: 書かれている番号。空白や読点で区切って、いくつか書いてあることもある
+    func differing(fromInvoiceNumber written: String) -> DocumentProposal {
+        let written = NameText.canonical(written).split { $0.isWhitespace || [",", "、"].contains($0) }
+            .map(String.init)
+        var rest = self
+        if invoiceNumber.map(written.contains) ?? invoiceNumbers.contains(where: written.contains) {
+            rest.invoiceNumbers = []
         }
         return rest
     }
@@ -172,6 +195,8 @@ struct DraftFiller: Sendable {
         case .foreignAmount(let amount):
             draft.choose(amount)
             touched.insert(.foreignAmount)
+        // 名前ではなくメモに書く
+        case .invoiceNumber: break
         }
         return draft
     }

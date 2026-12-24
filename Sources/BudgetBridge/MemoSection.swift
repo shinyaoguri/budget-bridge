@@ -19,6 +19,7 @@ struct MemoSection: View {
                     .foregroundStyle(.secondary)
             case .editing(let memo):
                 if let conflict = memo.conflict { choice(conflict) }
+                invoiceNumber(memo.draft)
                 items(memo.draft)
                 TextEditor(text: body(memo.draft))
                     .font(.body).frame(minHeight: 90)
@@ -28,9 +29,29 @@ struct MemoSection: View {
         }
     }
 
+    /// 項目がまだ無くても、いつも出す
+    @ViewBuilder private func invoiceNumber(_ drawn: Memo) -> some View {
+        TextField(
+            Memo.invoiceNumberName,
+            text: Binding(
+                get: { current(drawn).invoiceNumber },
+                set: { number in
+                    // 欄に入っただけで同じ値が届いても、項目を足さない
+                    change { if $0.draft.invoiceNumber != number { $0.setInvoiceNumber(number) } }
+                }))
+        CandidateButtons(
+            label: "書類では", candidates: edit.offers.invoiceNumbers, title: \.self,
+            isCurrent: { $0 == drawn.invoiceNumber },
+            choose: { number in store.updateEdit(edit.id) { $0.choose(.invoiceNumber(number)) } })
+    }
+
     @ViewBuilder private func items(_ draft: Memo) -> some View {
+        let shown = draft.lines.firstIndex { $0.name == Memo.invoiceNumberName }
         ForEach(Array(draft.lines.enumerated()), id: \.offset) { index, line in
-            if let name = line.name {
+            if index == shown {
+                // 上の欄に出している
+                EmptyView()
+            } else if let name = line.name {
                 TextField(name, text: value(draft, at: index))
                     .contextMenu { Button("「\(name)」を消す") { change { $0.draft.removeItem(at: index) } } }
             } else {
@@ -48,7 +69,7 @@ struct MemoSection: View {
         HStack {
             if memo.isSaving { ProgressView().controlSize(.small) }
             Spacer()
-            Button("元に戻す") { change { $0.discardDraft() } }
+            Button("元に戻す", action: discard)
                 .disabled(memo.isSaving || memo.conflict != nil)
             Button("メモを保存") { Task { await store.saveMemo() } }
                 .keyboardShortcut("s")
@@ -67,11 +88,13 @@ struct MemoSection: View {
                 .foregroundStyle(.red)
         }
         HStack {
-            Button("入力を捨てる") { change { $0.discardDraft() } }
+            Button("入力を捨てる", action: discard)
             Spacer()
             Button("入力した内容で続ける") { change { $0.keepDraft() } }
         }
     }
+
+    private func discard() { store.updateEdit(edit.id) { $0.discardMemo() } }
 
     private func change(_ body: (inout MemoEdit) -> Void) {
         store.updateEdit(edit.id) { edit in

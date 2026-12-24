@@ -7,6 +7,9 @@ public struct NewCase: Identifiable, Sendable {
     public let id = UUID()
     public var draft = CaseDraft() { didSet { filler.notice(draft) } }
     private var filler = DraftFiller()
+    /// 名前ではなく、`メモ.txt` に書く
+    public var invoiceNumber = "" { didSet { numberFiller.notice(invoiceNumber) } }
+    private var numberFiller = InvoiceNumberFiller()
     public private(set) var budget: FolderPath?
     /// 作る先の段階のフォルダ
     public private(set) var stage: FolderPath?
@@ -59,11 +62,30 @@ public struct NewCase: Identifiable, Sendable {
     /// 書類から読めた値を入れる。人が触った欄は変えない
     public mutating func fill(with proposal: DocumentProposal) {
         draft = filler.filling(draft, with: proposal)
+        if let number = numberFiller.fill(with: proposal.invoiceNumber) { invoiceNumber = number }
     }
 
     /// 書類にある値の 1 つに決める。この後に読めた値では変えない
     public mutating func choose(_ choice: DocumentProposal.Choice) {
         draft = filler.choosing(choice, in: draft)
+        if case .invoiceNumber(let number) = choice {
+            numberFiller.hold()
+            invoiceNumber = number
+        }
+    }
+
+    /// 作る案件の `メモ.txt` の中身。書くことが無ければ `nil`
+    ///
+    /// - Parameter template: メモのひな形。UTF-8 でなければ、書き換えると壊すのでそのまま使う
+    public func memo(from template: Data?) -> (data: Data?, isMissingNumber: Bool) {
+        let number = invoiceNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !number.isEmpty else { return (template, false) }
+        guard let text = String(validating: template ?? Data(), as: UTF8.self) else {
+            return (template, true)
+        }
+        var memo = Memo(text: text)
+        memo.setValue(number, named: Memo.invoiceNumberName)
+        return (Data(memo.text.utf8), false)
     }
 
     /// 作るフォルダの位置
