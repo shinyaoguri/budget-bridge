@@ -155,7 +155,7 @@ extension Ledger {
     /// すべての予算の案件
     public var cards: [Board.Card] {
         budgets.flatMap { budget in
-            budget.cases.map { Board.Card(item: $0, budgetName: budget.name, budgetPath: budget.path) }
+            budget.cases.map { Board.Card(item: $0, budgetPath: budget.path) }
         }
     }
 

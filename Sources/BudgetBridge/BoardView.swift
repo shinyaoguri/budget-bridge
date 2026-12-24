@@ -2,50 +2,43 @@ import AppKit
 import BudgetBridgeCore
 import SwiftUI
 
-/// 段階ごとのカンバン。どの列も畳める
+/// 1 つの予算の、段階ごとのカンバン。どの列も畳める
 struct BoardView: View {
     @Environment(LedgerStore.self) private var store
     let board: Board
-    /// まだ中を読めていないフォルダがあるか
-    let hasUnread: Bool
     @Binding var selectedCase: FolderPath?
     /// この列に新しい案件を作る
     let create: (Board.Column.ID) -> Void
-    let createBudget: () -> Void
     /// 書類を入れた新しい案件を、この列に作る
     let importDocuments: ([URL], Board.Column.ID) -> Void
 
     var body: some View {
-        if board.columns.isEmpty {
-            EmptyBoardView(hasUnread: hasUnread, createBudget: createBudget)
-        } else {
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(board.columns) { column in
-                        if isFolded(column) {
-                            FoldedColumn(column: column) { store.setFolded(false, column: column.id) }
-                                .dropTarget {
-                                    move($0, to: column)
-                                } importDocuments: {
-                                    importDocuments($0, column.id)
-                                }
-                        } else {
-                            ColumnView(
-                                column: column, selectedCase: $selectedCase, shownCase: shownCase,
-                                move: { move($0, to: column) },
-                                create: { create(column.id) },
-                                fold: { fold(column) }
-                            )
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 12) {
+                ForEach(board.columns) { column in
+                    if isFolded(column) {
+                        FoldedColumn(column: column) { store.setFolded(false, column: column.id) }
                             .dropTarget {
                                 move($0, to: column)
                             } importDocuments: {
                                 importDocuments($0, column.id)
                             }
+                    } else {
+                        ColumnView(
+                            column: column, selectedCase: $selectedCase, shownCase: shownCase,
+                            move: { move($0, to: column) },
+                            create: { create(column.id) },
+                            fold: { fold(column) }
+                        )
+                        .dropTarget {
+                            move($0, to: column)
+                        } importDocuments: {
+                            importDocuments($0, column.id)
                         }
                     }
                 }
-                .padding(16)
             }
+            .padding(16)
         }
     }
 
@@ -68,7 +61,7 @@ struct BoardView: View {
     private func isFolded(_ column: Board.Column) -> Bool { store.foldedColumns.contains(column.id) }
 }
 
-/// 列が 1 つも無いときの案内
+/// 予算が 1 つも無いときの案内
 struct EmptyBoardView: View {
     let hasUnread: Bool
     var createBudget: () -> Void = {}
@@ -262,11 +255,13 @@ private struct CardView: View {
                 }
             }
             .font(.callout)
-            HStack(spacing: 6) {
-                Text([card.budgetName, card.item.flow].compactMap(\.self).joined(separator: " / "))
-                ForEach(name.labels, id: \.self) { Text("#\($0)") }
+            if card.item.flow != nil || !name.labels.isEmpty {
+                HStack(spacing: 6) {
+                    if let flow = card.item.flow { Text(flow) }
+                    ForEach(name.labels, id: \.self) { Text("#\($0)") }
+                }
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             if !card.item.issues.isEmpty {
                 Label("確認が必要", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).foregroundStyle(.orange)
