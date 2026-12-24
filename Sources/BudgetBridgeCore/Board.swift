@@ -48,7 +48,8 @@ public struct Board: Hashable, Sendable {
 
     public let columns: [Column]
 
-    public init(budgets: [Budget]) {
+    /// - Parameter filter: 出す案件の条件。合う案件が無い段階も、列は残す
+    public init(budgets: [Budget], filter: LabelFilter = LabelFilter()) {
         var columns: [Column.ID: Column] = [:]
         for budget in budgets {
             for stage in budget.stages.map(\.stage) {
@@ -58,7 +59,7 @@ public struct Board: Hashable, Sendable {
                 if column.branch != stage.branch { column.branch = nil }
                 columns[id] = column
             }
-            for item in budget.cases {
+            for item in budget.cases where filter.matches(item.name) {
                 columns[Column.ID(item.stage)]?.cards.append(
                     Card(item: item, budgetName: budget.name, budgetPath: budget.path))
             }

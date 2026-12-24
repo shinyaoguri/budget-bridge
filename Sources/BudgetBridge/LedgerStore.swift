@@ -35,6 +35,11 @@ final class LedgerStore {
     private(set) var heldSelection: HeldSelection?
     /// まとめて動かすために選んだ案件
     var selection = CaseSelection()
+    /// カンバンに出す案件の条件。隠れた案件に気付かないまま使い始めないよう、次に開くときまでは残さない
+    var labelFilter = LabelFilter() {
+        // 見えなくなるものを、選んだままにしない
+        didSet { selection.follow([], in: visibleCards(in: ledger)) }
+    }
     /// 左で選んだ範囲。改名をしても追い続ける
     private var shownBudget: BudgetSelection? = .all
     /// 左の一覧で畳んでいるまとまり
@@ -117,6 +122,7 @@ final class LedgerStore {
         edit = nil
         heldSelection = nil
         budgetSelection = .all
+        labelFilter = LabelFilter()
         selection.clear()
         identifiers = [:]
         unshownChanges = []
@@ -238,7 +244,13 @@ final class LedgerStore {
         lastRead = .now
         followEdit(in: ledger, identifiers: scan.identifiers)
         let renames = unshownChanges.flatMap(\.renames)
-        selection.follow(renames, in: ledger.cards)
+        // 作ったものが隠れたままだと、作れなかったように見える
+        if let created = ledger.cards.first(where: { $0.id == createdCase }),
+            !labelFilter.matches(created.item.name)
+        {
+            labelFilter = LabelFilter()
+        }
+        selection.follow(renames, in: visibleCards(in: ledger))
         if let budget = shownBudget?.budget { shownBudget = .budget(budget.relocated(by: renames)) }
         for period in collapsedPeriods {
             let new = period.relocated(by: renames)
@@ -255,6 +267,10 @@ final class LedgerStore {
         // 別の案件に入力の途中なら、そのまま続けてもらう
         if let createdCase, edit?.hasUnsavedInput != true { open(createdCase) }
         createdCase = nil
+    }
+
+    private func visibleCards(in ledger: Ledger?) -> [Board.Card] {
+        (ledger?.cards ?? []).filter { labelFilter.matches($0.item.name) }
     }
 
     private func followEdit(in ledger: Ledger, identifiers: [FolderPath: UInt64]) {

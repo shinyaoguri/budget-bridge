@@ -142,6 +142,31 @@ import Testing
         #expect(column.subtotal.uncounted == 4)
     }
 
+    @Test("ラベルで絞ると、件数と小計は出ている案件の分だけになる。空になった列も同じ並びで残る")
+    func filtered() {
+        let ledger = ledger([
+            .folder(
+                "科研費A_10万円",
+                [
+                    .folder("10_検討中", [.folder("机_700円")]),
+                    .folder(
+                        "20_発注済",
+                        [.folder("電球_500円_#カード"), .folder("工具_#カード"), .folder("棚"), .folder("本棚_900円")]),
+                    .folder("80_完了"),
+                ])
+        ])
+        var filter = LabelFilter()
+        filter.toggle("カード")
+        let columns = Board(budgets: ledger.budgets, filter: filter).columns
+        #expect(columns.map(\.name) == ["検討中", "発注済", "完了"])
+        #expect(columns.map(\.cards.count) == [0, 2, 0])
+        #expect(columns.map(\.subtotal.yen) == [0, 500, 0])
+        #expect(columns.map(\.subtotal.uncounted) == [0, 1, 0])
+
+        filter.toggle("無い")
+        #expect(Board(budgets: ledger.budgets, filter: filter).columns.map(\.cards.count) == [0, 0, 0])
+    }
+
     @Test("日付の古い順に並べ、日付の無いものは後ろに置く")
     func order() {
         let ledger = ledger([
