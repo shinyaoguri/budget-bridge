@@ -8,11 +8,16 @@ public struct FolderScan: Sendable {
     public let urls: [FolderPath: URL]
     /// ディスク上での番号。名前や場所が変わっても同じなので、ほかで改名されたフォルダを追える
     public let identifiers: [FolderPath: UInt64]
+    public let format: LedgerFormat
 
-    public init(root: FolderNode, urls: [FolderPath: URL], identifiers: [FolderPath: UInt64] = [:]) {
+    public init(
+        root: FolderNode, urls: [FolderPath: URL], identifiers: [FolderPath: UInt64] = [:],
+        format: LedgerFormat = .supported
+    ) {
         self.root = root
         self.urls = urls
         self.identifiers = identifiers
+        self.format = format
     }
 }
 
@@ -43,7 +48,16 @@ public enum FolderScanner {
             return FolderScan(
                 root: .folder(displayName(of: root), children),
                 urls: reader.urls.merging([FolderPath(): root]) { found, _ in found },
-                identifiers: reader.identifiers)
+                identifiers: reader.identifiers, format: format(of: root))
+        }
+    }
+
+    private static func format(of root: URL) -> LedgerFormat {
+        switch try? textFile(at: root.appending(component: LedgerFormat.fileName)) {
+        case .missing: .supported
+        case .text(let text): LedgerFormat(text: text)
+        case .unsupported: .unreadable
+        case nil: .unread
         }
     }
 

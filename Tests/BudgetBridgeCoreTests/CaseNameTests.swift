@@ -103,6 +103,30 @@ import Testing
     }
 
     @Test(
+        "空けてある記号で始まる区間は、位置に関わらず知らせる。金額は読めるようにする",
+        arguments: [
+            ("@山田_500円", "@山田"), ("電球_@山田_500円", "@山田"), ("2026-12-22 !急ぎ 500円", "!急ぎ"),
+            ("電球_=A-1_500円", "=A-1"), ("電球_%10_500円", "%10"), ("電球_&机_500円", "&机"),
+            ("電球_+送料_500円", "+送料"), ("電球_~3月_500円", "~3月"), ("電球_＠山田_500円", "＠山田"),
+        ])
+    func reserved(folderName: String, token: String) {
+        let reading = CaseName.read(folderName)
+        #expect(reading.issues == [.reserved(token)])
+        #expect(reading.name.amount == Amount(parts: [500]))
+        #expect(CaseName.tidied(folderName) == nil)
+    }
+
+    @Test("記号が始まりでなければ、件名の一部として読む", arguments: ["C++ 入門", "割引 50%", "A&B 電球", "山田@研究室", "机 +椅子", "-5度用 手袋"])
+    func notReserved(folderName: String) {
+        #expect(CaseName.read(folderName) == .init(name: CaseName(title: folderName), issues: []))
+    }
+
+    @Test("空けてある記号で始まる件名は書かない", arguments: ["@山田", "＋送料", "電球_=1"])
+    func refusesReserved(title: String) {
+        #expect(CaseName(title: title, amount: Amount(parts: [500])).folderName == nil)
+    }
+
+    @Test(
         "複製の印を見つけ、金額は読めるようにする",
         arguments: [
             "Acme 電球_500円のコピー", "Acme 電球_500円のコピー 2", "Acme 電球_500円 copy",

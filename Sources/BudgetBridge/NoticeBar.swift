@@ -25,6 +25,9 @@ struct NoticeBar: View {
                         .labelStyle(.iconOnly).buttonStyle(.borderless)
                 }
             }
+            if let message = store.format.message, store.format != .unread || !store.isFetching {
+                Label(message, systemImage: "lock.fill").foregroundStyle(.orange)
+            }
             notices
         }
         .frame(maxWidth: .infinity, alignment: .leading)
