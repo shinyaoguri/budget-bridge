@@ -107,8 +107,7 @@ public enum FolderScanner {
     }
 
     /// このスレッドが、手元に無いフォルダを取得しに行くかどうかを一時的に変える
-    private static func withFetching<Result>(_ fetching: Bool, _ body: () throws -> Result) rethrows -> Result
-    {
+    static func withFetching<Result>(_ fetching: Bool, _ body: () throws -> Result) rethrows -> Result {
         guard !fetching else { return try body() }
         let type = IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES
         let previous = getiopolicy_np(type, IOPOL_SCOPE_THREAD)

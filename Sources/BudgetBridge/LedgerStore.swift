@@ -9,6 +9,7 @@ final class LedgerStore {
     typealias Scan = @Sendable (_ root: URL, _ fetching: Bool) throws -> FolderScan
     typealias MoveFolder = @Sendable (_ source: URL, _ destination: URL) throws -> Void
     typealias ReadMemo = @Sendable (_ folder: URL) throws -> MemoFile
+    typealias SearchMemo = @Sendable (_ folder: URL, _ fetching: Bool) throws -> MemoFile
     typealias Trash = @Sendable (_ folder: URL) throws -> Void
 
     private(set) var root: URL?
@@ -38,6 +39,8 @@ final class LedgerStore {
         // 見えなくなるものを、選んだままにしない
         didSet { selection.follow([], in: visibleCards(in: ledger)) }
     }
+    /// 検索欄の文字と、探すために集めたもの。変えるのは `LedgerStore+Search.swift` から
+    var search = CaseSearch()
     /// 左で選んだ範囲。改名をしても追い続ける
     private var shownBudget: BudgetSelection? = .all
     /// 左の一覧で畳んでいるまとまり
@@ -71,6 +74,7 @@ final class LedgerStore {
     @ObservationIgnored private let scan: Scan
     @ObservationIgnored private let moveFolder: MoveFolder
     @ObservationIgnored private let readMemoFile: ReadMemo
+    @ObservationIgnored let searchMemo: SearchMemo
     @ObservationIgnored private let trash: Trash
     @ObservationIgnored let extract: DocumentImport.Extract
     @ObservationIgnored let suggest: DocumentImport.Suggest
@@ -86,6 +90,7 @@ final class LedgerStore {
         scan: @escaping Scan = { try FolderScanner.scan($0, fetching: $1) },
         moveFolder: @escaping MoveFolder = { try FolderWriter.move($0, to: $1) },
         readMemo: @escaping ReadMemo = { try FolderScanner.memo(in: $0) },
+        searchMemo: @escaping SearchMemo = { try FolderScanner.memo(in: $0, fetching: $1) },
         trash: @escaping Trash = { try FolderWriter.moveToTrash($0) },
         extract: @escaping DocumentImport.Extract = DocumentImport.extractText,
         suggest: @escaping DocumentImport.Suggest = DocumentImport.suggestTitle
@@ -94,6 +99,7 @@ final class LedgerStore {
         self.scan = scan
         self.moveFolder = moveFolder
         readMemoFile = readMemo
+        self.searchMemo = searchMemo
         self.trash = trash
         self.extract = extract
         self.suggest = suggest
@@ -118,6 +124,7 @@ final class LedgerStore {
         template = .loading
         edit = nil
         heldSelection = nil
+        // 検索も終わる
         budgetSelection = .all
         labelFilter = LabelFilter()
         selection.clear()
@@ -156,6 +163,7 @@ final class LedgerStore {
     var budgetSelection: BudgetSelection? {
         get { shownBudget }
         set {
+            endSearch()
             guard newValue != shownBudget else { return }
             shownBudget = newValue
             // 見えなくなるものを、選んだままにしない
@@ -171,12 +179,12 @@ final class LedgerStore {
         return ledger?.budgets.first { $0.path == path }
     }
 
-    /// 詳細に出す案件。カンバンに出ている予算のものだけにする。
+    /// 詳細に出す案件。カンバンに出ている予算のものだけにする。検索中は、どの予算のものでも出す。
     /// 保存していない入力があれば、ほかを見ていても、見つからなくなっても出し続ける
     var shownEdit: CaseEdit? {
         guard let edit else { return nil }
-        let isOnBoard = selectedBudget?.path == edit.card.budgetPath && !edit.isMissing
-        return edit.hasUnsavedInput || isOnBoard ? edit : nil
+        let isInScope = isSearching || selectedBudget?.path == edit.card.budgetPath
+        return edit.hasUnsavedInput || isInScope && !edit.isMissing ? edit : nil
     }
 
     private func savedCollapsedPeriods() -> Set<FolderPath> {
@@ -249,6 +257,7 @@ final class LedgerStore {
         ledger = nil
         urls = [:]
         selection.clear()
+        endSearch()
         return false
     }
 
@@ -265,11 +274,11 @@ final class LedgerStore {
         followEdit(in: ledger, identifiers: scan.identifiers)
         let renames = unshownChanges.flatMap(\.renames)
         // 作ったものが隠れたままだと、作れなかったように見える
-        if let created = ledger.cards.first(where: { $0.id == createdCase }),
-            !labelFilter.matches(created.item.name)
-        {
-            labelFilter = LabelFilter()
+        if let created = ledger.cards.first(where: { $0.id == createdCase }) {
+            endSearch()
+            if !labelFilter.matches(created.item.name) { labelFilter = LabelFilter() }
         }
+        search.index?.follow(ledger, renames: renames)
         if let budget = shownBudget?.budget { shownBudget = .budget(budget.relocated(by: renames)) }
         selection.follow(renames, in: visibleCards(in: ledger))
         for period in collapsedPeriods {
