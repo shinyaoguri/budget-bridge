@@ -393,6 +393,14 @@ extension LedgerStore {
         }
     }
 
+    /// 案件のある予算へ移り、詳細を開く
+    func show(_ card: Board.Card) {
+        budgetSelection = .budget(card.budgetPath)
+        // 開いたのにカードが無いと、違うところへ来たように見える
+        if !labelFilter.matches(card.item.name) { labelFilter = LabelFilter() }
+        selectedCase = card.id
+    }
+
     private func open(_ item: FolderPath?) {
         edit = ledger?.cards.first { $0.id == item }.map { CaseEdit(card: $0, folderID: identifiers[$0.id]) }
     }

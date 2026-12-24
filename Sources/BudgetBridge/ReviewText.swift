@@ -81,6 +81,16 @@ extension PeriodGroup {
             budgetsWithoutAmount == 0 ? nil : "金額の無い予算 \(budgetsWithoutAmount) 件は含まない",
         ].compactMap(\.self)
     }
+
+    /// サマリーに出す断り。左の一覧には、検討中の額を出さない
+    var summaryNotes: [String] {
+        totalNotes
+            + [
+                total.flatMap {
+                    $0.consideringUncounted == 0 ? nil : "検討中のうち金額の無い \($0.consideringUncounted) 件は含まない"
+                }
+            ].compactMap(\.self)
+    }
 }
 
 extension PeriodGroup {
@@ -97,23 +107,38 @@ extension Balance {
     var breakdown: String {
         var lines = ["予算 \(budget.yenText)", "引いた額 \(deducted.yenText)", "残り \(remaining.yenText)"]
         if notDeducted > 0 { lines.append("引いていない額 \(notDeducted.yenText)") }
+        if considering > 0 { lines.append("そのうち検討中 \(considering.yenText)") }
         if isIncomplete { lines.append("不完全: 数えていないもの \(uncounted.count) 件") }
         return lines.joined(separator: "\n")
     }
 }
 
-extension YearMonth {
-    var display: String { "\(year)/\(month)" }
+extension UnderwayCase {
+    /// 名前にある日付からの日数
+    func elapsedText(on today: CalendarDate) -> String {
+        guard let date = name.date else { return "日付なし" }
+        let days = today.days(since: date)
+        return days == 0 ? "今日" : days > 0 ? "\(days) 日" : "\(-days) 日後"
+    }
+
+    /// まとまりと予算
+    var place: String { [period, budgetName].compactMap(\.self).joined(separator: "・") }
+
+    /// 今の段階と、次に進む段階。分かれるなら、どれも書く
+    var stageText: String {
+        "\(card.item.stage.name) → \(next.map(\.name).joined(separator: " / "))"
+    }
+
+    /// 足し算の内訳は書かない。決めきれなければ、その旨を書く
+    var amountText: String {
+        card.item.countableAmount.map { ($0.isApproximate ? "約" : "") + $0.yen.yenText } ?? "金額が未定"
+    }
 }
 
-extension Spending.Month {
-    var display: String { "\(month.display) は \(yen.yenText)、累計 \(cumulative.yenText)" }
-}
-
-extension Spending {
-    /// 推移に入れていない案件があることの断り
-    var undatedNote: String? {
-        undatedCount == 0 ? nil : "日付の無い案件 \(undatedCount) 件 (\(undatedYen.yenText)) は、推移に含まない"
+extension FiscalYear {
+    /// 年度末までの日数。年度の外なら `nil`
+    func remainingText(on today: CalendarDate) -> String? {
+        daysLeft(on: today).map { $0 == 0 ? "今日が年度末" : "年度末まであと \($0) 日" }
     }
 }
 

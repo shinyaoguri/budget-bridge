@@ -6,6 +6,8 @@ public struct StageOrder: Sendable {
     /// 番号の順。分岐の中は、枝ごとにまとめる
     public private(set) var stages: [Stage] = []
     private var following: [Stage: [Stage]] = [:]
+    /// この先に、残額から引く段階がある段階
+    private(set) var leadsToDeduction: Set<Stage> = []
 
     /// 番号が同じで、どちらが先とも決められない段階
     private typealias Step = [Stage]
@@ -45,6 +47,11 @@ public struct StageOrder: Sendable {
             entrance = section.isFork && section.paths.count == 1 ? first + entrance : first
         }
         self.stages = sections.flatMap { $0.paths.flatMap { $0.flatMap(\.self) } }
+        // 次の段階は必ず後ろにあるので、後ろから見れば 1 回で決まる
+        for stage in self.stages.reversed()
+        where next(after: stage).contains(where: { $0.deducts || leadsToDeduction.contains($0) }) {
+            leadsToDeduction.insert(stage)
+        }
     }
 
     /// 次に進む段階。分かれるなら 2 つ以上、終わりなら空

@@ -110,9 +110,9 @@ struct ContentView: View {
                     } else if ledger.budgets.isEmpty {
                         EmptyBoardView(hasUnread: !ledger.unread.isEmpty, createBudget: createBudget)
                     } else {
-                        SummaryView(periods: ledger.periodGroups, balance: ledger.balance(of:)) {
-                            store.budgetSelection = .budget($0.path)
-                        }
+                        SummaryView(
+                            ledger: ledger, today: .today,
+                            openBudget: { store.budgetSelection = .budget($0.path) }, openCase: store.show)
                     }
                     // 上に出すとカードがずれ、続けて選ぼうとしたものと違うカードを押してしまう
                     if !store.selection.isEmpty { SelectionBar() }

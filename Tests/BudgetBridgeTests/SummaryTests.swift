@@ -62,30 +62,91 @@ import Testing
         #expect(store.selectedBudget == nil)
     }
 
+    @Test("手続きの途中の案件を押すと、その予算へ移って詳細を開き、隠していた絞り込みを外す")
+    func showsUnderwayCase() async throws {
+        let store = try await store()
+        store.labelFilter.toggle("展示")
+        let item = try #require(store.ledger?.underway.first { $0.id == Self.bulb })
+        store.show(item.card)
+        #expect(store.selectedBudget?.path == Self.budgetA)
+        #expect(store.shownEdit?.card.id == Self.bulb)
+        #expect(store.labelFilter.isEmpty)
+    }
+
+    @Test("ほかの案件に保存していない入力があれば、開く前に確かめる")
+    func confirmsBeforeShowing() async throws {
+        let store = try await store()
+        store.budgetSelection = .budget(Self.budgetA)
+        store.selectedCase = Self.bulb
+        store.updateEdit(try #require(store.edit).id) { $0.draft.title = "机" }
+        let other = try #require(store.ledger?.underway.first { $0.name.title == "椅子" })
+        store.show(other.card)
+        #expect(store.heldSelection != nil)
+        #expect(store.shownEdit?.card.id == Self.bulb)
+        store.discardAndSelect()
+        #expect(store.shownEdit?.card.id == other.id)
+    }
+
+    private static func today(_ year: Int, _ month: Int) throws -> CalendarDate {
+        try #require(CalendarDate(year: year, month: month, day: 1))
+    }
+
     @Test("与えられた広さを埋め、上の帯の位置を動かさない")
     func fillsSpace() async throws {
         let ledger = try #require(try await store().ledger)
         let space = CGSize(width: 800, height: 600)
-        let view = SummaryView(periods: ledger.periodGroups, balance: ledger.balance(of:), open: { _ in })
+        let view = SummaryView(
+            ledger: ledger, today: try Self.today(2026, 12), openBudget: { _ in }, openCase: { _ in })
         #expect(NSHostingController(rootView: view).sizeThatFits(in: space) == space)
     }
 
-    private static func balance(_ budget: Int, _ deducted: Int) -> Balance {
-        Balance(budget: budget, deducted: deducted, notDeducted: 0, uncounted: [])
+    @Test("終わった年度は畳んでおく。すべて終わっていれば、いちばん新しいものを開く")
+    func initiallyOpen() async throws {
+        let periods = try #require(try await store().ledger).periodGroups
+        let opened = { SummaryView.initiallyOpen(periods, on: $0) }
+        let (older, newer) = (FolderPath(["2025年度"]), FolderPath(["2026年度"]))
+        #expect(opened(try Self.today(2026, 3)) == [older, newer])
+        #expect(opened(try Self.today(2026, 12)) == [newer])
+        #expect(opened(try Self.today(2030, 1)) == [newer])
+        #expect(SummaryView.initiallyOpen([], on: try Self.today(2026, 12)).isEmpty)
     }
 
-    @Test("棒は同じ縮尺で並べ、予算を超えた分を分ける")
+    @Test("日付からの日数を書き、日付が無いか先の日付なら、日数と読めない形にする")
+    func elapsedText() async throws {
+        let underway = try #require(try await store().ledger).underway
+        let bulb = try #require(underway.first { $0.id == Self.bulb })
+        #expect(bulb.elapsedText(on: try Self.today(2026, 5)) == "30 日")
+        #expect(bulb.elapsedText(on: try Self.today(2026, 4)) == "今日")
+        #expect(bulb.elapsedText(on: try Self.today(2026, 3)) == "31 日後")
+        #expect(bulb.place == "2026年度・科研費A")
+        #expect(bulb.stageText == "発注済 → 完了")
+        let desk = try #require(underway.first { $0.name.title == "机" })
+        #expect(desk.elapsedText(on: try Self.today(2026, 5)) == "日付なし")
+    }
+
+    private static func balance(_ budget: Int, _ deducted: Int, considering: Int = 0) -> Balance {
+        Balance(
+            budget: budget, deducted: deducted, notDeducted: considering, considering: considering,
+            consideringUncounted: 0, uncounted: [])
+    }
+
+    @Test("棒は予算ごとに割合で塗り、予算を超えた分を分ける")
     func barLengths() {
-        let (inside, over) = (Self.balance(1000, 250), Self.balance(500, 2000))
-        let scale = BudgetBar.scale(of: [inside, over])
-        #expect(scale == 2000)
-        let first = BudgetBar.Lengths(inside, scale: scale)
-        #expect([first.used, first.remaining, first.over] == [0.125, 0.375, 0])
-        let second = BudgetBar.Lengths(over, scale: scale)
-        #expect([second.used, second.remaining, second.over] == [0.25, 0, 0.75])
-        // 0 円の予算しか無くても、割り算で壊れない
-        let zero = BudgetBar.Lengths(Self.balance(0, 0), scale: BudgetBar.scale(of: [Self.balance(0, 0)]))
-        #expect([zero.used, zero.remaining, zero.over] == [0, 0, 0])
+        let inside = BudgetBar.Lengths(Self.balance(1000, 250, considering: 500), elapsed: 0.5)
+        #expect([inside.used, inside.considering, inside.remaining, inside.over] == [0.25, 0.5, 0.25, 0])
+        #expect(inside.elapsed == 0.5)
+        // 検討中の額は、残りに収まる分だけを塗る
+        let tooMany = BudgetBar.Lengths(Self.balance(1000, 750, considering: 600), elapsed: nil)
+        #expect([tooMany.used, tooMany.considering, tooMany.remaining, tooMany.over] == [0.75, 0.25, 0, 0])
+        #expect(tooMany.elapsed == nil)
+        let over = BudgetBar.Lengths(Self.balance(500, 2000, considering: 600), elapsed: 0.5)
+        #expect([over.used, over.considering, over.remaining, over.over] == [0.25, 0, 0, 0.75])
+        // 年度の経過は、予算の分の中で測る
+        #expect(over.elapsed == 0.125)
+        // 0 円の予算でも、割り算で壊れない
+        let zero = BudgetBar.Lengths(Self.balance(0, 0), elapsed: 0.5)
+        #expect([zero.used, zero.considering, zero.remaining, zero.over] == [0, 0, 0, 0])
+        #expect(zero.elapsed == nil)
     }
 
     @Test(

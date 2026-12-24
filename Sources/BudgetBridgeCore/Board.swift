@@ -28,7 +28,7 @@ public struct Board: Hashable, Sendable {
         /// 金額が無いか決めきれず、足していない案件の数
         public let uncounted: Int
 
-        init(of cases: [Case]) {
+        public init(of cases: [Case]) {
             let amounts = cases.compactMap(\.countableAmount)
             yen = amounts.reduce(0) { $0 + $1.yen }
             isApproximate = amounts.contains(where: \.isApproximate)
@@ -64,7 +64,7 @@ public struct Board: Hashable, Sendable {
     }
 
     /// 日付の古い順。日付の無いものは後ろ
-    private static func isOrderedBefore(_ lhs: Card, _ rhs: Card) -> Bool {
+    static func isOrderedBefore(_ lhs: Card, _ rhs: Card) -> Bool {
         switch (lhs.item.name.date, rhs.item.name.date) {
         case (let left?, let right?) where left != right: return left < right
         case (.some, nil): return true

@@ -138,7 +138,7 @@ extension CalendarDate {
     /// この Mac の時刻での今日
     static var today: CalendarDate {
         let now = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: .now)
-        // 2000〜2099 年の外では作れない。年度の初期値に使うだけなので、近い年で補う
+        // 2000〜2099 年の外では作れない。年度の初期値と日数の目安に使うだけなので、近い年で補う
         return CalendarDate(year: now.year ?? 2026, month: now.month ?? 4, day: now.day ?? 1)
             ?? CalendarDate(year: 2099, month: 4, day: 1)!
     }
