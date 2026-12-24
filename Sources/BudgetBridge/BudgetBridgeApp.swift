@@ -32,7 +32,7 @@ struct BudgetBridgeApp: App {
     }
 
     private var canCreateCase: Bool {
-        store.ledger?.budgets.isEmpty == false && !isShowingSheet && store.heldSelection == nil
+        store.canCreateCase && !isShowingSheet
     }
 
     var body: some Scene {

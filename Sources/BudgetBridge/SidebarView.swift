@@ -28,7 +28,7 @@ struct SidebarView: View {
                                 isChoosingStages: isChoosingStages(of: budget),
                                 perform: { perform($0, on: budget) }
                             )
-                            .dropTarget(cornerRadius: 6) {
+                            .dropTarget(cornerRadius: Look.controlRadius) {
                                 move($0, to: budget)
                             } importDocuments: {
                                 importDocuments($0, budget.path)
@@ -211,7 +211,8 @@ private struct BudgetRowFigures: View {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text("残り").font(.caption).foregroundStyle(.secondary)
                 // 桁が多いときは、切らずに縮める
-                Text(balance.remaining.yenText).font(.title3.weight(.semibold)).monospacedDigit()
+                Text(balance.remaining.yenText).font(.system(.title3, design: .rounded).weight(.semibold))
+                    .monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .foregroundStyle(balance.remaining < 0 ? color(.red) : .primary)
             }

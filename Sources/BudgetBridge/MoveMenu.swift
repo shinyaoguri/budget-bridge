@@ -130,7 +130,7 @@ struct SelectionBar: View {
             Spacer()
             Button("選択をやめる") { store.selection.clear() }.keyboardShortcut(.cancelAction)
         }
-        .padding(.horizontal, 16).padding(.vertical, 8)
+        .barPadding()
         .background(.tint.opacity(0.12))
     }
 }

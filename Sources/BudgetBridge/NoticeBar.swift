@@ -10,33 +10,46 @@ struct NoticeBar: View {
     let scope: FolderPath
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let problem = store.problem {
-                HStack {
-                    Label(problem, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
-                    Button("閉じる", systemImage: "xmark") { store.problem = nil }
-                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+        let notices = Notices(ledger: ledger, scope: scope)
+        if Self.isNeeded(for: notices, in: store) {
+            VStack(alignment: .leading, spacing: 6) {
+                if let problem = store.problem {
+                    HStack {
+                        Label(problem, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                        Button("閉じる", systemImage: "xmark") { store.problem = nil }
+                            .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    }
                 }
-            }
-            if let notice = store.notice {
-                HStack {
-                    Label(notice, systemImage: "checkmark.circle")
-                    Button("閉じる", systemImage: "xmark") { store.notice = nil }
-                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                if let notice = store.notice {
+                    HStack {
+                        Label(notice, systemImage: "checkmark.circle")
+                        Button("閉じる", systemImage: "xmark") { store.notice = nil }
+                            .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    }
                 }
+                if let message = Self.formatMessage(in: store) {
+                    Label(message, systemImage: "lock.fill").foregroundStyle(.orange)
+                }
+                if notices.hasRows || store.failure != nil { buttons(notices) }
             }
-            if let message = store.format.message, store.format != .unread || !store.isFetching {
-                Label(message, systemImage: "lock.fill").foregroundStyle(.orange)
-            }
-            notices
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .barPadding()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16).padding(.vertical, 8)
     }
 
-    private var notices: some View {
+    /// 出すものがあるか。無ければ、帯ごと出さない
+    static func isNeeded(for notices: Notices, in store: LedgerStore) -> Bool {
+        notices.hasRows || store.problem != nil || store.notice != nil || store.failure != nil
+            || formatMessage(in: store) != nil
+    }
+
+    /// 番号をまだ読んでいる間は、読めないとは言わない
+    private static func formatMessage(in store: LedgerStore) -> String? {
+        store.format == .unread && store.isFetching ? nil : store.format.message
+    }
+
+    private func buttons(_ notices: Notices) -> some View {
         HStack(spacing: 12) {
-            let notices = Notices(ledger: ledger, scope: scope)
             NoticeButton(
                 "確認が必要", systemImage: "exclamationmark.triangle.fill", color: .orange,
                 rows: notices.reviews)
@@ -44,9 +57,6 @@ struct NoticeBar: View {
             NoticeButton(
                 "残額に数えていないもの", systemImage: "yensign.circle", color: .orange, rows: notices.uncounted)
             NoticeButton("その他のフォルダ", systemImage: "folder", color: .secondary, rows: notices.others)
-            if notices.isEmpty, ledger.format == .supported {
-                Label("確認が必要なものはありません", systemImage: "checkmark.circle").foregroundStyle(.secondary)
-            }
             NoticeButton("対象外", systemImage: "eye.slash", color: .secondary, rows: notices.excluded)
             if let failure = store.failure {
                 Label("読み直せません。前の結果を表示しています", systemImage: "wifi.exclamationmark")
@@ -71,10 +81,10 @@ struct Notices {
     var unread: [Row]
     var uncounted: [Row]
     var others: [Row]
-    /// 人が管理の対象から外したもの。確かめてほしいことではないので、`isEmpty` には含めない
+    /// 人が管理の対象から外したもの
     var excluded: [Row]
 
-    var isEmpty: Bool { reviews.isEmpty && unread.isEmpty && uncounted.isEmpty && others.isEmpty }
+    var hasRows: Bool { ![reviews, unread, uncounted, others, excluded].allSatisfy(\.isEmpty) }
 
     init(ledger: Ledger, scope: FolderPath) {
         reviews = ledger.reviews.filter { $0.path.isInside(scope) }

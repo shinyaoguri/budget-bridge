@@ -14,7 +14,7 @@ struct UpdateBar: View {
                     .buttonStyle(.borderedProminent)
                     .help("押さなくても、次にアプリを終了したときに更新します")
             }
-            .padding(.horizontal, 16).padding(.vertical, 8)
+            .barPadding()
             .background(.tint.opacity(0.12))
         }
     }

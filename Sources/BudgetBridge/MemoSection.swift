@@ -23,6 +23,9 @@ struct MemoSection: View {
                 items(memo.draft)
                 TextEditor(text: body(memo.draft))
                     .font(.body).frame(minHeight: 90)
+                    // 既定の白い地は、周りの欄から浮く
+                    .scrollContentBackground(.hidden)
+                    .padding(6).background(Look.well, in: .rect(cornerRadius: Look.controlRadius))
                     .accessibilityLabel("メモの文章")
                 if memo.isDirty { buttons(memo) }
             }

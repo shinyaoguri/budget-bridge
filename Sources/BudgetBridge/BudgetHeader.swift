@@ -48,7 +48,7 @@ struct BudgetHeader: View {
         Group {
             if let balance {
                 VStack(alignment: .leading, spacing: 8) {
-                    // 幅が足りなければ、内訳を次の行へ送る
+                    // 幅が足りなければ、内訳を次の行へ送る。詳細を開くとさらに狭くなるので、最後の形は幅に合わせて縮める
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .firstTextBaseline, spacing: 24) {
                             remaining(balance)
@@ -59,8 +59,9 @@ struct BudgetHeader: View {
                             remaining(balance)
                             figures(balance)
                         }
+                        narrow(balance)
                     }
-                    BudgetBar(balance: balance, elapsed: nil).frame(height: 8)
+                    BudgetBar(balance: balance, elapsed: nil).frame(height: Look.barHeight)
                     if let note = balance.consideringNote {
                         Text(note).font(.callout).foregroundStyle(.orange)
                     }
@@ -70,38 +71,60 @@ struct BudgetHeader: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 4)
+        .barPadding()
     }
 
     private func remaining(_ balance: Balance) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("残り").foregroundStyle(.secondary)
-                YenFigure(yen: balance.remaining, size: .title)
-                // 何を数えていないかは、すぐ下の `NoticeBar` に出る
-                if let note = balance.incompleteNote {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        .help(note).accessibilityLabel(note)
-                }
-            }
-            .accessibilityElement(children: .combine)
+            amount(balance)
             if balance.considering > 0 { AfterConsidering(balance: balance) }
         }
         .fixedSize()
     }
 
-    private func figures(_ balance: Balance) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
-            ForEach(Figure.all(of: balance), id: \.self) { figure in
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    if let style = figure.style { Circle().fill(style).frame(width: 8, height: 8) }
-                    Text(figure.name).foregroundStyle(.secondary)
-                    Text(figure.yen.yenText).monospacedDigit()
-                }
-                .accessibilityElement(children: .combine)
+    private func amount(_ balance: Balance) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text("残り").foregroundStyle(.secondary)
+            YenFigure(yen: balance.remaining, size: .title)
+            // 何を数えていないかは、すぐ下の `NoticeBar` に出る
+            if let note = balance.incompleteNote {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    .help(note).accessibilityLabel(note)
             }
         }
-        .font(.callout)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func figures(_ balance: Balance) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            ForEach(Figure.all(of: balance), id: \.self) { FigureView(figure: $0) }
+        }
         .fixedSize()
+    }
+
+    private func narrow(_ balance: Balance) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            amount(balance)
+            if balance.considering > 0 { AfterConsidering(balance: balance) }
+            let column = GridItem(.flexible(minimum: 0), alignment: .leading)
+            LazyVGrid(columns: [column, column], alignment: .leading, spacing: 4) {
+                ForEach(Figure.all(of: balance), id: \.self) { FigureView(figure: $0) }
+            }
+        }
+        .minimumScaleFactor(0.6)
+    }
+}
+
+private struct FigureView: View {
+    let figure: BudgetHeader.Figure
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            if let style = figure.style { Circle().fill(style).frame(width: 8, height: 8) }
+            Text(figure.name).foregroundStyle(.secondary)
+            Text(figure.yen.yenText).monospacedDigit()
+        }
+        .font(.callout).lineLimit(1)
+        .accessibilityElement(children: .combine)
     }
 }

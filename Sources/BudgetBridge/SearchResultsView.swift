@@ -75,7 +75,7 @@ private struct SearchStatusBar: View {
         }
         .font(.callout)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16).padding(.vertical, 8)
+        .barPadding()
     }
 
     private func gapLabel(_ text: String) -> some View {
