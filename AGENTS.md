@@ -31,6 +31,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - カンバンは予算を選んだときだけ出し、「すべての予算」では `SummaryView` を出す。残額から引く案件は `Budget.deductions` だけで選び、残額とラベルごとの額で共用する ([ADR 0082](docs/decisions/0082-summary-of-all-budgets.md))
 - 予算の期間とラベル付きの日付は、予算のフォルダの `メモ.txt` から `BudgetSchedule` だけで読む。書いていない側は年度で補い、読めないときは年度とみなさず理由を出す。残額には使わない。書くのは `ScheduleDraft` だけで、直した行のほかは元の文字のまま残す ([ADR 0123](docs/decisions/0123-budget-dates-in-memo.md))
 - 検索は、すべての予算の案件を名前と `メモ.txt` から探す。一致の規則と並びは `CaseSearch.swift` (`BudgetBridgeCore`) だけに置く。メモは検索中だけ読み、人が押すまでダウンロードを起こさず、読めなかった数を必ず出す ([ADR 0113](docs/decisions/0113-search-across-budgets.md))
+- 前面にいる間は、フォルダの変更の通知 (`FolderWatcher`) を受けるたびに読み直す。手元に取得していないフォルダの中の変更は通知されないので、30 秒ごとの読み直しも残す ([ADR 0144](docs/decisions/0144-follow-folder-changes.md))
 - 案件が「手続きの途中」か「検討中」かは、`StageOrder.progress(at:)` だけで決める。段階の並びと残額から引くかだけを見て、名前や番号では決めない ([ADR 0101](docs/decisions/0101-summary-for-next-actions.md))
 - アプリのコードは 3 つに分ける。`Sources/BudgetBridgeCore/` は名前とメモの解釈と計算で、画面とファイルシステムに触れるコードを置かない。`Sources/BudgetBridgeFiles/` は実際のフォルダの読み取りと変更。`Sources/BudgetBridge/` は画面
 - 書類から読めた値は、新しい案件と、すでにある案件の入力欄に入れるところまでにする。すでにある値は変えず、違う値を横に並べる ([ADR 0041](docs/decisions/0041-proposals-from-documents.md))。`Sources/BudgetBridgeDocuments/` が PDF の文字と件名の案。`BudgetBridgeCore` の `DocumentFacts` が金額・日付・種類・請求書番号 (`InvoiceNumbers`) を探す規則、`DocumentProposal` が欄に入れる値の選び方、`DocumentReadings` がすでにある案件の書類を読んだ結果。実際の案件では 3 件 (書類 12 件) で測っただけなので、正解率を根拠にしない ([#27](https://github.com/shinyaoguri/budget-bridge/issues/27)。測るコマンドは `Sources/MeasureDocuments/`)
