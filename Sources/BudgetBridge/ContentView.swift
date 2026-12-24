@@ -95,9 +95,11 @@ struct ContentView: View {
                 UpdateBar()
                 if let ledger = store.ledger {
                     NoticeBar(ledger: ledger, scope: scope)
+                    LabelFilterBar(filter: $store.labelFilter, budgets: budgets(in: ledger))
                     Divider()
                     BoardView(
-                        board: Board(budgets: budgets(in: ledger)), hasUnread: !ledger.unread.isEmpty,
+                        board: Board(budgets: budgets(in: ledger), filter: store.labelFilter),
+                        hasUnread: !ledger.unread.isEmpty,
                         selectedCase: $store.selectedCase,
                         create: {
                             newCase = CaseEntry(
