@@ -24,8 +24,7 @@ import Testing
         #expect(draft.date == "2026-12-22")
         #expect(draft.title == "Acme 解析ソフト")
         #expect(draft.foreignAmount == "$120")
-        #expect(draft.amount == "15000円+500円")
-        #expect(draft.isApproximate)
+        #expect(draft.amount == "約15000円+500円")
         #expect(draft.labels == "展示 授業")
         #expect(try draft.folderName() == name)
     }
@@ -41,10 +40,15 @@ import Testing
         #expect(name == (expected.isEmpty ? "Acme 電球" : "Acme 電球_\(expected)"))
     }
 
-    @Test("「約」は、付けることも外すこともできる")
+    @Test("名前にある「約」は金額の欄に残り、金額を直すか「約」を消すと外れる")
     func approximate() throws {
-        #expect(try draft("電球_500円") { $0.isApproximate = true }.folderName() == "電球_約500円")
-        #expect(try draft("電球_約500円") { $0.isApproximate = false }.folderName() == "電球_500円")
+        #expect(CaseDraft(folderName: "電球_約500円").isApproximate)
+        #expect(try draft("電球_約500円") { $0.labels = "展示" }.folderName() == "電球_約500円_#展示")
+        for amount in ["500円", "620"] {
+            let draft = draft("電球_約500円") { $0.amount = amount }
+            #expect(!draft.isApproximate)
+            #expect(try draft.folderName() == (amount == "620" ? "電球_620円" : "電球_500円"))
+        }
     }
 
     @Test("日付は区切りが違っても読み、ラベルの # は省ける", arguments: ["2026-12-22", "20261222", "2026/12/22", "２０２６.１２.２２"])
@@ -99,7 +103,6 @@ import Testing
         draft.choose(draft.amountChoices[1])
         #expect(try draft.folderName() == "電球_約800円")
         draft.amount = "1300円"
-        draft.isApproximate = false
         #expect(try draft.folderName() == "電球_1300円")
     }
 

@@ -29,8 +29,6 @@ struct CaseDraftFields: View {
         if let yen = draft.yen, draft.amount.contains(where: { $0 == "+" || $0 == "＋" }) {
             LabeledContent("合計", value: yen.yenText)
         }
-        Toggle("約 (まだ確定していない)", isOn: $draft.isApproximate)
-            .disabled(draft.amount.isEmpty)
         TextField("外貨", text: $draft.foreignAmount, prompt: Text("例: $120")).onSubmit(submit)
         if !draft.foreignChoices.isEmpty {
             choices(draft.foreignChoices, title: \.text) { draft.choose($0) }

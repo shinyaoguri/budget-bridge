@@ -26,10 +26,9 @@ import Testing
         #expect(proposal.date?.text == "2026-12-01")
     }
 
-    @Test("見積書の金額にだけ、約を付ける")
-    func approximate() {
-        #expect(DocumentProposal([source(.quotation, Self.quotation)]).amount?.text == "約15000円")
-        #expect(DocumentProposal([source(nil, Self.quotation)]).amount?.text == "15000円")
+    @Test("見積書の金額にも、約を付けない")
+    func quotation() {
+        #expect(DocumentProposal([source(.quotation, Self.quotation)]).amount?.text == "15000円")
     }
 
     @Test("領収書・請求書・納品書・見積書の順に優先し、候補もその順に並べる")
@@ -41,7 +40,7 @@ import Testing
         #expect(proposal.amount?.text == "14300円")
         #expect(proposal.date?.text == "2026-12-22")
         #expect(proposal.title == "領収の件名")
-        #expect(proposal.amounts.map(\.text) == ["14300円", "14080円", "12800円", "約15000円"])
+        #expect(proposal.amounts.map(\.text) == ["14300円", "14080円", "12800円", "15000円"])
         #expect(proposal.dates.map(\.date.text) == ["2026-12-22", "2026-12-01", "2026-11-20"])
         #expect(
             DocumentProposal.inPriority([nil, .quotation, .deliveryNote, .invoice, .receipt]) { $0 }
@@ -117,14 +116,12 @@ import Testing
         #expect(new.draft.title == "机")
         #expect(new.draft.date == "2026-11-20")
         #expect(new.draft.amount == "15000円")
-        #expect(new.draft.isApproximate)
 
         new.fill(
             with: DocumentProposal([
                 source(.quotation, Self.quotation, title: "机"), source(.receipt, "Amount paid $120.00"),
             ]))
         #expect(new.draft.amount.isEmpty)
-        #expect(!new.draft.isApproximate)
         #expect(new.draft.foreignAmount == "$120")
     }
 
@@ -137,11 +134,10 @@ import Testing
         #expect(new.draft.amount == "14080円")
 
         // 約だけを付けても、金額に触ったことになる
-        new.draft.isApproximate = true
+        new.draft.amount = "約14080円"
         new.draft.date = ""
         new.fill(with: DocumentProposal([source(.receipt, Self.receipt, title: "机")]))
-        #expect(new.draft.amount == "14080円")
-        #expect(new.draft.isApproximate)
+        #expect(new.draft.amount == "約14080円")
         #expect(new.draft.date.isEmpty)
     }
 
@@ -171,8 +167,7 @@ import Testing
         new.choose(.amount(try #require(Amount(text: "約500円"))))
         new.fill(with: DocumentProposal())
         #expect(new.draft.foreignAmount == "$120")
-        #expect(new.draft.amount == "500円")
-        #expect(new.draft.isApproximate)
+        #expect(new.draft.amount == "約500円")
     }
 
     @Test("外貨も、入っている値と同じものを選べば、後から読めた値で変えない")
