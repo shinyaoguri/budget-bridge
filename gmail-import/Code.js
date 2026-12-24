@@ -1,5 +1,5 @@
 /**
- * Gmail で `📥/2026年度/科研費A` のようなラベルを付けたメールの添付を、Google Drive のその予算の、先頭の段階に案件として入れる。
+ * Gmail で `💰/2026年度/科研費A` のようなラベルを付けたメールの添付を、Google Drive のその予算の、先頭の段階に案件として入れる。
  * ラベルは、段階の並ぶフォルダごとに、フォルダの場所と同じ並びで作る。ほかのラベルには触れない。
  * 入れ方と使い方は docs/gmail-import.md、決めたことは docs/decisions/0158-import-into-first-stage.md。
  *
@@ -7,7 +7,7 @@
  */
 
 /** ラベルの先頭の 1 文字で、状態を表す。この下に、予算のフォルダと同じ並びのラベルを作る */
-const QUEUE_LABEL = '📥';
+const QUEUE_LABEL = '💰';
 /** 入れ終えたら、この下の同じ並びのラベルに替える */
 const DONE_LABEL = '✅';
 const REVIEW_LABEL = '❓要確認';
