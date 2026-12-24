@@ -156,8 +156,9 @@ import Testing
         #expect(await !store.save(edit))
         #expect(store.problem == FolderWriteError.notEmpty.message(for: .editBudget))
         #expect(!undoManager.canUndo)
-        await store.refresh()
-        #expect(stages(store) == ["10_検討中", "20_発注済", "80_完了"])
+        #expect(
+            FileManager.default.fileExists(
+                atPath: root.appending(path: "2026年度/科研費A_10万円/80_完了/控え.txt").path))
     }
 
     @Test("段階を足したあと、その中に案件を作っていれば、取り消さずに理由を残す")
@@ -171,9 +172,8 @@ import Testing
         try FileManager.default.createDirectory(at: added, withIntermediateDirectories: false)
         undoManager.undo()
         try await wait { store.problem != nil }
-        await store.refresh()
+        try await wait { stages(store) == ["10_検討中", "20_発注済", "30_完了", "40_精算済"] }
         #expect(FileManager.default.fileExists(atPath: added.path))
-        #expect(stages(store) == ["10_検討中", "20_発注済", "30_完了", "40_精算済"])
     }
 
     @Test("途中でできなければ、元に戻して理由を残し、取り消しにも残さない")
