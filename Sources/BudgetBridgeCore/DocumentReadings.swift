@@ -4,17 +4,26 @@ import Foundation
 public struct DocumentReadings: Sendable {
     private var waiting: Set<String> = []
     private var sources: [String: DocumentProposal.Source] = [:]
+    /// 件名の案を待っている書類
+    private var suggesting: String?
     /// 読み取りを頼まれたか
     public private(set) var isStarted = false
 
-    public var isReading: Bool { !waiting.isEmpty }
+    /// まだ値が増えるかもしれないか
+    public var isReading: Bool { !waiting.isEmpty || suggesting != nil }
 
     /// 今までに読めた値
     public var proposal: DocumentProposal {
-        // 読み終わった順によって、案が変わらないようにする
-        DocumentProposal(
-            sources.sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }.map(\.value))
+        DocumentProposal(sorted.map(\.value))
     }
+
+    /// 読み終わった順によって、案が変わらないようにする
+    private var sorted: [(key: String, value: DocumentProposal.Source)] {
+        sources.sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+    }
+
+    /// 次に件名の案を頼む書類
+    var nextToTitle: String? { DocumentProposal.nextToTitle(sorted, source: \.value)?.key }
 
     mutating func start(_ names: [String]) {
         waiting.formUnion(names)
@@ -29,9 +38,19 @@ public struct DocumentReadings: Sendable {
 
     mutating func finish(_ name: String) { waiting.remove(name) }
 
+    mutating func startSuggesting(_ name: String) { suggesting = name }
+
+    /// 待っている間に無くなったか、読み直した書類の案は受け取らない
+    mutating func suggest(_ title: String, for name: String) {
+        guard suggesting == name else { return }
+        suggesting = nil
+        sources[name]?.title = title
+    }
+
     mutating func forget(_ name: String) {
         waiting.remove(name)
         sources[name] = nil
+        if suggesting == name { suggesting = nil }
         isStarted = !waiting.isEmpty || !sources.isEmpty
     }
 }

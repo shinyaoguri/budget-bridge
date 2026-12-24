@@ -125,7 +125,8 @@ extension CaseEdit {
             .differing(fromInvoiceNumber: memo.edit?.savedInvoiceNumber ?? "")
     }
 
-    public var isMissingTitle: Bool { draft.title.allSatisfy(\.isWhitespace) }
+    /// 次に件名の案を頼む書類。件名があるか、人が触っていれば頼まない
+    public var documentToTitle: String? { filler.takesTitle ? readings.nextToTitle : nil }
 
     /// 書類を読み始める
     ///
@@ -144,6 +145,15 @@ extension CaseEdit {
     }
 
     public mutating func finishReading(_ name: String) { readings.finish(name) }
+
+    /// 件名の案を頼み始める。`suggest` で終わる
+    public mutating func startSuggesting(_ name: String) { readings.startSuggesting(name) }
+
+    /// - Parameter title: 件名の案。作れなければ空
+    public mutating func suggest(_ title: String, for name: String) {
+        readings.suggest(title, for: name)
+        refill()
+    }
 
     /// 書類が無くなったので、そこから読んだ値も使わない
     public mutating func forgetReading(_ name: String) {

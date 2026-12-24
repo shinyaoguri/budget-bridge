@@ -50,10 +50,53 @@ import Testing
     @Test("件名が無いときだけ、件名の案を入れる")
     func title() throws {
         var edit = try edit("12800円")
-        #expect(edit.isMissingTitle)
         read(.receipt, Self.receipt, title: "電球", in: &edit)
         #expect(edit.draft.title == "電球")
-        #expect(!edit.isMissingTitle)
+
+        var titled = try self.edit("机_12800円")
+        read(.receipt, Self.receipt, in: &titled)
+        #expect(titled.documentToTitle == nil)
+    }
+
+    @Test("件名の案は、優先する書類から順に、使える案ができるまで頼む。待つ間は読み取り中とする")
+    func documentToTitle() throws {
+        var edit = try edit("12800円")
+        #expect(edit.documentToTitle == nil)
+        edit.startReading(["a.pdf", "b.pdf", "c.pdf"])
+        edit.read(source(.invoice, Self.invoice), from: "a.pdf")
+        edit.read(source(.receipt, Self.receipt), from: "b.pdf")
+        for name in ["a.pdf", "b.pdf", "c.pdf"] { edit.finishReading(name) }
+        #expect(!edit.readings.isReading)
+
+        #expect(edit.documentToTitle == "b.pdf")
+        edit.startSuggesting("b.pdf")
+        #expect(edit.readings.isReading)
+        edit.suggest("", for: "b.pdf")
+        #expect(!edit.readings.isReading)
+        #expect(edit.documentToTitle == "a.pdf")
+        edit.startSuggesting("a.pdf")
+        edit.suggest("机", for: "a.pdf")
+        #expect(edit.draft.title == "机")
+        #expect(edit.documentToTitle == nil)
+    }
+
+    @Test("件名の案を待つ間に書類が無くなるか、読み直したら、その案は使わない", arguments: [true, false])
+    func suggestionTooLate(isForgotten: Bool) throws {
+        var edit = try edit("12800円")
+        read(.receipt, Self.receipt, in: &edit)
+        let name = try #require(edit.documentToTitle)
+        edit.startSuggesting(name)
+        if isForgotten {
+            edit.forgetReading(name)
+        } else {
+            edit.startReading([name], startingOver: true)
+            edit.read(source(.receipt, Self.receipt), from: name)
+            edit.finishReading(name)
+        }
+        #expect(!edit.readings.isReading)
+        edit.suggest("机", for: name)
+        #expect(edit.draft.title == "")
+        #expect(edit.documentToTitle == (isForgotten ? nil : name))
     }
 
     @Test("今の値と合っていれば並べない。小計とだけ合うなら並べる")

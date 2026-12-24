@@ -87,6 +87,8 @@ final class LedgerStore {
     @ObservationIgnored private let trash: Trash
     @ObservationIgnored let extract: DocumentImport.Extract
     @ObservationIgnored let suggest: DocumentImport.Suggest
+    /// 開いている案件の書類から値を読むもの。使うのは `CaseDocuments.swift` だけ
+    @ObservationIgnored var valueReader: (edit: CaseEdit.ID, reader: DocumentValueReader<String>)?
     @ObservationIgnored private let watch: Watch
 
     private static let rootKey = "rootPath"

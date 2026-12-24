@@ -8,7 +8,7 @@ public struct DocumentProposal: Hashable, Sendable {
     public struct Source: Hashable, Sendable {
         public var kind: DocumentKind?
         public var facts: DocumentFacts
-        /// 内蔵モデルの案
+        /// 内蔵モデルの案。まだ頼んでいなければ `nil`、作れなければ空
         public var title: String?
 
         public init(kind: DocumentKind?, facts: DocumentFacts, title: String? = nil) {
@@ -110,6 +110,19 @@ public struct DocumentProposal: Hashable, Sendable {
         return order.flatMap { wanted in items.filter { kind($0) == wanted } }
     }
 
+    /// 次に件名の案を頼む書類。使える案ができるまで、優先する書類から 1 つずつ試す
+    ///
+    /// 内蔵モデルは 1 つに数秒かかるので、使わない案は頼まない。
+    ///
+    /// - Parameter source: 書類から分かったこと。まだ読めていなければ `nil`
+    /// - Returns: もう頼まなくてよければ `nil`
+    public static func nextToTitle<Item>(_ items: [Item], source: (Item) -> Source?) -> Item? {
+        let read = items.compactMap { item in source(item).map { (item: item, source: $0) } }
+        let next = inPriority(read, kind: \.source.kind)
+            .first { $0.source.title.map { usable($0) != nil } ?? true }
+        return next?.source.title == nil ? next?.item : nil
+    }
+
     /// 見積書の金額にも `約` は付けない。まだ確定していないことは、段階で分かる
     private static func amounts(of source: Source) -> [Amount] {
         source.facts.amounts.compactMap { Amount(parts: [$0]) }
@@ -130,6 +143,17 @@ public struct DocumentProposal: Hashable, Sendable {
     }
 }
 
+extension DocumentKind {
+    /// 書類の種類。名前から分かればそれを信じ、分からなければ、人の選択、中身の順に見る
+    ///
+    /// - Parameter chosen: 人が選んだ種類。種類なしを選んだら `.some(nil)`
+    public static func of(
+        fileName: String, chosen: DocumentKind?? = nil, facts: DocumentFacts?
+    ) -> DocumentKind? {
+        DocumentKind(in: fileName) ?? chosen ?? facts?.kind
+    }
+}
+
 /// 読めた値を入力欄に入れる。人が触った欄を覚えておき、後から読めた値で変えない
 ///
 /// 入力が変わるたびに `notice` を呼ぶこと。
@@ -141,6 +165,9 @@ struct DraftFiller: Sendable {
     /// こちらで最後に入れた内容。これと違う欄は、人が触ったもの
     private var filled = CaseDraft()
     private var touched: Set<Field> = []
+
+    /// 件名の案があれば、欄に入れるか
+    var takesTitle: Bool { !touched.contains(.title) }
 
     init() {}
 
