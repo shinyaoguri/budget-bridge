@@ -22,7 +22,7 @@ import Testing
             Measured(item: 0, source: .embedded, amount: .first),
             Measured(item: 1, source: .recognized, amount: .notFound), Measured(item: 1, source: .unreadable),
         ]
-        let text = Report(results: results, isModelAvailable: false).text
+        let text = Report(results: results, cases: [], isModelAvailable: false).text
         #expect(text.contains("書類 4 件 (案件 2 件)"))
         #expect(text.contains("■ 文字の入った PDF: 2 件\n  金額: 正解 1/2 件 (50%)、候補の中に正解 0 件、違うもの 1 件、見つからない 0 件"))
         #expect(
@@ -30,6 +30,42 @@ import Testing
                 "としたとき)\n  金額: 正解 1/2 件 (50%)、候補の中に正解 0 件、違うもの 0 件、見つからない 1 件\n  日付: 正解 比べられるものなし"))
         #expect(text.contains("■ 開けない PDF: 1 件"))
         #expect(text.contains("この Mac では使えません"))
+    }
+
+    @Test("アプリが入れる値は、正しい・違う・空のままに分ける")
+    func filling() {
+        let answer = CaseName(
+            date: CalendarDate(year: 2026, month: 12, day: 22), title: "ダミー電球",
+            amount: Amount(parts: [14080]))
+        func measured(_ lines: String...) -> MeasuredCase {
+            let facts = DocumentFacts(lines: lines)
+            return MeasuredCase(DocumentProposal([.init(kind: .invoice, facts: facts)]), answer: answer)
+        }
+
+        let right = measured("請求日 2026年12月22日", "ご請求金額 14,080円")
+        #expect(right.date == .right)
+        #expect(right.amount == .right)
+
+        // 言葉の無い日付が 2 つあり、決めきれない。1 番目の候補が正解でも、アプリは空にする
+        let undecided = measured("2026年12月22日", "2026年12月25日")
+        #expect(undecided.date == .blank(isListed: true))
+        #expect(undecided.amount == .blank(isListed: false))
+
+        let wrong = measured("請求日 2026年12月1日", "ご請求金額 15,000円", "小計 14,080円")
+        #expect(wrong.date == .wrong(isListed: false))
+        #expect(wrong.amount == .wrong(isListed: true))
+
+        let text = Report(results: [], cases: [right, undecided, wrong], isModelAvailable: false).text
+        #expect(text.contains("  日付: 正しく入る 1/3 件 (33%)、違う値が入る 1 件、空のまま 1 件、候補から選び直せる 1 件"))
+        #expect(text.contains("  金額: 正しく入る 1/3 件 (33%)、違う値が入る 1 件、空のまま 1 件、候補から選び直せる 1 件"))
+    }
+
+    @Test("約の付いた金額と、名前に無い日付は比べない")
+    func noAnswer() {
+        let answer = CaseName(title: "ダミー電球", amount: Amount(parts: [14080], isApproximate: true))
+        let measured = MeasuredCase(DocumentProposal(), answer: answer)
+        #expect(measured.amount == nil)
+        #expect(measured.date == nil)
     }
 
     @Test("同じ製品名なら語順が違っても高く、別のものなら低い")
@@ -65,7 +101,7 @@ import Testing
         try Data("メモ".utf8).write(to: item.appending(path: "メモ.txt"))
 
         let scan = try FolderScanner.scan(root, fetching: true)
-        let results = await MeasureDocuments.measure(
+        let (results, cases) = await MeasureDocuments.measure(
             Ledger.read(root: scan.root).cards, in: scan.urls, usesModel: false)
         #expect(results.count == 2)
         let read = try #require(results.first { $0.source == .embedded })
@@ -74,7 +110,11 @@ import Testing
         #expect(read.isKindRight == true)
         #expect(results.contains { $0.source == .unreadable })
 
-        let text = Report(results: results, isModelAvailable: false).text
+        #expect(cases.count == 1)
+        #expect(cases.first?.amount == .right)
+        #expect(cases.first?.date == .right)
+
+        let text = Report(results: results, cases: cases, isModelAvailable: false).text
         for secret in ["秘密商店", "電球", "14080", "14,080", "12-22", "科研費"] { #expect(!text.contains(secret)) }
     }
 }

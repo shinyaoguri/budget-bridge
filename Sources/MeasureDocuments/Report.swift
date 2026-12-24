@@ -57,8 +57,49 @@ extension Measured.Outcome {
     }
 }
 
+/// 案件 1 つの書類をまとめて読んだとき、アプリが入力欄に入れる値の当たり外れ
+///
+/// いちばん確からしい候補ではなく、`DocumentProposal` が選んだものを比べる。決めきれずに空にすることもある。
+struct MeasuredCase: Sendable {
+    enum Filling: Equatable, Sendable {
+        case right
+        /// 違う値が入る。`isListed` は、候補から正解を選び直せるか
+        case wrong(isListed: Bool)
+        case blank(isListed: Bool)
+    }
+
+    /// 名前に正解が無ければ `nil`
+    var amount: Filling?
+    var date: Filling?
+}
+
+extension MeasuredCase {
+    init(_ proposal: DocumentProposal, answer: CaseName) {
+        // `約` の付いた金額は、まだ正解とは言えない
+        if let amount = answer.amount, !amount.isApproximate {
+            self.amount = Filling(
+                proposal.amount?.yen, choices: proposal.amounts.map(\.yen), answer: amount.yen)
+        }
+        if let date = answer.date {
+            self.date = Filling(proposal.date, choices: proposal.dates.map(\.date), answer: date)
+        }
+    }
+}
+
+extension MeasuredCase.Filling {
+    init<Value: Equatable>(_ filled: Value?, choices: [Value], answer: Value) {
+        if filled == answer {
+            self = .right
+        } else {
+            let isListed = choices.contains(answer)
+            self = filled == nil ? .blank(isListed: isListed) : .wrong(isListed: isListed)
+        }
+    }
+}
+
 struct Report {
     let results: [Measured]
+    let cases: [MeasuredCase]
     let isModelAvailable: Bool
 
     var text: String {
@@ -77,6 +118,10 @@ struct Report {
         lines.append("■ 案件ごと (どれか 1 つの書類で分かればよいとしたとき)")
         lines.append("  金額: " + Self.summary(best(\.amount)))
         lines.append("  日付: " + Self.summary(best(\.date)))
+        lines.append("")
+        lines.append("■ アプリが入力欄に入れる値 (案件の書類をまとめて読んだとき)")
+        lines.append("  金額: " + Self.summary(cases.compactMap(\.amount)))
+        lines.append("  日付: " + Self.summary(cases.compactMap(\.date)))
         lines.append("")
         let kinds = results.compactMap(\.isKindRight)
         lines.append("■ 書類の種類 (ファイル名に種類があるもの): " + Self.rate(kinds.count { $0 }, of: kinds.count))
@@ -105,6 +150,14 @@ struct Report {
         func count(_ wanted: Measured.Outcome) -> Int { outcomes.count { $0 == wanted } }
         return "正解 \(rate(count(.first), of: outcomes.count))、候補の中に正解 \(count(.candidate)) 件、"
             + "違うもの \(count(.wrong)) 件、見つからない \(count(.notFound)) 件"
+    }
+
+    private static func summary(_ fillings: [MeasuredCase.Filling]) -> String {
+        func count(_ wanted: MeasuredCase.Filling...) -> Int { fillings.count { wanted.contains($0) } }
+        return "正しく入る \(rate(count(.right), of: fillings.count))、"
+            + "違う値が入る \(count(.wrong(isListed: true), .wrong(isListed: false))) 件、"
+            + "空のまま \(count(.blank(isListed: true), .blank(isListed: false))) 件、"
+            + "候補から選び直せる \(count(.wrong(isListed: true), .blank(isListed: true))) 件"
     }
 
     private static func rate(_ count: Int, of total: Int) -> String {
