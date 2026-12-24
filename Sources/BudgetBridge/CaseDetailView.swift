@@ -52,7 +52,7 @@ struct CaseDetailView: View {
                 }
             }
             HStack {
-                Text("ここに落とすと、写しを足します").font(.caption).foregroundStyle(.secondary)
+                Text("ここに落とすと、この案件へ移します").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 if case .success(let files) = files, files.contains(where: \.isPDF) {
                     Button("書類から読み取る") { Task { await store.readDocuments() } }

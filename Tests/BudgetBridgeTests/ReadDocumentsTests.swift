@@ -34,7 +34,10 @@ import Testing
                 let name = url.lastPathComponent
                 gates[name]?.wait()
                 let data = Data((texts[name] ?? "").utf8)
-                return (SourceDocument(source: url, digest: SHA256.hash(data: data), name: name), data)
+                return (
+                    SourceDocument(source: url, digest: SHA256.hash(data: data), name: name, isMovable: true),
+                    data
+                )
             },
             extract: { data in
                 guard !data.isEmpty else { throw Unreadable() }
@@ -95,7 +98,10 @@ import Testing
                 let name = url.lastPathComponent
                 guard let text = texts[name] else { throw DocumentProblem.missing }
                 let data = Data(text.utf8)
-                return (SourceDocument(source: url, digest: SHA256.hash(data: data), name: name), data)
+                return (
+                    SourceDocument(source: url, digest: SHA256.hash(data: data), name: name, isMovable: true),
+                    data
+                )
             },
             extract: { data in
                 DocumentText(
@@ -258,7 +264,7 @@ import Testing
             url in
             guard url.lastPathComponent != "無い.pdf" else { throw DocumentProblem.missing }
             let document = SourceDocument(
-                source: url, digest: SHA256.hash(data: Data()), name: url.lastPathComponent)
+                source: url, digest: SHA256.hash(data: Data()), name: url.lastPathComponent, isMovable: true)
             return (document, Data())
         }
         await documents.load()

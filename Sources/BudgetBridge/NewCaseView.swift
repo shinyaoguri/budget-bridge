@@ -1,4 +1,5 @@
 import BudgetBridgeCore
+import BudgetBridgeFiles
 import SwiftUI
 
 /// 新しい案件の内容を打つシート。閉じるまで、フォルダは変えない。書類があれば、左に中身を出す
@@ -14,6 +15,8 @@ struct NewCaseView: View {
     @State private var isCreating = false
     /// 作ろうとして、できなかった理由
     @State private var failure: String?
+    /// 作れた案件についての知らせ。帯はシートの後ろに隠れるので、閉じるまで溜めておく
+    @State private var warnings: [String] = []
 
     private var ledger: Ledger { store.ledger ?? Ledger() }
 
@@ -178,7 +181,7 @@ struct NewCaseView: View {
                 )
                 .foregroundStyle(.red)
             } else if let found = documents.documents {
-                Text("書類 \(found.count) 件の写しを入れます。元の書類は変わりません").foregroundStyle(.secondary)
+                Text(SourceDocument.importNote(for: found)).foregroundStyle(.secondary)
             } else {
                 Text("書類を読んでいます…").foregroundStyle(.secondary)
             }
@@ -231,18 +234,23 @@ struct NewCaseView: View {
         fill()
     }
 
+    /// 次の案件を作ると前の知らせは消えるので、溜めた分をまとめて出し直す
+    private func showWarnings() { store.problem = warnings.isEmpty ? nil : warnings.joined(separator: "\n") }
+
     private func create() {
         guard canCreate, let budget = new.budget else { return }
         isCreating = true
         failure = nil
         Task {
             if await store.create(new, documents: documents?.documents ?? []) {
+                if let warning = store.problem { warnings.append(warning) }
+                showWarnings()
                 created(budget)
                 advance()
             } else {
                 // 帯はシートの後ろに隠れるので、ここに出す
                 failure = store.problem
-                store.problem = nil
+                showWarnings()
                 isCreating = false
             }
         }

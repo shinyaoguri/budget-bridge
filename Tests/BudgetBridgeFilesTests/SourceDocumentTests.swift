@@ -4,7 +4,7 @@ import Testing
 
 @testable import BudgetBridgeFiles
 
-/// 本物のフォルダを一時的に作り、書類の写しを入れた案件の作成と取り消しを試す
+/// 本物のフォルダを一時的に作り、書類を入れた案件の作成と取り消しを試す
 @Suite final class SourceDocumentTests {
     private let base: URL
     private let stage: URL
@@ -41,11 +41,26 @@ import Testing
         Set(try manager.subpathsOfDirectory(atPath: folder.path).map(\.precomposedStringWithCanonicalMapping))
     }
 
+    private func trash(_ url: URL) throws {
+        let own = bin.appending(path: UUID().uuidString)
+        try manager.createDirectory(at: own, withIntermediateDirectories: false)
+        try manager.moveItem(at: url, to: own.appending(path: url.lastPathComponent))
+    }
+
+    /// ゴミ箱の中のもの。中に入っているものも含む
+    private func trashed() throws -> Set<String> {
+        Set(try names(in: bin).filter { $0.contains("/") }.map { String($0.dropFirst(37)) })
+    }
+
+    @discardableResult
+    private func create(
+        _ folder: URL, memo: Data? = nil, documents: [SourceDocument]
+    ) throws -> [SourceDocument] {
+        try FolderWriter.create(folder, memo: memo, documents: documents, trash: trash)
+    }
+
     private func discard(_ documents: [SourceDocument], memo: Data? = memo) throws {
-        let bin = bin
-        try FolderWriter.discard(folder, memo: memo, documents: documents) {
-            try FileManager.default.moveItem(at: $0, to: bin.appending(path: $0.lastPathComponent))
-        }
+        try FolderWriter.discard(folder, memo: memo, documents: documents, trash: trash)
     }
 
     // MARK: 読む
@@ -73,12 +88,31 @@ import Testing
             let found = try SourceDocument.read(url)
             #expect(found.data == Data("本物".utf8))
             #expect(found.document.name.precomposedStringWithCanonicalMapping == "請求書.pdf")
+            #expect(!found.document.isMovable)
         }
+        #expect(try SourceDocument.read(target).document.isMovable)
+    }
+
+    @Test(
+        "ほかのアプリが管理している場所の書類は、片付けない。同期しているフォルダは、人の置き場とみなす",
+        arguments: [
+            ("ライブラリ/Messages/Attachments/a.pdf", true), ("ライブラリ/a.pdf", true),
+            ("写真.photoslibrary/originals/a.pdf", true),
+            ("ライブラリ/CloudStorage/ドライブ/a.pdf", false),
+            ("ライブラリ/Mobile Documents/書類/a.pdf", false), ("ダウンロード/a.pdf", false),
+        ])
+    func managedByApp(path: String, isManaged: Bool) throws {
+        let file = base.appending(path: path)
+        try manager.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: file)
+        #expect(
+            SourceDocument.isManagedByApp(file, library: base.appending(path: "ライブラリ")) == isManaged)
     }
 
     // MARK: 作る
 
-    @Test("書類の写しとメモを入れて作り、元の書類は変えない")
+    @Test("書類とメモを入れて作り、元の書類を片付ける")
     func create() throws {
         let documents = [try document("請求書.pdf", "請求"), try document("領収書.pdf", "領収")]
         let source = documents[0].source
@@ -87,29 +121,31 @@ import Testing
         let quarantine = Array("0083;00000000;Test;".utf8)
         setxattr(source.path, "com.apple.quarantine", quarantine, quarantine.count, 0, 0)
 
-        try FolderWriter.create(folder, memo: Self.memo, documents: documents)
+        let created = try create(folder, memo: Self.memo, documents: documents)
+        #expect(created.map(\.isMoved) == [true, true])
         #expect(try names(in: folder) == ["請求書.pdf", "領収書.pdf", "メモ.txt"])
         let copy = folder.appending(path: "請求書.pdf")
         #expect(try Data(contentsOf: copy) == Data("請求".utf8))
         #expect(try manager.attributesOfItem(atPath: copy.path)[.modificationDate] as? Date == modified)
         #expect(getxattr(copy.path, "com.apple.quarantine", nil, 0, 0, 0) > 0)
-        #expect(try names(in: inbox) == ["請求書.pdf", "領収書.pdf"])
-        #expect(try Data(contentsOf: source) == Data("請求".utf8))
+        #expect(try names(in: inbox).isEmpty)
+        #expect(try trashed() == ["請求書.pdf", "領収書.pdf"])
     }
 
-    @Test("1 つでも写せなければ、何も残さない")
+    @Test("1 つでも写せなければ、何も残さず、元の書類も片付けない")
     func failure() throws {
         let kept = try document("請求書.pdf")
         let changed = try document("領収書.pdf", "確かめたとき")
         _ = try write("領収書.pdf", "書き換えた後")
         #expect(throws: FolderWriteError.document(name: changed.name, .changed)) {
-            try FolderWriter.create(folder, documents: [kept, changed])
+            try create(folder, documents: [kept, changed])
         }
         try manager.removeItem(at: changed.source)
         #expect(throws: FolderWriteError.document(name: changed.name, .missing)) {
-            try FolderWriter.create(folder, documents: [kept, changed])
+            try create(folder, documents: [kept, changed])
         }
         #expect(try names(in: stage).isEmpty)
+        #expect(try names(in: inbox) == ["請求書.pdf"])
     }
 
     @Test("名前が重なっていたら、片方を失う代わりに失敗する")
@@ -118,7 +154,7 @@ import Testing
         var other = try document("別.pdf", "二")
         other.name = one.name
         #expect(throws: FolderWriteError.self) {
-            try FolderWriter.create(folder, documents: [one, other])
+            try create(folder, documents: [one, other])
         }
         #expect(try names(in: stage).isEmpty)
     }
@@ -128,31 +164,54 @@ import Testing
         try manager.createDirectory(at: folder, withIntermediateDirectories: false)
         let document = try document("請求書.pdf")
         #expect(throws: FolderWriteError.nameTaken) {
-            try FolderWriter.create(folder, documents: [document])
+            try create(folder, documents: [document])
         }
         #expect(try names(in: stage) == ["電球_500円"])
         #expect(try names(in: inbox) == ["請求書.pdf"])
     }
 
+    @Test("元を片付けられないものがあっても、案件は作り、残ったものだけを区別する")
+    func originalStays() throws {
+        let stuck = try document("a.pdf", "一")
+        let created = try FolderWriter.create(folder, documents: [stuck, try document("b.pdf", "二")]) {
+            if $0.lastPathComponent == "a.pdf" { throw CocoaError(.featureUnsupported) }
+            try trash($0)
+        }
+        #expect(created.map(\.isLeftBehind) == [true, false])
+        #expect(try names(in: folder) == ["a.pdf", "b.pdf"])
+        #expect(try names(in: inbox) == ["a.pdf"])
+    }
+
     // MARK: 取り消す
 
-    @Test("作ったときのままなら、フォルダごとゴミ箱へ移す")
+    @Test("作ったときのままなら、書類を元の場所へ戻し、フォルダごとゴミ箱へ移す")
     func discardUntouched() throws {
-        let documents = [try document("請求書.pdf")]
-        try FolderWriter.create(folder, memo: Self.memo, documents: documents)
+        let documents = try create(
+            folder, memo: Self.memo, documents: [try document("請求書.pdf"), try document("領収書.pdf", "領収")])
         try Data().write(to: folder.appending(path: ".DS_Store"))
         try discard(documents)
         #expect(try names(in: stage).isEmpty)
-        #expect(try names(in: bin).isSuperset(of: ["電球_500円/請求書.pdf", "電球_500円/メモ.txt"]))
-        #expect(try names(in: inbox) == ["請求書.pdf"])
+        #expect(try trashed().isSuperset(of: ["電球_500円/請求書.pdf", "電球_500円/メモ.txt"]))
+        #expect(try names(in: inbox) == ["請求書.pdf", "領収書.pdf"])
+    }
+
+    @Test("1 つでも戻す場所がふさがっていれば、ほかの書類も戻さない")
+    func discardWithoutPlace() throws {
+        let documents = try create(
+            folder, memo: Self.memo, documents: [try document("a.pdf", "一"), try document("b.pdf", "二")])
+        try Data("別の書類".utf8).write(to: documents[1].source)
+        #expect(throws: FolderWriteError.originalPlaceTaken(name: "b.pdf")) { try discard(documents) }
+        #expect(try names(in: inbox) == ["b.pdf"])
+        #expect(try Data(contentsOf: documents[1].source) == Data("別の書類".utf8))
+        #expect(try names(in: folder) == ["a.pdf", "b.pdf", "メモ.txt"])
     }
 
     @Test(
         "何かが加わったか、変わったか、消えたら、移さない",
         arguments: ["足す", "書類を変える", "メモを変える", "消す", "改名する", "フォルダに替える"])
     func discardTouched(change: String) throws {
-        let documents = [try document("請求書.pdf")]
-        try FolderWriter.create(folder, memo: Self.memo, documents: documents)
+        let documents = try create(folder, memo: Self.memo, documents: [try document("請求書.pdf")])
+        let binned = try trashed()
         let copy = folder.appending(path: "請求書.pdf")
         switch change {
         case "足す": try Data().write(to: folder.appending(path: "領収書.pdf"))
@@ -167,6 +226,7 @@ import Testing
         let before = try names(in: stage)
         #expect(throws: FolderWriteError.notEmpty) { try discard(documents) }
         #expect(try names(in: stage) == before)
-        #expect(try names(in: bin).isEmpty)
+        #expect(try names(in: inbox).isEmpty)
+        #expect(try trashed() == binned)
     }
 }

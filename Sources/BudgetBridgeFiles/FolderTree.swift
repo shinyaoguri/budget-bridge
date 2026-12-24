@@ -43,14 +43,19 @@ extension FolderWriter {
         try discard(folder, trash: trash) { try holds($0, exactly: children) }
     }
 
-    /// 書類を入れて作った案件を、中身が作ったときのままなら、ゴミ箱へ移す
+    /// 書類を入れて作った案件を、中身が作ったときのままなら、書類を元の場所へ戻してゴミ箱へ移す
     public static func discard(
         _ folder: URL, memo: Data?, documents: [SourceDocument],
         trash: (URL) throws -> Void = moveToTrash
     ) throws(FolderWriteError) {
         var files = documents.map { (name: $0.name, digest: $0.digest) }
         if let memo { files.append((Memo.fileName, SHA256.hash(data: memo))) }
-        try discard(folder, trash: trash) { try holds($0, exactly: files) }
+        let isUnchanged = { (folder: URL) in try holds(folder, exactly: files) }
+        // 戻し始める前に確かめ、取り消せないときに元の場所へ手を付けない
+        if let problem = problem(with: folder, ifUnchanged: isUnchanged) { throw problem }
+        try putBack(documents, from: folder, trash: trash) { () throws(FolderWriteError) in
+            try discard(folder, trash: trash, ifUnchanged: isUnchanged)
+        }
     }
 
     /// 確かめてから移すまでに何かが入れられても、ゴミ箱から戻せる。完全には消さない。
@@ -58,14 +63,21 @@ extension FolderWriter {
         _ folder: URL, trash: (URL) throws -> Void, ifUnchanged isUnchanged: (URL) throws -> Bool
     ) throws(FolderWriteError) {
         try coordinate(folder, options: .forDeleting) { folder in
-            var found = stat()
-            guard lstat(folder.path, &found) == 0 else { return error(for: errno, source: folder) }
+            if let problem = problem(with: folder, ifUnchanged: isUnchanged) { return problem }
             do {
-                guard try isUnchanged(folder) else { return .notEmpty }
                 try trash(folder)
                 return nil
             } catch { return reason(for: error) }
         }
+    }
+
+    /// 取り除けない理由。作ったときのままなら `nil`
+    private static func problem(
+        with folder: URL, ifUnchanged isUnchanged: (URL) throws -> Bool
+    ) -> FolderWriteError? {
+        var found = stat()
+        guard lstat(folder.path, &found) == 0 else { return error(for: errno, source: folder) }
+        do { return try isUnchanged(folder) ? nil : .notEmpty } catch { return reason(for: error) }
     }
 
     public static func moveToTrash(_ url: URL) throws {

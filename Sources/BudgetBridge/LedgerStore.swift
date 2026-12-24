@@ -495,7 +495,7 @@ struct FolderChange: Sendable {
         case editBudget
         /// まとまりの名前を変える
         case renamePeriod
-        /// 足した書類を、足したときのままならゴミ箱へ移す。元と先は案件のフォルダにする
+        /// 足した書類を、足したときのままなら元の場所へ戻す。元と先は案件のフォルダにする
         case discardDocument
 
         var reversed: Operation {
@@ -535,7 +535,7 @@ struct FolderChange: Sendable {
     let to: FolderPath
     /// 作るときに入れる `メモ.txt` の中身
     var memo: Data?
-    /// 案件を作るときに、写しを入れる書類。足すときは 1 つだけ
+    /// 案件を作るときに入れる書類。足すときは 1 つだけ
     var documents: [SourceDocument] = []
     /// 予算を作るときに、中に入れるフォルダと設定のファイル
     var contents: [NewItem] = []
@@ -575,8 +575,8 @@ struct ChangeFailure: Error {
 extension LedgerStore {
     /// 案件のフォルダを作り、詳細を開く
     ///
-    /// - Parameter documents: 写しを入れる書類
-    /// - Returns: 作れたか。作れなければ `problem` に理由が残る
+    /// - Parameter documents: 入れる書類
+    /// - Returns: 作れたか。作れなければ `problem` に理由が残る。作れても、元の場所に残った書類があれば `problem` で知らせる
     func create(_ new: NewCase, documents: [SourceDocument] = []) async -> Bool {
         guard let ledger else { return false }
         let path: FolderPath
@@ -804,8 +804,9 @@ extension LedgerStore {
     /// 変更を行い、できたら取り消せるようにする。できなければ `problem` に理由を残す
     @discardableResult
     private func run(_ change: FolderChange) async -> Bool {
-        let failures = await run([change]).failures
+        let (done, failures) = await run([change])
         report(failures, of: 1)
+        reportLeftBehind(in: done)
         return failures.isEmpty
     }
 
@@ -852,6 +853,13 @@ extension LedgerStore {
             (["\(total) 件のうち \(failures.count) 件は、\(kept)"] + lines).joined(separator: "\n")
     }
 
+    /// 案件に入れても、元の場所に残った書類を知らせる。できなかった理由があれば、その後に続ける
+    func reportLeftBehind(in changes: [FolderChange]) {
+        let documents = changes.filter { [.create, .addDocument].contains($0.operation) }.flatMap(\.documents)
+        guard let message = SourceDocument.leftBehindMessage(for: documents) else { return }
+        problem = [problem, message].compactMap(\.self).joined(separator: "\n")
+    }
+
     /// 変更は 1 つずつ、頼まれた順に行う
     ///
     /// - Returns: 実際に行った変更か、できなかった理由を返すもの
@@ -878,8 +886,8 @@ extension LedgerStore {
             case .editBudget, .renamePeriod:
                 try FolderWriter.perform(change.steps, move: moveFolder, trash: trash)
             case .create:
-                try FolderWriter.create(
-                    change.destination, memo: change.memo, documents: change.documents)
+                change.documents = try FolderWriter.create(
+                    change.destination, memo: change.memo, documents: change.documents, trash: trash)
             case .uncreate where change.documents.isEmpty:
                 try FolderWriter.removeEmpty(change.source, memo: change.memo)
             case .uncreate:
@@ -894,8 +902,10 @@ extension LedgerStore {
                 guard let rule = change.rule else { break }
                 try FolderWriter.setRule(rule.new, for: rule.stage, in: change.source)
             case .addDocument:
-                // 取り消せるように、実際に付けた名前を覚える
-                change.documents = try change.documents.map { try FolderWriter.add($0, to: change.source) }
+                // 取り消せるように、実際に付けた名前と、元を片付けたかを覚える
+                change.documents = try change.documents.map {
+                    try FolderWriter.add($0, to: change.source, trash: trash)
+                }
             case .discardDocument:
                 for document in change.documents {
                     try FolderWriter.discard(document, from: change.source, trash: trash)
@@ -946,6 +956,7 @@ extension LedgerStore {
         Task {
             let (done, failures) = await finish(reversed)
             report(failures, of: reversed.count)
+            reportLeftBehind(in: done)
             target.changes = done
             if done.isEmpty { undoManager?.removeAllActions(withTarget: target) }
         }

@@ -41,15 +41,19 @@ import Testing
 
     deinit { try? FileManager.default.removeItem(at: base) }
 
-    /// - Parameter gates: 開くまで、これを含む書類の読み取りを止める
+    /// - Parameters:
+    ///   - gates: 開くまで、これを含む書類の読み取りを止める
+    ///   - stuck: ゴミ箱へ移せないファイルの名前
     private func store(
-        gates: [String: AsyncStream<Void>] = [:], suggest: @escaping DocumentImport.Suggest = { _ in "" }
+        gates: [String: AsyncStream<Void>] = [:], stuck: String? = nil,
+        suggest: @escaping DocumentImport.Suggest = { _ in "" }
     ) async throws -> LedgerStore {
         let defaults = try #require(UserDefaults(suiteName: "AddDocumentsTests-\(UUID().uuidString)"))
         let bin = bin
         let store = LedgerStore(
             defaults: defaults,
             trash: {
+                if $0.lastPathComponent == stuck { throw CocoaError(.featureUnsupported) }
                 try FileManager.default.moveItem(at: $0, to: bin.appending(path: UUID().uuidString))
             },
             extract: { data in
@@ -78,6 +82,11 @@ import Testing
                 .map(\.precomposedStringWithCanonicalMapping))
     }
 
+    /// 元の場所に残っている書類
+    private func received() throws -> Set<String> {
+        Set(try FileManager.default.contentsOfDirectory(atPath: inbox.path))
+    }
+
     private func wait(until condition: () throws -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(30)
         while try !condition() {
@@ -86,13 +95,13 @@ import Testing
         }
     }
 
-    @Test("写しを足して詳細を開き、読めた値を入力の途中として出す。フォルダ名は保存するまで変えない")
+    @Test("書類を移して詳細を開き、読めた値を入力の途中として出す。フォルダ名は保存するまで変えない")
     func add() async throws {
         let store = try await store()
         let source = try file("領収書.pdf")
         await store.addDocuments([source], to: Self.bulb)
         #expect(try names(Self.bulb) == ["領収書.pdf"])
-        #expect(FileManager.default.fileExists(atPath: source.path))
+        #expect(!FileManager.default.fileExists(atPath: source.path))
         #expect(store.problem == nil)
         #expect(store.notice == nil)
 
@@ -110,7 +119,7 @@ import Testing
         #expect(store.edit?.isDirty == false)
     }
 
-    @Test("⌘Z で写しだけがゴミ箱へ移り、そこから入れた値も消える。やり直すとまた足す")
+    @Test("⌘Z で書類が元の場所へ戻り、そこから入れた値も消える。やり直すとまた移る")
     func undo() async throws {
         let store = try await store()
         await store.addDocuments([try file("a.pdf"), try file("b.pdf", "合計 1円")], to: Self.bulb)
@@ -119,16 +128,38 @@ import Testing
 
         undoManager.undo()
         try await wait { try names(Self.bulb).isEmpty && store.edit?.isDirty == false }
-        #expect(try FileManager.default.contentsOfDirectory(atPath: bin.path).count == 2)
+        #expect(try received() == ["a.pdf", "b.pdf"])
         #expect(store.problem == nil)
 
         undoManager.redo()
-        try await wait { try names(Self.bulb) == ["a.pdf", "b.pdf"] }
+        try await wait { try names(Self.bulb) == ["a.pdf", "b.pdf"] && received().isEmpty }
         undoManager.undo()
-        try await wait { try names(Self.bulb).isEmpty }
+        try await wait { try names(Self.bulb).isEmpty && received() == ["a.pdf", "b.pdf"] }
     }
 
-    @Test("番号を付けて足したときも、取り消すのは足した写しだけ")
+    @Test("元の場所に別の書類が置かれていれば、取り消さずに残して知らせる")
+    func undoWithoutPlace() async throws {
+        let store = try await store()
+        await store.addDocuments([try file("a.pdf")], to: Self.bulb)
+        _ = try file("a.pdf", "別の書類")
+        undoManager.undo()
+        try await wait { store.problem != nil }
+        #expect(store.problem == "書類を戻す場所に、同じ名前の「a.pdf」があるので、取り消しませんでした")
+        #expect(try names(Self.bulb) == ["a.pdf"])
+    }
+
+    @Test("元の場所から片付けられなければ、足したうえで、両方に残っていることを知らせる")
+    func leftBehind() async throws {
+        let store = try await store(stuck: "a.pdf")
+        await store.addDocuments([try file("a.pdf"), try file("b.pdf", "合計 1円"), inbox], to: Self.bulb)
+        #expect(try names(Self.bulb) == ["a.pdf", "b.pdf"])
+        #expect(try received() == ["a.pdf"])
+        let lines = try #require(store.problem).split(separator: "\n")
+        #expect(lines.first == "3 件のうち 1 件は、足しませんでした")
+        #expect(lines.last == "「a.pdf」は案件に入れましたが、元の場所から片付けられず、両方に残っています")
+    }
+
+    @Test("番号を付けて足したときも、取り消すのは足した書類だけ")
     func undoNumbered() async throws {
         let store = try await store()
         let own = root.appending(path: "科研費A_10万円/10_検討中/電球_500円/a.pdf")
@@ -140,7 +171,7 @@ import Testing
         #expect(try Data(contentsOf: own) == Data("前からある".utf8))
     }
 
-    @Test("足した後に中身が変わった写しは、取り消さずに残して知らせる")
+    @Test("足した後に中身が変わった書類は、取り消さずに残して知らせる")
     func undoTouched() async throws {
         let store = try await store()
         await store.addDocuments([try file("a.pdf")], to: Self.bulb)

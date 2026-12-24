@@ -204,6 +204,8 @@ extension FolderWriteError {
         case .nameTooLong: "名前が長すぎるので、\(kept)"
         case .notEmpty: "案件のフォルダの中が、作ったときと違うので、\(kept)"
         case .document(let name, let problem): "\(problem.message(for: name))。\(kept)"
+        case .originalPlaceTaken(let name): "書類を戻す場所に、同じ名前の「\(Self.shown(name))」があるので、\(kept)"
+        case .originalPlaceMissing(let name): "「\(Self.shown(name))」を戻す場所のフォルダが見つからないので、\(kept)"
         case .alreadyInside(let name, let existing):
             name == existing
                 ? "「\(Self.shown(name))」は、すでに入っているので、足しませんでした"
@@ -215,6 +217,26 @@ extension FolderWriteError {
 
     /// ディスク上の名前を、画面に出る形にする
     private static func shown(_ name: String) -> String { name.replacingOccurrences(of: ":", with: "/") }
+}
+
+extension SourceDocument {
+    /// 案件を作ると、元の書類がどうなるか
+    static func importNote(for documents: [SourceDocument]) -> String {
+        let moving = documents.count(where: \.isMovable)
+        if moving == documents.count { return "書類 \(moving) 件を案件へ移します。元の場所からは無くなります" }
+        let copies = "写しを入れます。元の書類は変わりません"
+        return moving == 0
+            ? "書類 \(documents.count) 件の\(copies)"
+            : "書類 \(moving) 件を案件へ移し、\(documents.count - moving) 件は\(copies)"
+    }
+
+    /// 案件に入れたが、元の場所にも残っていることの知らせ。残っているものが無ければ `nil`
+    static func leftBehindMessage(for documents: [SourceDocument]) -> String? {
+        let names = documents.filter(\.isLeftBehind).map {
+            "「\($0.source.lastPathComponent.replacingOccurrences(of: ":", with: "/"))」"
+        }
+        return names.isEmpty ? nil : "\(names.joined())は案件に入れましたが、元の場所から片付けられず、両方に残っています"
+    }
 }
 
 extension DocumentProblem {
@@ -242,7 +264,9 @@ extension FolderWriteError {
         case .notPermitted: "変更する権限が無いので、\(kept)"
         case .notDownloaded: "今のメモを取得できないので、\(kept)。接続を確かめてください"
         case .other(let reason): "\(kept): \(reason)"
-        case .nameTaken, .nameTooLong, .notEmpty, .document, .alreadyInside, .leftHalfway: kept
+        case .nameTaken, .nameTooLong, .notEmpty, .document, .originalPlaceTaken, .originalPlaceMissing,
+            .alreadyInside, .leftHalfway:
+            kept
         }
     }
 }

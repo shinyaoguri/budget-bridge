@@ -1,4 +1,5 @@
 import BudgetBridgeCore
+import BudgetBridgeFiles
 import CoreTransferable
 import SwiftUI
 import UniformTypeIdentifiers
@@ -85,6 +86,12 @@ enum ReceivedFiles {
         let copy = own.appending(component: file.lastPathComponent, directoryHint: .notDirectory)
         try FileManager.default.copyItem(at: file, to: copy)
         return copy
+    }
+
+    /// 書類を読む。ここに写しておいたものは元の場所が無いので、案件に入れても片付けない
+    static func read(_ url: URL) throws(DocumentProblem) -> (document: SourceDocument, data: Data) {
+        let isReceived = url.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path + "/")
+        return try SourceDocument.read(url, keepsOriginal: isReceived)
     }
 
     /// やり直しで使うので、アプリを終えるまで残す

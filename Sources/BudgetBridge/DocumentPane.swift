@@ -13,7 +13,7 @@ struct DocumentPane: View {
                     HStack {
                         icon(for: entry)
                         Text(entry.copyName).lineLimit(1).truncationMode(.middle)
-                            .help("案件に入れる写しの名前")
+                            .help("案件に入れるときの名前")
                         Spacer()
                         if case .ready = entry.state, !entry.isKindInName { kindPicker(for: entry) }
                         if documents.included.count > 1 {
@@ -41,7 +41,7 @@ struct DocumentPane: View {
             ForEach(DocumentKind.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
         }
         .labelsHidden().controlSize(.small).fixedSize()
-        .help("書類の種類。写しの名前の始めに付く")
+        .help("書類の種類。案件に入れるときの名前の始めに付く")
     }
 
     @ViewBuilder private func icon(for entry: DocumentImport.Entry) -> some View {

@@ -41,7 +41,7 @@ final class DocumentImport {
         var isKindInName: Bool { DocumentKind(in: diskName) != nil }
         var kind: DocumentKind? { DocumentKind(in: diskName) ?? chosenKind ?? reading.facts?.kind }
 
-        /// 写しに付ける、ディスク上の名前。重なったときの番号はまだ付いていない
+        /// 案件の中で付ける、ディスク上の名前。重なったときの番号はまだ付いていない
         fileprivate var copyDiskName: String { DocumentName.adding(kind, to: diskName) }
         var copyName: String { copyDiskName.replacingOccurrences(of: ":", with: "/") }
     }
@@ -86,7 +86,7 @@ final class DocumentImport {
     ///   - extract: 中身から文字を取り出す
     ///   - suggest: 文字から件名の案を作る。作れなければ空
     init(
-        _ urls: [URL], read: @escaping Read = { try SourceDocument.read($0) },
+        _ urls: [URL], read: @escaping Read = { try ReceivedFiles.read($0) },
         extract: @escaping Extract = DocumentImport.extractText,
         suggest: @escaping Suggest = DocumentImport.suggestTitle
     ) {
@@ -133,7 +133,7 @@ final class DocumentImport {
         Task { await suggestTitle() }
     }
 
-    /// 写しを入れられる書類。まだ読んでいるか、読めないものがあれば `nil`
+    /// 案件に入れられる書類。まだ読んでいるか、読めないものがあれば `nil`
     var documents: [SourceDocument]? {
         var found: [SourceDocument] = []
         for entry in included {

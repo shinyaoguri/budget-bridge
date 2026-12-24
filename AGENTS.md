@@ -24,7 +24,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 ## 現状
 
 - 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリ。専用のデータベースは持たない ([ADR 0002](docs/decisions/0002-folders-as-the-only-record.md))
-- フォルダを変更する機能は、予算の作成、案件の作成 (書類の写しを入れるものを含む)・移動、すでにある案件への書類の追加、内容の編集による改名、予算・段階・まとまりの名前と金額の変更 ([ADR 0073](docs/decisions/0073-editing-budgets-in-steps.md))、段階の追加・並べ替えと空の段階の削除 ([ADR 0074](docs/decisions/0074-editing-stages.md))、`メモ.txt` の保存、`はじめにお読みください.txt` にある対象外の一覧の変更、予算ごとの `残額の計算.txt` の変更 ([ADR 0047](docs/decisions/0047-balance-rules-per-budget.md))
+- フォルダを変更する機能は、予算の作成、案件の作成 (書類を入れるものを含む)・移動、すでにある案件への書類の追加、内容の編集による改名、予算・段階・まとまりの名前と金額の変更 ([ADR 0073](docs/decisions/0073-editing-budgets-in-steps.md))、段階の追加・並べ替えと空の段階の削除 ([ADR 0074](docs/decisions/0074-editing-stages.md))、`メモ.txt` の保存、`はじめにお読みください.txt` にある対象外の一覧の変更、予算ごとの `残額の計算.txt` の変更 ([ADR 0047](docs/decisions/0047-balance-rules-per-budget.md))
 - 段階の番号は並び順だけを決める。番号の範囲に意味を持たせない ([ADR 0065](docs/decisions/0065-stage-number-is-only-order.md))。予算を作るときの番号はアプリが振り、番号の付け方は予算ごとに違ってよいので、別の予算の番号とは比べない ([ADR 0069](docs/decisions/0069-app-assigns-stage-numbers.md))
 - 段階の並びと次の段階は `StageOrder` だけで決める。番号の後ろの英字 (`30a_`) は枝で、段階の名前には含めない ([ADR 0070](docs/decisions/0070-branches-in-stage-names.md))
 - カンバンは予算を選んだときだけ出し、「すべての予算」では `SummaryView` を出す。残額から引く案件は `Budget.deductions` だけで選び、残額と推移で共用する ([ADR 0082](docs/decisions/0082-summary-of-all-budgets.md))
@@ -44,6 +44,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 予算・段階・まとまりのフォルダを改名するときは、名前や場所を書いてある `残額の計算.txt` と対象外の一覧も一緒に変える。`FolderWriter.perform` に手順を渡すと、途中で失敗したときに戻る
 - 落とした案件と書類は、`dropTarget` の 1 か所で受ける。落とす先を重ねると、内側だけが受け、外側には何も届かない。カードのように重ねるときは、内側も案件と書類の両方を受け、自分で扱わないものを外側の処理へ渡す。Finder は PDF と画像をファイルの場所 (`fileURL`) では渡さないので、`loadInPlaceFileRepresentation` で元の場所を得る
 - `メモ.txt` などの保存に `Data` の `.atomic` を使わない。Google Drive で別のファイルとして扱われるおそれがある ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
+- 書類は、案件に写しを置き終えてから元をゴミ箱へ移す。逆にしない。リンクの先や、ほかのアプリが管理しているファイルは片付けない ([ADR 0089](docs/decisions/0089-move-documents-into-cases.md))
 - 案件の名前は `CaseName.standardFolderName` だけで作る。別の意味に読まれる形や隠しフォルダになる形を、ここで断っている
 - フォルダの読み取りと変更は、Google Drive の取得を待って長く止まることがある。画面のスレッドからも、Swift の並行処理のスレッドからも直接呼ばない
 - `measure-documents` の出力は、公開の Issue に貼る前提。件数・割合・時間だけにし、書類の中身・名前・金額・パスを足さない
