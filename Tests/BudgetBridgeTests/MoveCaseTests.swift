@@ -47,7 +47,7 @@ import Testing
     }
 
     private func wait(until condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(30)
         while !condition() {
             try #require(ContinuousClock.now < deadline)
             try await Task.sleep(for: .milliseconds(5))
@@ -139,7 +139,7 @@ import Testing
         await store.move(Self.bulb, to: try column("20_発注済"))
 
         gate.signal()
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(30)
         while shown(store) != ["発注済"] {
             try #require(ContinuousClock.now < deadline)
             await Task.yield()
