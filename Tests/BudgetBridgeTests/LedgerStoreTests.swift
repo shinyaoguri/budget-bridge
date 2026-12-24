@@ -48,7 +48,7 @@ private final class FakeFolder: Sendable {
     }
 
     private func store(_ folder: FakeFolder) throws -> (LedgerStore, UserDefaults) {
-        let defaults = try #require(UserDefaults(suiteName: "LedgerStoreTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         return (LedgerStore(defaults: defaults, scan: { try folder.scan($0, fetching: $1) }), defaults)
     }
 
@@ -68,7 +68,7 @@ private final class FakeFolder: Sendable {
     func fetchesBudgetMemo() async throws {
         let gate = DispatchSemaphore(value: 0)
         let path = FolderPath(["科研費A_10万円"])
-        let defaults = try #require(UserDefaults(suiteName: "LedgerStoreTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let tree = Self.tree("電球")
         let store = LedgerStore(defaults: defaults) { _, fetching in
             if fetching { gate.wait() }
@@ -206,7 +206,7 @@ private final class FakeFolder: Sendable {
         let (oldGate, newGate) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
         let old = FakeFolder(local: [Self.tree("前", unread: true)], remote: [Self.tree("前")], gate: oldGate)
         let new = FakeFolder(local: [Self.tree("後")])
-        let defaults = try #require(UserDefaults(suiteName: "LedgerStoreTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let store = LedgerStore(defaults: defaults) { root, fetching in
             if root.path == next.path {
                 newGate.wait()

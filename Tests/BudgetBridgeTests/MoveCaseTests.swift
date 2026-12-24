@@ -26,7 +26,7 @@ import Testing
         scan: @escaping LedgerStore.Scan = { try FolderScanner.scan($0, fetching: $1) },
         moveFolder: @escaping LedgerStore.MoveFolder = { try FolderWriter.move($0, to: $1) }
     ) async throws -> LedgerStore {
-        let defaults = try #require(UserDefaults(suiteName: "MoveCaseTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let store = LedgerStore(defaults: defaults, scan: scan, moveFolder: moveFolder)
         store.undoManager = undoManager
         await store.choose(root)

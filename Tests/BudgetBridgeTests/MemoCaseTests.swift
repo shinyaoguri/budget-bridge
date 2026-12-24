@@ -37,7 +37,7 @@ import Testing
     private func store(
         readMemo: @escaping LedgerStore.ReadMemo = { try FolderScanner.memo(in: $0) }
     ) async throws -> LedgerStore {
-        let defaults = try #require(UserDefaults(suiteName: "MemoCaseTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let store = LedgerStore(defaults: defaults, readMemo: readMemo)
         store.undoManager = undoManager
         await store.choose(root)

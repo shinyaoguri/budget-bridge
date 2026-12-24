@@ -23,7 +23,7 @@ import Testing
     deinit { try? FileManager.default.removeItem(at: root) }
 
     private func defaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "EditBudgetTests-\(UUID().uuidString)"))
+        TemporaryDefaults()
     }
 
     private func store(

@@ -33,7 +33,7 @@ import Testing
         moveFolder: @escaping LedgerStore.MoveFolder = { try FolderWriter.move($0, to: $1) },
         readMemo: @escaping LedgerStore.ReadMemo = { try FolderScanner.memo(in: $0) }
     ) async throws -> LedgerStore {
-        let defaults = try #require(UserDefaults(suiteName: "ProblemReportStoreTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let store = LedgerStore(
             defaults: defaults, scan: scan, moveFolder: moveFolder, readMemo: readMemo,
             trash: { try FileManager.default.removeItem(at: $0) })

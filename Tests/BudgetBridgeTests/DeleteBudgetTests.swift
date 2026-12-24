@@ -32,7 +32,7 @@ import Testing
     deinit { try? FileManager.default.removeItem(at: base) }
 
     private func store(trash: LedgerStore.Trash? = nil) async throws -> LedgerStore {
-        let defaults = try #require(UserDefaults(suiteName: "DeleteBudgetTests-\(UUID().uuidString)"))
+        let defaults = TemporaryDefaults()
         let bin = bin
         let store = LedgerStore(
             defaults: defaults,
