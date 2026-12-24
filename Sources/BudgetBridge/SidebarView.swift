@@ -168,11 +168,11 @@ private struct BudgetRow: View {
             }
             if let balance {
                 BalanceFigures(label: "残り", balance: balance, font: .title3, showsNotDeducted: true)
-                if balance.isIncomplete {
+                if let note = balance.incompleteNote {
                     // 左の一覧の中の Label は、アイコンの分だけ字下げされて左端が揃わない
                     HStack(spacing: 4) {
                         Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                        Text("不完全: 数えていないもの \(balance.uncounted.count) 件")
+                        Text(note).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                     }
                     .font(.caption).foregroundStyle(.orange)
                 }
