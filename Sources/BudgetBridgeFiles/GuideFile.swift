@@ -1,16 +1,16 @@
 import BudgetBridgeCore
 import Foundation
 
-/// 形式の番号を書いた案内を、ルートに置く・取り除く
+/// 人と AI に向けた案内を、ルートに置く・取り除く
 extension FolderWriter {
     /// 同じ名前のものがあれば、何も変えない
     ///
     /// - Returns: 置いたか
-    public static func addGuide(to root: URL) throws(FolderWriteError) -> Bool {
+    public static func addGuide(_ guide: RootGuide, to root: URL) throws(FolderWriteError) -> Bool {
         var isAdded = false
-        try coordinate(guide(in: root), options: []) { file in
+        try coordinate(file(of: guide, in: root), options: []) { file in
             do {
-                try replaceText(at: file, with: Data(LedgerFormat.guide.utf8), expected: nil)
+                try replaceText(at: file, with: Data(guide.text.utf8), expected: nil)
                 isAdded = true
                 return nil
             } catch MemoWriteError.changed {
@@ -24,18 +24,18 @@ extension FolderWriter {
 
     /// 置いたときのままなら、ゴミ箱へ移す。書き換えられていれば残す
     public static func discardGuide(
-        from root: URL, trash: (URL) throws -> Void = moveToTrash
+        _ guide: RootGuide, from root: URL, trash: (URL) throws -> Void = moveToTrash
     ) throws(FolderWriteError) {
-        try coordinate(guide(in: root), options: .forDeleting) { file in
+        try coordinate(file(of: guide, in: root), options: .forDeleting) { file in
             do {
-                guard try FolderScanner.textFile(at: file) == .text(LedgerFormat.guide) else { return nil }
+                guard try FolderScanner.textFile(at: file) == .text(guide.text) else { return nil }
                 try trash(file)
                 return nil
             } catch { return reason(for: error) }
         }
     }
 
-    private static func guide(in root: URL) -> URL {
-        root.appending(component: LedgerFormat.fileName, directoryHint: .notDirectory)
+    private static func file(of guide: RootGuide, in root: URL) -> URL {
+        root.appending(component: guide.fileName, directoryHint: .notDirectory)
     }
 }

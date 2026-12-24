@@ -11,6 +11,7 @@ import Testing
     private let root: URL
     private let undoManager = UndoManager()
     private var guide: URL { root.appending(path: LedgerFormat.fileName) }
+    private var agents: URL { root.appending(path: "AGENTS.md") }
     private static let stage = FolderPath(["科研費A_10万円", "10_検討中"])
     private static let item = FolderPath(["科研費A_10万円", "10_検討中", "電球_500円"])
 
@@ -179,6 +180,7 @@ import Testing
         let store = try await store()
         #expect(await store.create(try newBudget(store)) != nil)
         #expect(try String(contentsOf: guide, encoding: .utf8) == LedgerFormat.guide)
+        #expect(try String(contentsOf: agents, encoding: .utf8) == RootGuide.agents.text)
         try await wait { store.ledger?.budgets.count == 1 }
         #expect(store.ledger?.reviews == [])
         #expect(store.ledger?.others == [])
@@ -188,9 +190,38 @@ import Testing
         undoManager.redo()
         try await wait { store.ledger?.budgets.count == 1 }
         #expect(exists(LedgerFormat.fileName))
+        #expect(exists("AGENTS.md"))
     }
 
-    @Test("すでに予算があれば置かない。前からある案内は、取り消しても残す", arguments: [true, false])
+    @Test("すでに予算があっても、AI 向けの案内は無ければ置く。取り消すと、置いたものだけが消える", arguments: [true, false])
+    func addsAgentsGuide(hasGuide: Bool) async throws {
+        let written = "# 研究室の決まり\n"
+        if hasGuide { try Data(written.utf8).write(to: agents) }
+        let store = try await store()
+        #expect(await store.create(try newBudget(store)) != nil)
+        #expect(
+            try String(contentsOf: agents, encoding: .utf8) == (hasGuide ? written : RootGuide.agents.text))
+        try await wait { store.ledger?.budgets.contains { $0.name == "寄付金" } == true }
+        #expect(store.ledger?.reviews == [])
+        #expect(store.ledger?.others == [])
+        undoManager.undo()
+        try await wait { store.ledger?.budgets.contains { $0.name == "寄付金" } == false }
+        #expect(exists("AGENTS.md") == hasGuide)
+    }
+
+    @Test("AI 向けの案内を置けなくても、予算は作る")
+    func createsBudgetWithoutAgentsGuide() async throws {
+        // 同じ名前のフォルダがあると、ファイルは置けない
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: false)
+        let store = try await store()
+        #expect(await store.create(try newBudget(store)) != nil)
+        #expect(store.problem == nil)
+        undoManager.undo()
+        try await wait { store.ledger?.budgets.contains { $0.name == "寄付金" } == false }
+        #expect(exists("AGENTS.md"))
+    }
+
+    @Test("すでに予算があれば、番号の案内は置かない。前からある案内は、取り消しても残す", arguments: [true, false])
     func keepsGuide(hasBudget: Bool) async throws {
         if !hasBudget {
             try FileManager.default.removeItem(at: root.appending(path: "科研費A_10万円"))
