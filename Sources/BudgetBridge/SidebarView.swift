@@ -24,6 +24,7 @@ struct SidebarView: View {
                         ForEach(period.budgets, id: \.path) { budget in
                             BudgetRow(
                                 budget: budget, balance: ledger.balance(of: budget),
+                                groups: BudgetCommand.groups(for: budget, among: period.budgets),
                                 isSelected: selection == .budget(budget.path),
                                 isChoosingStages: isChoosingStages(of: budget),
                                 perform: { perform($0, on: budget) }
@@ -35,6 +36,11 @@ struct SidebarView: View {
                             }
                             .tag(BudgetSelection.budget(budget.path))
                         }
+                        .onMove { source, destination in
+                            var budgets = period.budgets.map(\.path)
+                            budgets.move(fromOffsets: source, toOffset: destination)
+                            store.arrange(budgets, in: period.path)
+                        }
                     } header: {
                         PeriodHeader(
                             period: period, isCollapsed: store.collapsedPeriods.contains(period.path)
@@ -43,6 +49,11 @@ struct SidebarView: View {
                             if let rename = PeriodRename(period.path) {
                                 Button("まとまりの名前を変える…", systemImage: "pencil") {
                                     editFolder(.period(rename))
+                                }
+                            }
+                            if store.budgetOrder.isArranged(in: period.path) {
+                                Button("予算を名前の順に戻す", systemImage: "arrow.up.arrow.down") {
+                                    store.arrange([], in: period.path)
                                 }
                             }
                         }
@@ -72,6 +83,8 @@ struct SidebarView: View {
             let memo = store.ledger?.budgetMemos[budget.path]
             if let edit = BudgetEdit(budget, memo: memo) { editFolder(.budget(edit)) }
         case .stageRules: stageRulesBudget = budget.path
+        case .moveUp: store.shift(budget.path, by: -1)
+        case .moveDown: store.shift(budget.path, by: 1)
         case .delete: budgetToDelete = budget
         }
     }
@@ -158,12 +171,11 @@ private struct PeriodHeader: View {
 private struct BudgetRow: View {
     let budget: Budget
     let balance: Balance?
+    let groups: [[BudgetCommand]]
     let isSelected: Bool
     @Binding var isChoosingStages: Bool
     let perform: (BudgetCommand) -> Void
     @State private var isHovering = false
-
-    private var groups: [[BudgetCommand]] { BudgetCommand.groups(for: budget) }
 
     var body: some View {
         HStack(spacing: 10) {
