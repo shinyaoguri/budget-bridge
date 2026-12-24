@@ -14,7 +14,7 @@ enum FolderEdit: Identifiable {
     }
 }
 
-/// すでにある予算の名前・金額と、段階の名前を変えるシート。保存するまで、フォルダは変えない
+/// すでにある予算の名前・金額と段階を変えるシート。保存するまで、フォルダは変えない
 struct EditBudgetView: View {
     @Environment(LedgerStore.self) private var store
     @State var edit: BudgetEdit
@@ -25,26 +25,26 @@ struct EditBudgetView: View {
 
     var body: some View {
         FolderEditSheet(
-            renames: plan.map(\.renames), input: [edit.name, edit.amount] + stageNames,
+            changes: plan.map(\.lines), input: [edit.name, edit.amount, edit.flows.map(\.stages)],
             save: { await store.save(edit) }
-        ) { save in
+        ) { save, scroller in
             Section("予算") {
                 TextField("予算の名前", text: $edit.name, prompt: Text("例: 科研費A")).onSubmit(save)
                 TextField("金額", text: $edit.amount, prompt: Text("無ければ、残額は計算しません")).onSubmit(save)
             }
             ForEach($edit.flows) { $flow in
-                Section(flow.name.map { "段階 (\($0))" } ?? "段階") {
-                    ForEach($flow.stages) { $stage in
-                        HStack(spacing: 8) {
-                            // 空にしても、どの段階を直しているかが分かるように、元の名前を薄く残す
-                            TextField(
-                                "\(stage.folder?.stage.name ?? "段階")の名前", text: $stage.name,
-                                prompt: Text(stage.folder?.stage.name ?? "段階の名前")
-                            )
-                            .labelsHidden().textFieldStyle(.plain).multilineTextAlignment(.leading)
-                            .onSubmit(save)
-                            if let branch = stage.branch { BranchMark(branch: branch) }
-                        }
+                Section {
+                    StageList(
+                        stages: $flow.stages, scroller: scroller, deducts: { edit.deducts($0) },
+                        setDeducts: { edit.setDeducts($0, for: $1) }, isFilled: isFilled
+                    )
+                    .onSubmit(save)
+                } header: {
+                    StageListHeader(title: flow.name.map { "段階 (\($0))" } ?? "段階")
+                } footer: {
+                    if flow.stages.contains(where: isFilled) {
+                        Text("案件などが入っている段階は消せません。先に案件を移してください")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -52,7 +52,35 @@ struct EditBudgetView: View {
         .frame(width: 480, height: 640)
     }
 
-    private var stageNames: [String] { edit.flows.flatMap(\.stages).map(\.name) }
+    private func isFilled(_ stage: NewStage) -> Bool {
+        !edit.canRemove(stage, in: store.ledger ?? Ledger(), excluded: store.exclusions ?? [])
+    }
+}
+
+extension BudgetEdit.Plan {
+    /// 何が変わるか。1 行に 1 つ
+    fileprivate var lines: [String] {
+        let stages = renames.filter { $0.to.parent == $0.from.parent && $0.to != budget }
+            .sorted { $0.to.description.localizedStandardCompare($1.to.description) == .orderedAscending }
+        return renames.filter { $0.to == budget }.map(\.line) + stages.map(\.line)
+            + created.map { "\($0.name ?? "") を作る" }
+            + removed.map { "\($0.name ?? "") をゴミ箱へ移す" }
+            + rules.compactMap { rule in
+                // 消す段階の行は、段階と一緒に無くなる
+                guard rule.new != nil || !removed.contains(where: { rule.isFor($0) }) else { return nil }
+                return "「\(rule.stage)」を残額から\(rule.new == false ? "引かない" : "引く")"
+            }
+    }
+}
+
+extension RuleChange {
+    fileprivate func isFor(_ stage: FolderPath) -> Bool {
+        stage.name.flatMap(Stage.init(folderName:))?.name == self.stage
+    }
+}
+
+extension FolderRename {
+    fileprivate var line: String { "\(from.name ?? "") → \(to.name ?? "")" }
 }
 
 /// まとまりの名前を変えるシート
@@ -67,7 +95,9 @@ struct RenamePeriodView: View {
     }
 
     var body: some View {
-        FolderEditSheet(renames: plan, input: [period.name], save: { await store.save(period) }) { save in
+        FolderEditSheet(
+            changes: plan.map { $0.map(\.line) }, input: [period.name], save: { await store.save(period) }
+        ) { save, _ in
             Section("まとまり") {
                 TextField("まとまりの名前", text: $period.name, prompt: Text("例: 2026年度")).onSubmit(save)
             }
@@ -76,30 +106,33 @@ struct RenamePeriodView: View {
     }
 }
 
-/// 名前を変えるシートに共通の、変わるフォルダの一覧とボタン
+/// 名前を変えるシートに共通の、変わるものの一覧とボタン
 private struct FolderEditSheet<Fields: View>: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    let renames: Result<[FolderRename], BudgetProblem>
-    /// 入力した文字。変わったら、前にできなかった理由を消す
-    let input: [String]
+    /// 変わるもの。1 行に 1 つ
+    let changes: Result<[String], BudgetProblem>
+    /// 入力した内容。変わったら、前にできなかった理由を消す
+    let input: [AnyHashable]
     /// 保存できたか
     let save: () async -> Bool
-    @ViewBuilder let fields: (_ save: @escaping () -> Void) -> Fields
+    @ViewBuilder let fields: (_ save: @escaping () -> Void, _ scroller: ScrollViewProxy) -> Fields
     @State private var isSaving = false
     /// 保存しようとして、できなかった理由
     @State private var failure: String?
 
-    private var canSave: Bool { !isSaving && (try? renames.get())?.isEmpty == false }
+    private var canSave: Bool { !isSaving && (try? changes.get())?.isEmpty == false }
 
     var body: some View {
         VStack(spacing: 0) {
-            Form { fields(submit) }
-                .formStyle(.grouped)
-                .disabled(isSaving)
+            ScrollViewReader { scroller in
+                Form { fields(submit, scroller) }
+                    .formStyle(.grouped)
+                    .disabled(isSaving)
+            }
             Divider()
             VStack(alignment: .leading, spacing: 8) {
-                Text("変わるフォルダ").font(.headline)
+                Text("変わるもの").font(.headline)
                 result
                 if let failure { Label(failure, systemImage: "xmark.octagon.fill").foregroundStyle(.red) }
             }
@@ -127,15 +160,13 @@ private struct FolderEditSheet<Fields: View>: View {
         if isSaving {
             Text("保存しています…").foregroundStyle(.secondary)
         } else {
-            switch renames {
-            case .success(let renames) where renames.isEmpty:
+            switch changes {
+            case .success(let lines) where lines.isEmpty:
                 Text("変わるものはありません").foregroundStyle(.secondary)
-            case .success(let renames):
+            case .success(let lines):
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
-                        ForEach(renames, id: \.self) { rename in
-                            Text("\(rename.from.name ?? "") → \(rename.to.name ?? "")")
-                        }
+                        ForEach(lines, id: \.self) { Text($0) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)

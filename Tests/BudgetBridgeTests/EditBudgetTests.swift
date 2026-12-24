@@ -33,7 +33,9 @@ import Testing
     private func store(
         moveFolder: @escaping LedgerStore.MoveFolder = { try FolderWriter.move($0, to: $1) }
     ) async throws -> LedgerStore {
-        let store = LedgerStore(defaults: try defaults(), moveFolder: moveFolder)
+        let store = LedgerStore(
+            defaults: try defaults(), moveFolder: moveFolder,
+            trash: { try FileManager.default.removeItem(at: $0) })
         store.undoManager = undoManager
         await store.choose(root)
         return store
@@ -109,6 +111,69 @@ import Testing
         #expect(store.budgetSelection == .budget(Self.old))
         #expect(store.selectedCase == FolderPath(lamp))
         #expect(store.edit?.draft.title == "蛍光灯")
+    }
+
+    private func stages(_ store: LedgerStore) -> [String] {
+        store.ledger?.budgets.first?.stages.compactMap(\.path.name).sorted() ?? []
+    }
+
+    @Test("段階を足し、並べ替え、消し、引くかを変えて、予算も改名する。⌘Z 1 回で戻り、やり直せる")
+    func editStages() async throws {
+        let store = try await store()
+        let old = ["10_検討中", "20_発注済", "80_完了"]
+        store.selectedCase = FolderPath(Self.old.components + ["10_検討中", "机_3000円"])
+        var edit = try edit(store)
+        edit.flows[0].stages.removeLast()
+        edit.flows[0].stages.swapAt(0, 1)
+        edit.flows[0].stages.insert(NewStage(name: "見積中"), at: 0)
+        edit.setDeducts(true, for: edit.flows[0].stages[2])
+        edit.setDeducts(false, for: edit.flows[0].stages[1])
+        #expect(await store.save(edit))
+        try await wait { budgets(store) == [Self.new] }
+        #expect(stages(store) == ["10_見積中", "20_注文済", "30_相談中"])
+        #expect(remaining(store) == 197_000)
+        #expect(store.ledger?.reviews.isEmpty == true)
+        #expect(store.selectedCase == FolderPath(Self.new.components + ["30_相談中", "机_3000円"]))
+
+        undoManager.undo()
+        try await wait { budgets(store) == [Self.old] }
+        #expect(stages(store) == old)
+        #expect(remaining(store) == 99_500)
+        #expect(store.problem == nil)
+        undoManager.redo()
+        try await wait { budgets(store) == [Self.new] }
+        #expect(stages(store) == ["10_見積中", "20_注文済", "30_相談中"])
+        #expect(remaining(store) == 197_000)
+    }
+
+    @Test("消す段階にファイルが入っていれば、消さずに理由を残す")
+    func removeStageWithFile() async throws {
+        let store = try await store()
+        try Data("x".utf8).write(to: root.appending(path: "2026年度/科研費A_10万円/80_完了/控え.txt"))
+        let budget = try #require(store.ledger?.budgets.first)
+        var edit = try #require(BudgetEdit(budget))
+        edit.flows[0].stages.removeLast()
+        #expect(await !store.save(edit))
+        #expect(store.problem == FolderWriteError.notEmpty.message(for: .editBudget))
+        #expect(!undoManager.canUndo)
+        #expect(
+            FileManager.default.fileExists(
+                atPath: root.appending(path: "2026年度/科研費A_10万円/80_完了/控え.txt").path))
+    }
+
+    @Test("段階を足したあと、その中に案件を作っていれば、取り消さずに理由を残す")
+    func undoAfterUse() async throws {
+        let store = try await store()
+        let budget = try #require(store.ledger?.budgets.first)
+        var edit = try #require(BudgetEdit(budget))
+        edit.flows[0].stages.append(NewStage(name: "精算済"))
+        #expect(await store.save(edit))
+        let added = root.appending(path: "2026年度/科研費A_10万円/40_精算済/電池_100円")
+        try FileManager.default.createDirectory(at: added, withIntermediateDirectories: false)
+        undoManager.undo()
+        try await wait { store.problem != nil }
+        try await wait { stages(store) == ["10_検討中", "20_発注済", "30_完了", "40_精算済"] }
+        #expect(FileManager.default.fileExists(atPath: added.path))
     }
 
     @Test("途中でできなければ、元に戻して理由を残し、取り消しにも残さない")

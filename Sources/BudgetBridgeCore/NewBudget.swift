@@ -189,6 +189,11 @@ public struct NewStage: Hashable, Sendable, Identifiable {
     }
 
     var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// フォルダから読み直したときの名前
+    var normalizedName: String {
+        trimmedName.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespaces)
+    }
 }
 
 /// 予算のフォルダを作れないか、変えられない理由。
@@ -209,6 +214,8 @@ public enum BudgetProblem: Error, Hashable, Sendable {
     case misread
     case missingStageName
     case missingPeriodName
+    /// 消そうとした段階の中に、案件などがある
+    case stageNotEmpty(String)
     /// 編集を始めた後に、ほかで変わった
     case changedElsewhere
     /// 互いに名前を入れ替えていて、どれからも変えられない

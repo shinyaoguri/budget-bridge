@@ -128,4 +128,66 @@ import Testing
         try FolderWriter.perform([.rename(old, to: new)])
         #expect(try snapshot()["ABC_5万円"] != nil)
     }
+
+    /// 本物のゴミ箱の代わり
+    private func remove(_ url: URL) throws { try FileManager.default.removeItem(at: url) }
+
+    private var stageSteps: [FolderStep] {
+        [
+            .discard(budget.appending(path: "20_発注済")),
+            .create(budget.appending(path: "20_見積中")),
+            .setRules(
+                in: budget,
+                [
+                    RuleChange(stage: "見積中", old: nil, new: false),
+                    RuleChange(stage: "検討中", old: false, new: nil),
+                ]),
+        ]
+    }
+
+    @Test("段階を消し、作り、残額の設定を変える。逆の順に行うと、同じ段階と設定に戻る")
+    func stagesAndRules() throws {
+        let before = try snapshot()
+        try FolderWriter.perform(stageSteps, trash: remove)
+        let after = try snapshot()
+        #expect(after["科研費A_10万円/20_見積中"] != nil)
+        #expect(after["科研費A_10万円/20_発注済"] == nil)
+        let file = budget.appending(path: "残額の計算.txt")
+        let rules = BalanceRules(text: try String(contentsOf: file, encoding: .utf8))
+        #expect(rules["見積中"] == false)
+        #expect(rules["検討中"] == nil)
+
+        try FolderWriter.perform(stageSteps.reversed().map(\.reversed), trash: remove)
+        #expect(Set(try snapshot().keys) == Set(before.keys))
+        let restored = BalanceRules(text: try String(contentsOf: file, encoding: .utf8))
+        #expect(restored["見積中"] == nil)
+        #expect(restored["検討中"] == false)
+    }
+
+    @Test("消す段階に、読み取りに出てこないファイルが入っていれば、消さずに元に戻す")
+    func discardFilled() throws {
+        try Data("x".utf8).write(to: budget.appending(path: "20_発注済/控え.txt"))
+        let before = try snapshot()
+        #expect(throws: FolderWriteError.notEmpty) {
+            try FolderWriter.perform(
+                [
+                    .create(self.budget.appending(path: "30_見積中")),
+                    .discard(self.budget.appending(path: "20_発注済")),
+                ], trash: self.remove)
+        }
+        #expect(try snapshot() == before)
+    }
+
+    @Test("作る場所に同じ名前があれば、消した段階も作り直す")
+    func createTaken() throws {
+        let before = try snapshot()
+        #expect(throws: FolderWriteError.nameTaken) {
+            try FolderWriter.perform(
+                [
+                    .discard(self.budget.appending(path: "20_発注済")),
+                    .create(self.budget.appending(path: "10_検討中")),
+                ], trash: self.remove)
+        }
+        #expect(try snapshot() == before)
+    }
 }

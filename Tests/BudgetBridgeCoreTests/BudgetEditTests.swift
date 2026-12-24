@@ -158,6 +158,172 @@ import Testing
         #expect(Self.problem(edit, in: ledger) == .mixedRules("検討中"))
     }
 
+    /// 作る・消すフォルダと、残額の決めごとの変更
+    private static func others(_ plan: BudgetEdit.Plan) -> [String] {
+        plan.created.map { "+\($0.name ?? "")" } + plan.removed.map { "-\($0.name ?? "")" }
+            + plan.rules.map { "\($0.stage): \(String(describing: $0.old)) → \(String(describing: $0.new))" }
+    }
+
+    @Test("段階を間に足すと番号を振り直し、番号の変わるものだけを改名する。名前の無い行は数えない")
+    func insert() throws {
+        let ledger = Self.ledger(stages: ["10_検討中", "20_発注済", "30b_完了"])
+        var edit = try Self.edit(ledger)
+        edit.flows[0].stages.insert(NewStage(name: " 見積中 "), at: 1)
+        edit.flows[0].stages.append(NewStage(name: " "))
+        let plan = try edit.plan(in: ledger, rootName: "研究費")
+        // 後ろの番号から順に空ける必要は無い。名前が違えばぶつからない
+        #expect(Set(Self.names(plan)) == ["20_発注済 → 30_発注済", "30b_完了 → 40b_完了"])
+        #expect(Self.others(plan) == ["+20_見積中"])
+        #expect(plan.stageNames.isEmpty)
+    }
+
+    @Test("並べ替えるか枝を変えると、番号を振り直す")
+    func reorder() throws {
+        let ledger = Self.ledger(stages: ["10_検討中", "20_発注済", "50_完了"])
+        var edit = try Self.edit(ledger)
+        edit.flows[0].stages.swapAt(0, 1)
+        var plan = try edit.plan(in: ledger, rootName: "研究費")
+        #expect(
+            Set(Self.names(plan)) == ["20_発注済 → 10_発注済", "10_検討中 → 20_検討中", "50_完了 → 30_完了"])
+
+        edit = try Self.edit(ledger)
+        edit.flows[0].stages[1].branch = "a"
+        plan = try edit.plan(in: ledger, rootName: "研究費")
+        #expect(Set(Self.names(plan)) == ["20_発注済 → 20a_発注済", "50_完了 → 30_完了"])
+    }
+
+    @Test("空の段階を消すと、残りの番号は変えず、その段階の決めごとも消す")
+    func remove() throws {
+        let ledger = Self.ledger(rules: "発注済: 引かない\n")
+        var edit = try Self.edit(ledger)
+        edit.flows[0].stages.remove(at: 1)
+        let plan = try edit.plan(in: ledger, rootName: "研究費")
+        #expect(plan.renames.isEmpty)
+        #expect(Self.others(plan) == ["-３０＿発注済", "発注済: Optional(false) → nil"])
+
+        edit.flows[0].stages.remove(at: 1)
+        #expect(Self.problem(edit, in: ledger) == .tooFewStages)
+    }
+
+    @Test("元から段階が 1 つなら、名前を変えられる。金額を消すと予算として読めない")
+    func singleStage() throws {
+        let ledger = Self.ledger(stages: ["10_検討中"])
+        var edit = try Self.edit(ledger)
+        edit.flows[0].stages[0].name = "相談中"
+        #expect(Self.names(try edit.plan(in: ledger, rootName: "研究費")) == ["10_検討中 → 10_相談中"])
+        edit.amount = ""
+        #expect(Self.problem(edit, in: ledger) == .tooFewStages)
+    }
+
+    @Test("案件・確認が必要なもの・対象外のものがある段階は消せない", arguments: ["電球_500円", "請求書.pdf", "写真"])
+    func removeFilled(name: String) throws {
+        let budget = Self.year.appending("科研費A_10万円")
+        let excluded = name == "写真" ? [budget.appending("30_発注済").appending(name)] : []
+        let ledger = Ledger.read(
+            root: .folder(
+                "研究費",
+                [
+                    .folder(
+                        "2026年度",
+                        [
+                            .folder(
+                                "科研費A_10万円",
+                                [
+                                    .folder("10_検討中"),
+                                    .folder("30_発注済", [name.hasSuffix(".pdf") ? .file(name) : .folder(name)]),
+                                    .folder("50_完了"),
+                                ])
+                        ])
+                ]), excluded: Set(excluded))
+        var edit = try Self.edit(ledger)
+        let stages = edit.flows[0].stages
+        #expect(stages.map { edit.canRemove($0, in: ledger, excluded: excluded) } == [true, false, true])
+        #expect(edit.canRemove(NewStage(name: "発注済"), in: ledger, excluded: excluded))
+        edit.flows[0].stages.remove(at: 1)
+        #expect(Self.problem(edit, in: ledger, excluded: excluded) == .stageNotEmpty("発注済"))
+    }
+
+    @Test("残額から引くかどうかだけを変えられる。引くなら行を残さない")
+    func changeRules() throws {
+        let ledger = Self.ledger(rules: "検討中: 引かない\n")
+        var edit = try Self.edit(ledger)
+        #expect(edit.flows[0].stages.map(edit.deducts) == [false, true, true])
+        edit.setDeducts(true, for: edit.flows[0].stages[0])
+        edit.setDeducts(false, for: edit.flows[0].stages[2])
+        let plan = try edit.plan(in: ledger, rootName: "研究費")
+        #expect(plan.renames.isEmpty)
+        #expect(Self.others(plan) == ["完了: nil → Optional(false)", "検討中: Optional(false) → nil"])
+        edit.setDeducts(false, for: edit.flows[0].stages[0])
+        edit.setDeducts(true, for: edit.flows[0].stages[2])
+        #expect(try edit.plan(in: ledger, rootName: "研究費").isEmpty)
+    }
+
+    @Test("新しい段階も引かないと決められる。設定に書けない名前なら断る", arguments: ["見積中", "2: 見積"])
+    func rulesOfNewStage(name: String) throws {
+        let ledger = Self.ledger()
+        var edit = try Self.edit(ledger)
+        var stage = NewStage(name: name)
+        stage.deducts = false
+        edit.flows[0].stages.append(stage)
+        if name == "見積中" {
+            let plan = try edit.plan(in: ledger, rootName: "研究費")
+            #expect(Self.others(plan) == ["+40_見積中", "見積中: nil → Optional(false)"])
+        } else {
+            #expect(Self.problem(edit, in: ledger) != nil)
+        }
+    }
+
+    @Test("消した段階の名前に改名しても、その段階の決めごとは引き継がない")
+    func takeOverName() throws {
+        let ledger = Self.ledger(stages: ["10_検討中", "20_保留", "30_完了"], rules: "保留: 引かない\n")
+        var edit = try Self.edit(ledger)
+        edit.flows[0].stages.remove(at: 1)
+        edit.flows[0].stages[0].name = "保留"
+        #expect(edit.deducts(edit.flows[0].stages[0]))
+        let plan = try edit.plan(in: ledger, rootName: "研究費")
+        #expect(Self.names(plan) == ["10_検討中 → 10_保留"])
+        #expect(Self.others(plan) == ["-20_保留", "保留: Optional(false) → nil"])
+    }
+
+    @Test("流れが違っても、同じ名前の段階の決めごとは一緒に変わる。名前の無い行は 1 つずつ")
+    func rulesAcrossFlows() throws {
+        let ledger = Self.ledger(flows: ["出張": ["20_申請済", "80_完了"]])
+        var edit = try Self.edit(ledger)
+        let done = try #require(edit.flows[1].stages.last)
+        edit.setDeducts(false, for: done)
+        #expect(edit.flows.map { $0.stages.map(edit.deducts) } == [[true, true, false], [true, false]])
+        let plan = try edit.plan(in: ledger, rootName: "研究費")
+        #expect(Self.others(plan) == ["完了: nil → Optional(false)"])
+
+        edit.flows[1].stages += [NewStage(), NewStage()]
+        edit.setDeducts(false, for: edit.flows[1].stages[2])
+        #expect(edit.flows[1].stages.suffix(2).map(edit.deducts) == [false, true])
+    }
+
+    @Test("流れの中に足した段階は、流れのフォルダに作る。ほかの流れの番号は変えない")
+    func insertIntoFlow() throws {
+        let ledger = Self.ledger(flows: ["出張": ["20_申請済", "80_完了"]])
+        var edit = try Self.edit(ledger)
+        edit.flows[1].stages.append(NewStage(name: "精算済"))
+        let plan = try edit.plan(in: ledger, rootName: "研究費")
+        #expect(Set(Self.names(plan)) == ["20_申請済 → 10_申請済", "80_完了 → 20_完了"])
+        #expect(
+            plan.created == [Self.year.appending("科研費A_10万円").appending("出張").appending("30_精算済")])
+    }
+
+    @Test("足した段階も、同じ名前と多すぎるものは断る")
+    func refuseAdded() throws {
+        let ledger = Self.ledger()
+        var edit = try Self.edit(ledger)
+        edit.flows[0].stages.append(NewStage(name: "完了"))
+        #expect(Self.problem(edit, in: ledger) == .repeatedStage("完了"))
+        edit = try Self.edit(ledger)
+        edit.flows[0].stages += (1...87).map { NewStage(name: "段階\($0)") }
+        #expect(try edit.plan(in: ledger, rootName: "研究費").created.last?.name == "99_段階87")
+        edit.flows[0].stages.append(NewStage(name: "段階88"))
+        #expect(Self.problem(edit, in: ledger) == .tooManyStages)
+    }
+
     @Test("設定に書けない名前は断る。書く行が無ければ変えられる")
     func unwritable() throws {
         for (rules, expected) in [("発注済: 引かない\n", BudgetProblem.unwritableStage("2")), ("", nil)] {
