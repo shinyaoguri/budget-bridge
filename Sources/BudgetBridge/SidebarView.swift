@@ -62,16 +62,16 @@ struct SidebarView: View {
     }
 }
 
-/// まとまりの名前。畳んでいる間は、隠れている予算のことも知らせる
+/// まとまりの名前と、中の予算の合計。畳んでいる間は、隠れている予算の数も出す
 private struct PeriodHeader: View {
     let period: PeriodGroup
     let isCollapsed: Bool
 
     var body: some View {
-        HStack(spacing: 4) {
-            Text(period.path.name ?? "予算")
-            if isCollapsed {
-                Text("\(period.budgets.count) 件").monospacedDigit()
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Text(period.path.name ?? "予算")
+                if isCollapsed { Text("\(period.budgets.count) 件").monospacedDigit() }
                 if period.needsAttention {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
@@ -79,6 +79,43 @@ private struct PeriodHeader: View {
                         .accessibilityLabel("残額がマイナスか不完全の予算があります")
                 }
             }
+            if let total = period.total { PeriodTotalView(total: total, notes: period.totalNotes) }
+        }
+    }
+}
+
+private struct PeriodTotalView: View {
+    let total: Balance
+    let notes: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("残りの合計").foregroundStyle(.secondary)
+                Text(total.remaining.yenText)
+                    .font(.body.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(total.remaining < 0 ? .red : .primary)
+            }
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 1) {
+                row("予算", total.budget)
+                row("引いた額", total.deducted)
+            }
+            .foregroundStyle(.secondary)
+            // 見出しの中の文字は 1 行に切られるので、断りごとに分け、幅が狭ければ折り返す
+            ForEach(notes, id: \.self) { note in
+                Text(note).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(.orange)
+            }
+        }
+        .font(.caption)
+        .padding(.bottom, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func row(_ label: String, _ yen: Int) -> some View {
+        GridRow {
+            Text(label)
+            Text(yen.yenText).monospacedDigit().gridColumnAlignment(.trailing)
         }
     }
 }

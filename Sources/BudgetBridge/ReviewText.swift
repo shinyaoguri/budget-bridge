@@ -85,6 +85,16 @@ extension Board.Subtotal {
     var spoken: String { ["小計 " + display, uncountedNote].compactMap(\.self).joined(separator: "、") }
 }
 
+extension PeriodGroup {
+    /// 合計をそのまま信じてよくないことの断り
+    var totalNotes: [String] {
+        [
+            total.flatMap { $0.isIncomplete ? "不完全: 数えていないもの \($0.uncounted.count) 件" : nil },
+            budgetsWithoutAmount == 0 ? nil : "金額の無い予算 \(budgetsWithoutAmount) 件は含まない",
+        ].compactMap(\.self)
+    }
+}
+
 extension Int {
     var yenText: String { formatted(.number.grouping(.automatic)) + "円" }
 }

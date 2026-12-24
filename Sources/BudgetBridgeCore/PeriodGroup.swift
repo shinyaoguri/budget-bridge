@@ -3,8 +3,25 @@ public struct PeriodGroup: Hashable, Sendable {
     /// まとまりのフォルダ。予算がルートの直下にあれば空
     public let path: FolderPath
     public let budgets: [Budget]
-    /// 残額がマイナスか「不完全」の予算がある。畳んでいても見落とさないように、見出しで知らせる
+    /// 金額のある予算の残額を足したもの。金額のある予算が無ければ `nil`
+    public let total: Balance?
+    /// 金額が無く、`total` に足していない予算の数
+    public let budgetsWithoutAmount: Int
+    /// 残額がマイナスか「不完全」の予算がある。畳んでいるときや、合計ではプラスになるときも
+    /// 見落とさないように、見出しで知らせる
     public let needsAttention: Bool
+}
+
+extension Balance {
+    /// 残額の合計。マイナスの予算も、そのまま足す
+    init?(sumOf balances: [Balance]) {
+        guard !balances.isEmpty else { return nil }
+        self.init(
+            budget: balances.reduce(0) { $0 + $1.budget },
+            deducted: balances.reduce(0) { $0 + $1.deducted },
+            notDeducted: balances.reduce(0) { $0 + $1.notDeducted },
+            uncounted: balances.flatMap(\.uncounted))
+    }
 }
 
 extension Ledger {
@@ -19,11 +36,12 @@ extension Ledger {
         }
         return order.map { path in
             let budgets = groups[path] ?? []
+            let balances = budgets.compactMap(balance(of:))
             return PeriodGroup(
                 path: path, budgets: budgets,
-                needsAttention: budgets.compactMap(balance(of:)).contains {
-                    $0.remaining < 0 || $0.isIncomplete
-                })
+                total: Balance(sumOf: balances),
+                budgetsWithoutAmount: budgets.count - balances.count,
+                needsAttention: balances.contains { $0.remaining < 0 || $0.isIncomplete })
         }
     }
 }
