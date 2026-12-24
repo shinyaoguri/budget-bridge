@@ -41,7 +41,10 @@ let package = Package(
         .testTarget(name: "BudgetBridgeFilesTests", dependencies: ["BudgetBridgeFiles"]),
         .testTarget(name: "BudgetBridgeDocumentsTests", dependencies: ["BudgetBridgeDocuments"]),
         .testTarget(name: "MeasureDocumentsTests", dependencies: ["MeasureDocuments"]),
-        .testTarget(name: "BudgetBridgeTests", dependencies: ["BudgetBridge"]),
+        .testTarget(
+            name: "BudgetBridgeTests", dependencies: ["BudgetBridge"],
+            // テストがソースの場所から読む
+            exclude: ["FailureMessages.txt"]),
     ],
     swiftLanguageModes: [.v6]
 )

@@ -34,13 +34,9 @@ extension LedgerStore {
         let path = edit.flatMap { $0.id == id ? $0.card.id : nil } ?? item
         var added: [FolderChange] = []
         var failures = unreadable
-        if let folder = urls[path] {
-            let changes = found.map {
-                FolderChange(
-                    operation: .addDocument, source: folder, destination: folder, from: path, to: path,
-                    documents: [$0.document])
-            }
-            let result = await run(changes)
+        if let folder = place(path) {
+            let result = await run(
+                found.map { FolderChange.addDocument(.init(item: folder, document: $0.document)) })
             added = result.done
             failures += result.failures
         } else if !found.isEmpty {
@@ -59,7 +55,7 @@ extension LedgerStore {
 
         let data = Dictionary(
             found.map { ($0.document.source, $0.data) }, uniquingKeysWith: { first, _ in first })
-        let documents = added.flatMap(\.documents)
+        let documents = added.flatMap(\.addedDocuments)
         await readValues(of: documents.map(\.name), for: id) { data[documents[$0].source] }
     }
 

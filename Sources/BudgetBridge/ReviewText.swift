@@ -293,69 +293,104 @@ struct BudgetDeletionWarning {
     }
 }
 
+extension FolderChange.Operation {
+    /// できなかったとき、何をしなかったか
+    fileprivate var refusal: String {
+        switch self {
+        case .move: "移しませんでした"
+        case .rename: "名前を変えませんでした"
+        case .create: "作りませんでした"
+        case .createBudget: "予算を作りませんでした"
+        case .uncreate, .discardBudget: "作成を取り消しませんでした"
+        case .exclude: "対象外にしませんでした"
+        case .include: "対象に戻しませんでした"
+        case .addDocument: "書類を足しませんでした"
+        case .discardDocument: "取り消しませんでした"
+        case .editBudget: "予算を変えませんでした"
+        case .renamePeriod: "まとまりの名前を変えませんでした"
+        case .deleteBudget: "予算を削除しませんでした"
+        }
+    }
+
+    /// 何を変える操作か。できなかった理由の言い方は、これで決まる
+    fileprivate enum Target {
+        case movedCase, caseFolder, exclusionMark, newBudget, budgetFolders, deletedBudget
+        case newDocument, addedDocument
+    }
+
+    fileprivate var target: Target {
+        switch self {
+        case .move: .movedCase
+        case .rename, .create, .uncreate: .caseFolder
+        case .exclude, .include: .exclusionMark
+        case .createBudget, .discardBudget: .newBudget
+        case .editBudget, .renamePeriod: .budgetFolders
+        case .deleteBudget: .deletedBudget
+        case .addDocument: .newDocument
+        case .discardDocument: .addedDocument
+        }
+    }
+}
+
+extension FolderChange.Operation.Target {
+    fileprivate var nameTaken: String {
+        switch self {
+        case .movedCase: "移動先に同じ名前の案件がある"
+        case .caseFolder, .deletedBudget, .newDocument, .addedDocument: "同じ段階に同じ名前の案件がある"
+        case .exclusionMark: "名前を変えた先に同じ名前のものがある"
+        case .newBudget, .budgetFolders: "同じ名前のフォルダがある"
+        }
+    }
+
+    /// 変えるもの
+    fileprivate var source: String {
+        switch self {
+        case .movedCase, .caseFolder, .newDocument: "案件のフォルダ"
+        case .exclusionMark: "名前を変えるもの"
+        case .newBudget: "作ったフォルダ"
+        case .budgetFolders: "変えるフォルダ"
+        case .deletedBudget: "予算のフォルダ"
+        case .addedDocument: "足した書類"
+        }
+    }
+
+    /// 行き先のフォルダ。変えるものと区別しなければ `nil`
+    fileprivate var destination: String? {
+        switch self {
+        case .movedCase: "移動先の段階のフォルダ"
+        case .caseFolder, .deletedBudget, .newDocument, .addedDocument: "段階のフォルダ"
+        case .newBudget: "作る場所のフォルダ"
+        case .exclusionMark, .budgetFolders: nil
+        }
+    }
+
+    fileprivate var notEmpty: String {
+        switch self {
+        case .movedCase, .caseFolder, .exclusionMark, .deletedBudget, .newDocument, .addedDocument:
+            "案件のフォルダの中が、作ったときと違う"
+        case .newBudget: "作ったフォルダの中が、作ったときと違う"
+        case .budgetFolders: "消そうとした段階の中にファイルなどがある"
+        }
+    }
+}
+
 extension FolderWriteError {
     func message(for operation: FolderChange.Operation) -> String {
-        let kept =
-            switch operation {
-            case .move: "移しませんでした"
-            case .rename: "名前を変えませんでした"
-            case .create: "作りませんでした"
-            case .createBudget: "予算を作りませんでした"
-            case .uncreate, .discardBudget: "作成を取り消しませんでした"
-            case .exclude: "対象外にしませんでした"
-            case .include: "対象に戻しませんでした"
-            case .addDocument: "書類を足しませんでした"
-            case .discardDocument: "取り消しませんでした"
-            case .editBudget: "予算を変えませんでした"
-            case .renamePeriod: "まとまりの名前を変えませんでした"
-            case .deleteBudget: "予算を削除しませんでした"
-            }
-        if [.editBudget, .renamePeriod].contains(operation) {
-            switch self {
-            case .nameTaken: return "同じ名前のフォルダがあるので、\(kept)"
-            case .sourceMissing, .destinationMissing:
-                return "変えるフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
-            case .notEmpty: return "消そうとした段階の中にファイルなどがあるので、\(kept)"
-            default: break
-            }
-        }
-        if [.exclude, .include].contains(operation) {
-            switch self {
-            case .nameTaken: return "名前を変えた先に同じ名前のものがあるので、\(kept)"
-            case .sourceMissing, .destinationMissing:
-                return "名前を変えるものが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
-            default: break
-            }
-        }
-        if [.createBudget, .discardBudget].contains(operation) {
-            switch self {
-            case .nameTaken: return "同じ名前のフォルダがあるので、\(kept)"
-            case .sourceMissing: return "作ったフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
-            case .destinationMissing: return "作る場所のフォルダが見つからないので、\(kept)"
-            case .notEmpty: return "作ったフォルダの中が、作ったときと違うので、\(kept)"
-            default: break
-            }
-        }
-        if operation == .deleteBudget, self == .sourceMissing {
-            return "予算のフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
-        }
-        if operation == .discardDocument {
-            switch self {
-            case .sourceMissing: return "足した書類が見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
-            case .document(let name, .changed):
-                return "「\(Self.shown(name))」の中身が、足したときと違うので、\(kept)"
-            default: break
-            }
-        }
-        let isMove = operation == .move
+        let kept = operation.refusal
+        let target = operation.target
+        let sourceMissing = "\(target.source)が見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
         return switch self {
-        case .nameTaken: "\(isMove ? "移動先" : "同じ段階")に同じ名前の案件があるので、\(kept)"
-        case .sourceMissing: "案件のフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
-        case .destinationMissing: "\(isMove ? "移動先の" : "")段階のフォルダが見つからないので、\(kept)"
+        case .nameTaken: "\(target.nameTaken)ので、\(kept)"
+        case .sourceMissing: sourceMissing
+        case .destinationMissing:
+            target.destination.map { "\($0)が見つからないので、\(kept)" } ?? sourceMissing
         case .notPermitted: "変更する権限が無いので、\(kept)"
-        case .notDownloaded: "\(isMove ? "移動先" : "フォルダ")を取得できないので、\(kept)。接続を確かめてください"
+        case .notDownloaded:
+            "\(target == .movedCase ? "移動先" : "フォルダ")を取得できないので、\(kept)。接続を確かめてください"
         case .nameTooLong: "名前が長すぎるので、\(kept)"
-        case .notEmpty: "案件のフォルダの中が、作ったときと違うので、\(kept)"
+        case .notEmpty: "\(target.notEmpty)ので、\(kept)"
+        case .document(let name, .changed) where target == .addedDocument:
+            "「\(Self.shown(name))」の中身が、足したときと違うので、\(kept)"
         case .document(let name, let problem): "\(problem.message(for: name))。\(kept)"
         case .originalPlaceTaken(let name): "書類を戻す場所に、同じ名前の「\(Self.shown(name))」があるので、\(kept)"
         case .originalPlaceMissing(let name): "「\(Self.shown(name))」を戻す場所のフォルダが見つからないので、\(kept)"
