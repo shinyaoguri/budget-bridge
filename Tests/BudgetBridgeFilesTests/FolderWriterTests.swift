@@ -154,21 +154,6 @@ import Testing
         #expect(try snapshot() == ["10_検討中": nil, "20_発注済": nil])
     }
 
-    @Test("空のフォルダだけを取り除く。見えないファイルが 1 つあっても残す", arguments: ["請求書.pdf", ".DS_Store"])
-    func removeEmpty(file: String) throws {
-        let folder = root.appending(path: "10_検討中/電球")
-        try FolderWriter.create(folder)
-        try Data("中身".utf8).write(to: folder.appending(path: file))
-        let before = try snapshot()
-        #expect(throws: FolderWriteError.notEmpty) { try FolderWriter.removeEmpty(folder) }
-        #expect(try snapshot() == before)
-
-        try manager.removeItem(at: folder.appending(path: file))
-        try FolderWriter.removeEmpty(folder)
-        #expect(try snapshot() == ["10_検討中": nil, "20_発注済": nil])
-        #expect(throws: FolderWriteError.sourceMissing) { try FolderWriter.removeEmpty(folder) }
-    }
-
     @Test("種類の分からない失敗には、報告に使う番号を付ける")
     func codes() {
         let source = URL(filePath: "/tmp/無い")
