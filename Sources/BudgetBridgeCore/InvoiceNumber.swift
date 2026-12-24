@@ -35,6 +35,12 @@ struct InvoiceNumbers: Hashable, Sendable {
     nonisolated(unsafe) private static let label =
         /(?:(?:請 *求 *書?|インボイス) *(?:番 *号|(?i:number|no)(?![A-Za-z])|#)|(?i:invoice) *(?:(?i:number|num|no|id)(?![A-Za-z])|#))[ :.#)\]】]*/
     nonisolated(unsafe) private static let mark = /(?i:No)(?![A-Za-z])[ :.#]*/
+    nonisolated(unsafe) private static let value =
+        /第? *([A-Za-z0-9][A-Za-z0-9\-‐‑‒–—―−_\/.]*)( *号)?/
+    /// 事業者の登録番号
+    nonisolated(unsafe) private static let registration = /[Tt][0-9]{13}/
+    nonisolated(unsafe) private static let date = /(20[0-9]{2})[\/.\-]([0-9]{1,2})[\/.\-]([0-9]{1,2})/
+    nonisolated(unsafe) private static let phone = /0[0-9]{1,4}-[0-9]{1,4}-[0-9]{3,4}/
 
     private static func add(_ number: String, to numbers: inout [String]) {
         if !numbers.contains(number) { numbers.append(number) }
@@ -42,7 +48,7 @@ struct InvoiceNumbers: Hashable, Sendable {
 
     private static func number(startingIn text: Substring) -> (number: String, isWholeLine: Bool)? {
         // PDF によっては、ハイフンの代わりに似た記号が入っている
-        guard let match = text.prefixMatch(of: /第? *([A-Za-z0-9][A-Za-z0-9\-‐‑‒–—―−_\/.]*)( *号)?/) else {
+        guard let match = text.prefixMatch(of: value) else {
             return nil
         }
         let rest = text[match.range.upperBound...]
@@ -56,14 +62,14 @@ struct InvoiceNumbers: Hashable, Sendable {
 
     /// 登録番号・日付・電話番号
     private static func isOther(_ number: String) -> Bool {
-        if number.filter({ $0 != "-" }).wholeMatch(of: /[Tt][0-9]{13}/) != nil { return true }
-        if let date = number.wholeMatch(of: /(20[0-9]{2})[\/.\-]([0-9]{1,2})[\/.\-]([0-9]{1,2})/),
-            let year = Int(date.1), let month = Int(date.2), let day = Int(date.3),
+        if number.filter({ $0 != "-" }).wholeMatch(of: registration) != nil { return true }
+        if let match = number.wholeMatch(of: date),
+            let year = Int(match.1), let month = Int(match.2), let day = Int(match.3),
             CalendarDate(year: year, month: month, day: day) != nil
         {
             return true
         }
-        return number.wholeMatch(of: /0[0-9]{1,4}-[0-9]{1,4}-[0-9]{3,4}/) != nil
+        return number.wholeMatch(of: phone) != nil
             && [10, 11].contains(number.count(where: \.isDigit))
     }
 }

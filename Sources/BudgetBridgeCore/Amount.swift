@@ -39,8 +39,11 @@ public struct Amount: Hashable, Sendable {
         self.init(parts: parts, isApproximate: isApproximate)
     }
 
+    nonisolated(unsafe) private static let yenPattern =
+        /(¥)?([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(\.[0-9]+)?(万)?(円)?/
+
     private static func yen(of term: Substring) -> Int? {
-        guard let match = term.wholeMatch(of: /(¥)?([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(\.[0-9]+)?(万)?(円)?/),
+        guard let match = term.wholeMatch(of: yenPattern),
             match.1 != nil || match.5 != nil,
             match.2.count <= 15,
             let value = Decimal(
@@ -76,13 +79,9 @@ public struct ForeignAmount: Hashable, Sendable {
         let canonical = NameText.canonical(text)
         let number: Substring
         let unit: String
-        if let match = canonical.wholeMatch(
-            of: /([$€£])([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?)/)
-        {
+        if let match = canonical.wholeMatch(of: Self.marked) {
             (unit, number) = (String(match.1), match.2)
-        } else if let match = canonical.wholeMatch(
-            of: /([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?) ?([A-Za-z]{3}|ドル|ユーロ|ポンド)/)
-        {
+        } else if let match = canonical.wholeMatch(of: Self.followed) {
             (unit, number) = (match.2.uppercased(), match.1)
         } else {
             return nil
@@ -93,6 +92,13 @@ public struct ForeignAmount: Hashable, Sendable {
         else { return nil }
         self.init(currency: currency, value: value)
     }
+
+    /// `$120`
+    nonisolated(unsafe) private static let marked =
+        /([$€£])([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?)/
+    /// `120USD`
+    nonisolated(unsafe) private static let followed =
+        /([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?) ?([A-Za-z]{3}|ドル|ユーロ|ポンド)/
 
     /// 読める通貨。`100PCS` のような数量を通貨と取り違えないように、列挙したものだけにする
     private static let currencies: [String: String] = {
