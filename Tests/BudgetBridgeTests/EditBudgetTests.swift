@@ -232,20 +232,20 @@ import Testing
         store.undoManager = undoManager
         await store.choose(root)
         store.budgetSelection = .budget(Self.old)
-        store.setCollapsed(true, period: Self.old.parent)
+        store.preferences.setCollapsed(true, period: Self.old.parent)
         var period = try #require(PeriodRename(Self.old.parent))
         period.name = "R8"
         try await store.save(period)
         let new = FolderPath(["R8", "科研費A_10万円"])
         try await wait { budgets(store) == [new] }
         #expect(store.budgetSelection == .budget(new))
-        #expect(store.collapsedPeriods == [new.parent])
+        #expect(store.preferences.collapsedPeriods == [new.parent])
         #expect(remaining(store) == 99_500)
-        #expect(LedgerStore(defaults: defaults).collapsedPeriods == [new.parent])
+        #expect(LedgerStore(defaults: defaults).preferences.collapsedPeriods == [new.parent])
 
         undoManager.undo()
         try await wait { budgets(store) == [Self.old] }
-        #expect(store.collapsedPeriods == [Self.old.parent])
+        #expect(store.preferences.collapsedPeriods == [Self.old.parent])
     }
 
     private func memoFile(_ budget: FolderPath) -> URL {

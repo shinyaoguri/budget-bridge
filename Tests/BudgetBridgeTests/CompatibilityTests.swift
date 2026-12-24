@@ -335,8 +335,9 @@ import Testing
         try FormatSample(named: "format-1/procedure.json").write(to: root)
         let store = LedgerStore(defaults: try defaults(savedAs: "settings/1.json"))
         #expect(store.root?.path == root.path)
-        #expect(store.collapsedPeriods == [FolderPath(["2026年度"])])
-        #expect(store.foldedColumns == [Board.Column.ID(name: "完了"), Board.Column.ID(name: "見送り")])
+        #expect(store.preferences.collapsedPeriods == [FolderPath(["2026年度"])])
+        #expect(
+            store.preferences.foldedColumns == [Board.Column.ID(name: "完了"), Board.Column.ID(name: "見送り")])
         await store.refresh()
         #expect(store.ledger?.budgets.count == 1)
     }
@@ -344,9 +345,9 @@ import Testing
     @Test("前の版が覚えた、予算の順番を引き継ぐ")
     func budgetOrder() throws {
         let store = LedgerStore(defaults: try defaults(savedAs: "settings/2.json"))
-        #expect(store.collapsedPeriods == [FolderPath(["2025年度"])])
+        #expect(store.preferences.collapsedPeriods == [FolderPath(["2025年度"])])
         #expect(
-            store.budgetOrder.paths == [
+            store.preferences.budgetOrder.paths == [
                 FolderPath(["2026年度", "学内_10万円"]), FolderPath(["2026年度", "科研費A_10万円"]),
             ])
     }

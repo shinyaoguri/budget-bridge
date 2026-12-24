@@ -46,12 +46,8 @@ final class LedgerStore {
     var search = CaseSearch()
     /// 左で選んだ範囲。改名をしても追い続ける
     private var shownBudget: BudgetSelection? = .all
-    /// 左の一覧で畳んでいるまとまり
-    private(set) var collapsedPeriods: Set<FolderPath> = []
-    /// カンバンで畳んでいる列
-    private(set) var foldedColumns: Set<Board.Column.ID> = []
-    /// 人が並べ替えた、予算の順番
-    private(set) var budgetOrder = BudgetOrder()
+    /// 選んでいるルートの、見た目の好み
+    private(set) var preferences: RootPreferences
     /// 作成・移動・改名を取り消すための記録先。ウィンドウが持つものを使う
     @ObservationIgnored weak var undoManager: UndoManager?
 
@@ -90,12 +86,6 @@ final class LedgerStore {
     @ObservationIgnored private let watch: Watch
 
     private static let rootKey = "rootPath"
-    /// ルートの場所ごとの、畳んでいるまとまり。見た目の好みなので、フォルダには残さない
-    private static let collapsedKey = "collapsedPeriods"
-    /// ルートの場所ごとの、畳んでいる列の名前
-    private static let foldedKey = "foldedColumns"
-    /// ルートの場所ごとの、並べ替えた予算の順番
-    private static let orderKey = "budgetOrder"
 
     init(
         defaults: UserDefaults = .standard,
@@ -117,19 +107,18 @@ final class LedgerStore {
         self.extract = extract
         self.suggest = suggest
         self.watch = watch
-        root = defaults.string(forKey: Self.rootKey).map { URL(filePath: $0, directoryHint: .isDirectory) }
-        collapsedPeriods = savedCollapsedPeriods()
-        foldedColumns = savedFoldedColumns()
-        budgetOrder = savedBudgetOrder()
+        let root = defaults.string(forKey: Self.rootKey).map {
+            URL(filePath: $0, directoryHint: .isDirectory)
+        }
+        self.root = root
+        preferences = RootPreferences(root: root, defaults: defaults)
     }
 
     func choose(_ url: URL) async {
         defaults.set(url.path, forKey: Self.rootKey)
         generation += 1
         root = url
-        collapsedPeriods = savedCollapsedPeriods()
-        foldedColumns = savedFoldedColumns()
-        budgetOrder = savedBudgetOrder()
+        preferences = RootPreferences(root: url, defaults: defaults)
         ledger = nil
         urls = [:]
         format = .unread
@@ -155,28 +144,12 @@ final class LedgerStore {
         await refresh()
     }
 
-    func setCollapsed(_ isCollapsed: Bool, period: FolderPath) {
-        guard let root, collapsedPeriods.contains(period) != isCollapsed else { return }
-        if isCollapsed { collapsedPeriods.insert(period) } else { collapsedPeriods.remove(period) }
-        var saved = defaults.dictionary(forKey: Self.collapsedKey) ?? [:]
-        saved[root.path] = collapsedPeriods.isEmpty ? nil : collapsedPeriods.map(\.components)
-        defaults.set(saved, forKey: Self.collapsedKey)
-    }
-
-    func setFolded(_ isFolded: Bool, column: Board.Column.ID) {
-        guard let root, foldedColumns.contains(column) != isFolded else { return }
-        if isFolded { foldedColumns.insert(column) } else { foldedColumns.remove(column) }
-        var saved = defaults.dictionary(forKey: Self.foldedKey) ?? [:]
-        saved[root.path] = foldedColumns.isEmpty ? nil : foldedColumns.map(\.name)
-        defaults.set(saved, forKey: Self.foldedKey)
-    }
-
     /// まとまりの中の予算を、渡した順に並べる。空なら名前の順に戻す
     func arrange(_ budgets: [FolderPath], in period: FolderPath) {
-        var order = budgetOrder
+        var order = preferences.budgetOrder
         order.arrange(budgets, in: period)
         // 動かさずに離しただけなら、名前の順のままにする
-        guard budgets != self.budgets(in: period), order != budgetOrder else { return }
+        guard budgets != self.budgets(in: period), order != preferences.budgetOrder else { return }
         change(order)
     }
 
@@ -196,33 +169,13 @@ final class LedgerStore {
 
     /// 並べ替えも取り消せるようにする。できないと、⌘Z でその前の別の変更が戻る
     private func change(_ order: BudgetOrder) {
-        let old = budgetOrder
-        keep(order)
+        let old = preferences.budgetOrder
+        preferences.setOrder(order)
         ledger?.arrange(by: order)
         undoManager?.registerUndo(withTarget: self) { store in
             MainActor.assumeIsolated { store.change(old) }
         }
         undoManager?.setActionName("予算の並べ替え")
-    }
-
-    private func keep(_ order: BudgetOrder) {
-        guard let root, order != budgetOrder else { return }
-        budgetOrder = order
-        var saved = defaults.dictionary(forKey: Self.orderKey) ?? [:]
-        saved[root.path] = order.paths.isEmpty ? nil : order.paths.map(\.components)
-        defaults.set(saved, forKey: Self.orderKey)
-    }
-
-    private func savedBudgetOrder() -> BudgetOrder {
-        guard let root else { return BudgetOrder() }
-        let saved = defaults.dictionary(forKey: Self.orderKey)?[root.path] as? [[String]]
-        return BudgetOrder((saved ?? []).map { FolderPath($0) })
-    }
-
-    private func savedFoldedColumns() -> Set<Board.Column.ID> {
-        guard let root else { return [] }
-        let saved = defaults.dictionary(forKey: Self.foldedKey)?[root.path] as? [String]
-        return Set((saved ?? []).map(Board.Column.ID.init(name:)))
     }
 
     /// 左で選んだ、カンバンに出す範囲
@@ -235,7 +188,7 @@ final class LedgerStore {
             // 見えなくなるものを、選んだままにしない
             selection.clear()
             // 作ったばかりの予算が、畳んだまとまりに隠れたままにならないようにする
-            if let budget = newValue?.budget { setCollapsed(false, period: budget.parent) }
+            if let budget = newValue?.budget { preferences.setCollapsed(false, period: budget.parent) }
         }
     }
 
@@ -251,12 +204,6 @@ final class LedgerStore {
         guard let edit else { return nil }
         let isInScope = isSearching || selectedBudget?.path == edit.card.budgetPath
         return edit.hasUnsavedInput || isInScope && !edit.isMissing ? edit : nil
-    }
-
-    private func savedCollapsedPeriods() -> Set<FolderPath> {
-        guard let root else { return [] }
-        let saved = defaults.dictionary(forKey: Self.collapsedKey)?[root.path] as? [[String]]
-        return Set((saved ?? []).map { FolderPath($0) })
     }
 
     /// ルートの下が変わったと知らされるたびに読み直す。やめるまで戻らない。
@@ -368,16 +315,8 @@ final class LedgerStore {
         search.index?.follow(ledger, renames: renames)
         if let budget = shownBudget?.budget { shownBudget = .budget(budget.relocated(by: renames)) }
         selection.follow(renames, in: visibleCards(in: ledger))
-        for period in collapsedPeriods {
-            let new = period.relocated(by: renames)
-            guard new != period else { continue }
-            setCollapsed(false, period: period)
-            setCollapsed(true, period: new)
-        }
-        var order = budgetOrder
-        order.relocate(by: renames)
-        keep(order)
-        ledger.arrange(by: order)
+        preferences.relocate(by: renames)
+        ledger.arrange(by: preferences.budgetOrder)
         unshownChanges = []
         identifiers = scan.identifiers
         if self.ledger != ledger { self.ledger = ledger }

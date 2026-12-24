@@ -108,18 +108,18 @@ private final class FakeFolder: Sendable {
         // ルートの直下にある予算のまとまりは、場所が空になる
         let (year, top) = (FolderPath(["2025年度"]), FolderPath())
         await store.choose(Self.url)
-        #expect(store.collapsedPeriods.isEmpty)
-        store.setCollapsed(true, period: year)
-        store.setCollapsed(true, period: top)
-        #expect(LedgerStore(defaults: defaults).collapsedPeriods == [year, top])
+        #expect(store.preferences.collapsedPeriods.isEmpty)
+        store.preferences.setCollapsed(true, period: year)
+        store.preferences.setCollapsed(true, period: top)
+        #expect(LedgerStore(defaults: defaults).preferences.collapsedPeriods == [year, top])
 
         await store.choose(URL(filePath: "/ダミー/別"))
-        #expect(store.collapsedPeriods.isEmpty)
-        store.setCollapsed(true, period: year)
-        store.setCollapsed(false, period: year)
+        #expect(store.preferences.collapsedPeriods.isEmpty)
+        store.preferences.setCollapsed(true, period: year)
+        store.preferences.setCollapsed(false, period: year)
 
         await store.choose(Self.url)
-        #expect(store.collapsedPeriods == [year, top])
+        #expect(store.preferences.collapsedPeriods == [year, top])
     }
 
     @Test("畳んだ列を、ルートごとに次の起動まで覚える")
@@ -127,18 +127,18 @@ private final class FakeFolder: Sendable {
         let (store, defaults) = try store(FakeFolder(local: [Self.tree("電球")]))
         let (done, ordered) = (Board.Column.ID(name: "完了"), Board.Column.ID(name: "発注済"))
         await store.choose(Self.url)
-        #expect(store.foldedColumns.isEmpty)
-        store.setFolded(true, column: done)
-        store.setFolded(true, column: ordered)
-        store.setFolded(false, column: ordered)
-        #expect(LedgerStore(defaults: defaults).foldedColumns == [done])
+        #expect(store.preferences.foldedColumns.isEmpty)
+        store.preferences.setFolded(true, column: done)
+        store.preferences.setFolded(true, column: ordered)
+        store.preferences.setFolded(false, column: ordered)
+        #expect(LedgerStore(defaults: defaults).preferences.foldedColumns == [done])
 
         await store.choose(URL(filePath: "/ダミー/別"))
-        #expect(store.foldedColumns.isEmpty)
-        store.setFolded(true, column: ordered)
+        #expect(store.preferences.foldedColumns.isEmpty)
+        store.preferences.setFolded(true, column: ordered)
 
         await store.choose(Self.url)
-        #expect(store.foldedColumns == [done])
+        #expect(store.preferences.foldedColumns == [done])
     }
 
     @Test("予算を見せるときは、その予算のまとまりだけを開く")
@@ -146,11 +146,11 @@ private final class FakeFolder: Sendable {
         let (store, defaults) = try store(FakeFolder(local: [Self.tree("電球")]))
         let (old, new) = (FolderPath(["2025年度"]), FolderPath(["2026年度"]))
         await store.choose(Self.url)
-        store.setCollapsed(true, period: old)
-        store.setCollapsed(true, period: new)
+        store.preferences.setCollapsed(true, period: old)
+        store.preferences.setCollapsed(true, period: new)
         store.budgetSelection = .budget(FolderPath(["2026年度", "科研費A_10万円"]))
-        #expect(store.collapsedPeriods == [old])
-        #expect(LedgerStore(defaults: defaults).collapsedPeriods == [old])
+        #expect(store.preferences.collapsedPeriods == [old])
+        #expect(LedgerStore(defaults: defaults).preferences.collapsedPeriods == [old])
     }
 
     @Test("ルートを読めなくなっても、前の結果を残して知らせる")

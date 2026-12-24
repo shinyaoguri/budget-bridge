@@ -17,7 +17,7 @@ struct BoardView: View {
             HStack(alignment: .top, spacing: 10) {
                 ForEach(board.columns) { column in
                     if isFolded(column) {
-                        FoldedColumn(column: column) { store.setFolded(false, column: column.id) }
+                        FoldedColumn(column: column) { store.preferences.setFolded(false, column: column.id) }
                             .dropTarget {
                                 move($0, to: column)
                             } importDocuments: {
@@ -55,12 +55,14 @@ struct BoardView: View {
     }
 
     private func fold(_ column: Board.Column) {
-        store.setFolded(true, column: column.id)
+        store.preferences.setFolded(true, column: column.id)
         // 見えないものを、選んだままにしない
         store.selection.remove(column.cards.map(\.id))
     }
 
-    private func isFolded(_ column: Board.Column) -> Bool { store.foldedColumns.contains(column.id) }
+    private func isFolded(_ column: Board.Column) -> Bool {
+        store.preferences.foldedColumns.contains(column.id)
+    }
 }
 
 /// 予算が 1 つも無いときの案内
