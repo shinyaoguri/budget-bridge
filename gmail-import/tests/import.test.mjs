@@ -3,23 +3,22 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { World } from './fakes.mjs';
 
-const LABEL = '予算/科研費A';
-const QUEUE = '取り込み';
-const DONE = '取り込み/済み';
-const REVIEW = '取り込み/要確認';
-const MEMO = `Gmailラベル: ${LABEL}\n`;
+const PARENT = 'BudgetBridge';
+const LABEL = 'BudgetBridge/科研費A';
+const DONE = 'BudgetBridge/済み';
+const REVIEW = 'BudgetBridge/要確認';
 
 function worldWithStage() {
   const world = new World();
-  const stage = world.stage('2026年度/科研費A_120万円/10_(受信)', MEMO);
+  const stage = world.stage('2026年度/科研費A_120万円/10_(受信)');
   return { world, stage };
 }
 
 const caseNames = (stage) => stage.children().map((it) => it.name);
 
-test('添付を案件に入れ、合図だけを済みに替える', () => {
+test('添付を案件に入れ、予算のラベルだけを済みに替える', () => {
   const { world, stage } = worldWithStage();
-  const thread = world.thread([QUEUE, LABEL, '仕事'], [world.message({ files: ['領収書.pdf', '明細.pdf'] })]);
+  const thread = world.thread([LABEL, '仕事', '予算/科研費A'], [world.message({ files: ['領収書.pdf', '明細.pdf'] })]);
   world.run('importMail');
   assert.deepEqual(caseNames(stage), ['領収書']);
   const [folder] = stage.children();
@@ -27,56 +26,57 @@ test('添付を案件に入れ、合図だけを済みに替える', () => {
   assert.equal(
     folder.text('メモ.txt'),
     '受信日: 2026-12-23\n差出人: Acme <billing@example.com>\nメール: https://mail.google.com/mail/#all/t1\n');
-  assert.deepEqual(thread.labels(), [LABEL, DONE, '仕事'].sort());
+  assert.deepEqual(thread.labels(), [DONE, '仕事', '予算/科研費A'].sort());
 });
 
 test('1 通ごとに案件を分け、同じ名前には番号を足す', () => {
   const { world, stage } = worldWithStage();
-  world.thread([QUEUE, LABEL], [world.message(), world.message(), world.message({ files: [] })]);
+  world.thread([LABEL], [world.message(), world.message(), world.message({ files: [] })]);
   world.run('importMail');
   assert.deepEqual(caseNames(stage), ['領収書', '領収書 2']);
 });
 
-test('合図の無いメールには、予算のラベルがあっても触れない', () => {
+test('似た名前のほかのラベルには、触れない', () => {
   const { world, stage } = worldWithStage();
-  const thread = world.thread([LABEL], [world.message()]);
+  const labels = ['予算/科研費A', '科研費A', 'BudgetBridge2/科研費A', DONE].sort();
+  const thread = world.thread(labels, [world.message()]);
   world.run('importMail');
   assert.deepEqual(caseNames(stage), []);
-  assert.deepEqual(thread.labels(), [LABEL]);
+  assert.deepEqual(thread.labels(), labels);
 });
 
-test('合図を付け直すと、まだ入れていないメールだけを入れる', () => {
+test('ラベルを付け直すと、まだ入れていないメールだけを入れる', () => {
   const { world, stage } = worldWithStage();
-  const thread = world.thread([QUEUE, LABEL], [world.message()]);
+  const thread = world.thread([LABEL], [world.message()]);
   world.run('importMail');
   // 取り込んだ後に、人が整理した
   const [first] = stage.children();
   first.name = '2026-12-22_電球_500円';
   first.parent = world.stage('2026年度/科研費A_120万円/20_発注済');
   thread.messages.push(world.message({ subject: '追加の領収書' }));
-  thread.labelNames.add(QUEUE);
+  thread.labelNames.add(LABEL);
   world.run('importMail');
   assert.deepEqual(caseNames(stage), ['追加の領収書']);
   assert.equal(first.name, '2026-12-22_電球_500円');
-  assert.deepEqual(thread.labels(), [DONE, LABEL].sort());
+  assert.deepEqual(thread.labels(), [DONE]);
 });
 
 test('途中で失敗したら対象外の名前のまま残し、次の回に続きから入れる', () => {
   const { world, stage } = worldWithStage();
-  const thread = world.thread([QUEUE, LABEL], [world.message({ files: ['領収書.pdf', '明細.pdf'] })]);
+  const thread = world.thread([LABEL], [world.message({ files: ['領収書.pdf', '明細.pdf'] })]);
   world.failingWrites.add(2);
   world.run('importMail');
   assert.deepEqual(caseNames(stage), ['_取込中 m1']);
-  assert.deepEqual(thread.labels(), [QUEUE, LABEL].sort());
+  assert.deepEqual(thread.labels(), [LABEL]);
   world.run('importMail');
   assert.deepEqual(caseNames(stage), ['領収書']);
   assert.deepEqual(stage.children()[0].fileNames(), ['領収書.pdf', '明細.pdf', 'メモ.txt']);
-  assert.deepEqual(thread.labels(), [DONE, LABEL].sort());
+  assert.deepEqual(thread.labels(), [DONE]);
 });
 
 test('作りかけを捨てられていたら、作り直す', () => {
   const { world, stage } = worldWithStage();
-  world.thread([QUEUE, LABEL], [world.message()]);
+  world.thread([LABEL], [world.message()]);
   world.failingWrites.add(1);
   world.run('importMail');
   stage.children()[0].trashed = true;
@@ -86,46 +86,48 @@ test('作りかけを捨てられていたら、作り直す', () => {
 
 test('続けて失敗したら要確認にし、それ以上は試さない', () => {
   const { world } = worldWithStage();
-  const thread = world.thread([QUEUE, LABEL], [world.message()]);
+  const thread = world.thread([LABEL], [world.message()]);
   [1, 2, 3].forEach((it) => world.failingWrites.add(it));
   world.run('importMail');
   world.run('importMail');
-  assert.deepEqual(thread.labels(), [QUEUE, LABEL].sort());
+  assert.deepEqual(thread.labels(), [LABEL]);
   world.run('importMail');
-  assert.deepEqual(thread.labels(), [QUEUE, LABEL, REVIEW].sort());
+  assert.deepEqual(thread.labels(), [LABEL, REVIEW].sort());
   world.run('importMail');
   assert.equal(world.writes, 3);
   // 要確認を外すと、もう一度試す
   thread.labelNames.delete(REVIEW);
   world.run('importMail');
-  assert.deepEqual(thread.labels(), [DONE, LABEL].sort());
+  assert.deepEqual(thread.labels(), [DONE]);
 });
 
 test('1 通の失敗で、ほかのメールを止めない', () => {
   const { world, stage } = worldWithStage();
-  world.thread([QUEUE, LABEL], [world.message({ subject: '失敗' })]);
-  world.thread([QUEUE, LABEL], [world.message({ subject: '成功' })]);
+  world.thread([LABEL], [world.message({ subject: '失敗' })]);
+  world.thread([LABEL], [world.message({ subject: '成功' })]);
   world.failingWrites.add(1);
   world.run('importMail');
   assert.deepEqual(caseNames(stage), ['_取込中 m1', '成功']);
 });
 
 for (const [name, arrange] of Object.entries({
-  '対応する段階が無い': (world) => world.thread([QUEUE, '予算/知らない'], [world.message()]),
-  '予算のラベルが無い': (world) => world.thread([QUEUE], [world.message()]),
-  '対応する段階が 2 つある': (world) => {
-    world.stage('2026年度/科研費B_10万円/10_(受信)', 'Gmailラベル: 予算/科研費B');
-    return world.thread([QUEUE, LABEL, '予算/科研費B'], [world.message()]);
+  'ラベルと同じ名前の予算が無い': (world) => world.thread(['BudgetBridge/知らない'], [world.message()]),
+  '親のラベルだけの': (world) => world.thread([PARENT], [world.message()]),
+  '予算のラベルが 2 つある': (world) => {
+    world.stage('2026年度/科研費B_10万円/10_(受信)');
+    return world.thread([LABEL, 'BudgetBridge/科研費B'], [world.message()]);
   },
-  '添付が無い': (world) => world.thread([QUEUE, LABEL], [world.message({ files: [] })]),
+  '予算のラベルが 2 つあり、片方の予算が無い': (world) =>
+    world.thread([LABEL, 'BudgetBridge/改名前'], [world.message()]),
+  '同じ名前の予算が 2 つある': (world) => {
+    world.stage('2027年度/科研費A_100万円/10_(受信)');
+    return world.thread([LABEL], [world.message()]);
+  },
+  '添付が無い': (world) => world.thread([LABEL], [world.message({ files: [] })]),
   '添付のあるものが下書きとゴミ箱だけの': (world) =>
-    world.thread([QUEUE, LABEL], [world.message({ draft: true }), world.message({ trashed: true })]),
+    world.thread([LABEL], [world.message({ draft: true }), world.message({ trashed: true })]),
   '添付が電子署名だけの': (world) => world.thread(
-    [QUEUE, LABEL], [world.message({ files: [{ name: 'smime.p7s', type: 'application/pkcs7-signature' }] })]),
-  '同じラベルの段階が 2 つある': (world) => {
-    world.stage('2027年度/科研費A_100万円/10_(受信)', MEMO);
-    return world.thread([QUEUE, LABEL], [world.message()]);
-  },
+    [LABEL], [world.message({ files: [{ name: 'smime.p7s', type: 'application/pkcs7-signature' }] })]),
 })) {
   test(`${name}ときは、何も作らず要確認にする`, () => {
     const { world } = worldWithStage();
@@ -138,25 +140,76 @@ for (const [name, arrange] of Object.entries({
   });
 }
 
-test('メモの項目を、アプリと同じ規則で読む', () => {
-  const read = (memo) => {
-    const world = new World();
-    world.stage('科研費A_120万円/10_(受信)', memo);
-    return [...world.context.findStages(world.root).keys()];
-  };
-  assert.deepEqual(read('\uFEFF担当: 事務\r\nＧｍａｉｌラベル： 予算/A \r\nGmailラベル:予算/B'), ['予算/A', '予算/B']);
-  assert.deepEqual(read('担当: 事務\n\nGmailラベル: 予算/A'), []);
-  assert.deepEqual(read('Gmailラベル:'), []);
-  assert.deepEqual(read(undefined), []);
+const labelsFor = (...paths) => {
+  const world = new World();
+  paths.forEach((path) => world.stage(path));
+  return [...world.context.findInboxes(world.root).values()].map((it) => it.label);
+};
+
+test('番号・枝・かっこ・全角が違っても、受信の段階を見つける', () => {
+  for (const name of ['10_(受信)', '20_受信', '30a_受信', '４０＿（受信）', '10 受信']) {
+    assert.deepEqual(labelsFor(`科研費A_120万円/${name}`), [LABEL], name);
+  }
+  for (const name of ['受信', '10_受信済み', '10_(受信)(仮)', '10月受信', '100_受信']) {
+    assert.deepEqual(labelsFor(`科研費A_120万円/${name}`), [], name);
+  }
 });
 
-test('流れの中の段階まで探し、対象外と案件の中は探さない', () => {
+test('流れの中の段階も予算の名前にし、対象外と段階の中は探さない', () => {
+  assert.deepEqual(labelsFor(
+    '2026年度/科研費A_120万円/出張/10_(受信)',
+    '_控え/科研費C_120万円/10_(受信)',
+    '科研費B_10万円/20_発注済/10_(受信)',
+    '2026年度/金額なし/10_(受信)',
+    '10月分/科研費D_1万円/10_(受信)',
+    'a/b/c/深い_1万円/10_(受信)',
+  ), [LABEL, 'BudgetBridge/金額なし', 'BudgetBridge/科研費D']);
+});
+
+test('予算の名前の `/` で入れ子にせず、印と同じ名前の予算は使わない', () => {
   const world = new World();
-  world.stage('2026年度/科研費A_120万円/出張/10_(受信)', 'Gmailラベル: 予算/出張');
-  world.stage('_控え/科研費A_120万円/10_(受信)', 'Gmailラベル: 予算/控え');
-  world.stage('科研費B_10万円/20_発注済/10_案件', 'Gmailラベル: 予算/案件');
-  world.stage('科研費B_10万円', 'Gmailラベル: 予算/B');
-  assert.deepEqual([...world.context.findStages(world.root).keys()], ['予算/出張']);
+  const budget = world.folder('A/B_1万円', world.root);
+  world.folder('10_(受信)', budget);
+  world.stage('済み_1万円/10_(受信)');
+  assert.deepEqual([...world.context.findInboxes(world.root).values()].map((it) => it.label), ['BudgetBridge/A／B']);
+});
+
+test('予算の名前から金額を除く (アプリでの読まれ方は GmailImportNameTests)', () => {
+  const world = new World();
+  const samples = JSON.parse(readFileSync(new URL('budgets.json', import.meta.url), 'utf8'));
+  for (const { folder, name, hasAmount } of samples) {
+    assert.deepEqual({ ...world.context.budgetName(folder) }, { name, hasAmount }, folder);
+  }
+});
+
+test('受信のある予算のラベルを作り、使わなくなったものも消さない', () => {
+  const { world, stage } = worldWithStage();
+  world.stage('2026年度/科研費B_10万円/10_発注済');
+  world.run('setup');
+  assert.deepEqual([...world.labels.keys()].sort(), [PARENT, LABEL, DONE, REVIEW].sort());
+  stage.parent.name = '科研費C_120万円';
+  world.run('setup');
+  assert.deepEqual([...world.labels.keys()].sort(), [PARENT, LABEL, 'BudgetBridge/科研費C', DONE, REVIEW].sort());
+});
+
+test('全角と半角だけが違うラベルを、2 つ作らない', () => {
+  const world = new World();
+  world.stage('科研費（直接）_10万円/10_(受信)');
+  world.label('BudgetBridge/科研費(直接)');
+  world.run('setup');
+  assert.ok(!world.labels.has('BudgetBridge/科研費（直接）'));
+});
+
+test('メールが無くても、1 時間ごとに新しい予算のラベルを作る', () => {
+  const { world } = worldWithStage();
+  world.run('importMail');
+  assert.ok(world.labels.has(LABEL));
+  world.stage('2026年度/科研費B_10万円/10_(受信)');
+  world.run('importMail');
+  assert.ok(!world.labels.has('BudgetBridge/科研費B'));
+  world.properties.set('syncedAt', String(Date.now() - 60 * 60 * 1000));
+  world.run('importMail');
+  assert.ok(world.labels.has('BudgetBridge/科研費B'));
 });
 
 test('添付の名前を重ねず、メモとも取り違えない', () => {
@@ -171,7 +224,7 @@ test('長い件名を、文字の途中で切らない', () => {
   assert.equal(world.context.caseTitle('😀'.repeat(80)), '😀'.repeat(60));
 });
 
-test('件名を案件の名前にする (アプリでの読まれ方は GmailImportTitleTests)', () => {
+test('件名を案件の名前にする (アプリでの読まれ方は GmailImportNameTests)', () => {
   const world = new World();
   const samples = JSON.parse(readFileSync(new URL('titles.json', import.meta.url), 'utf8'));
   for (const { subject, title } of samples) assert.equal(world.context.caseTitle(subject), title);
@@ -179,26 +232,29 @@ test('件名を案件の名前にする (アプリでの読まれ方は GmailImp
 
 test('確かめるだけのときは、何も変えない', () => {
   const { world } = worldWithStage();
-  const thread = world.thread([QUEUE, LABEL], [world.message()]);
-  world.thread([QUEUE, '予算/知らない'], [world.message({ subject: '不明' })]);
+  const thread = world.thread([LABEL], [world.message()]);
+  world.thread(['BudgetBridge/知らない'], [world.message({ subject: '不明' })]);
   const folders = world.folders.size;
   const properties = new Map(world.properties);
   world.run('preview');
   assert.equal(world.folders.size, folders);
   assert.equal(world.writes, 0);
   assert.deepEqual(world.properties, properties);
-  assert.deepEqual(thread.labels(), [QUEUE, LABEL].sort());
-  assert.ok(world.logs.includes('取り込む: 領収書 → 科研費A_120万円/10_(受信) (領収書.pdf)'));
+  assert.deepEqual(thread.labels(), [LABEL]);
+  assert.ok(world.logs.includes('入れる: 領収書 → 科研費A_120万円/10_(受信) (領収書.pdf)'));
   assert.ok(world.logs.some((it) => it.startsWith('要確認: 不明')));
 });
 
 test('メールが無いか、前の回が動いていれば、フォルダを探さない', () => {
   const { world } = worldWithStage();
+  world.run('setup');
+  const { walks } = world;
   world.run('importMail');
-  world.thread([QUEUE, LABEL], [world.message()]);
+  assert.equal(world.walks, walks);
+  world.thread([LABEL], [world.message()]);
   world.isLocked = true;
   world.run('importMail');
-  assert.equal(world.walks, 0);
+  assert.equal(world.walks, walks);
 });
 
 test('準備を 2 回しても、定期実行は 1 つ', () => {

@@ -1,0 +1,19 @@
+[
+  { "folder": "科研費A_120万円", "name": "科研費A", "hasAmount": true },
+  { "folder": "科研費（直接経費）_1234567円", "name": "科研費（直接経費）", "hasAmount": true },
+  { "folder": "科研費A＿１２０万円", "name": "科研費A", "hasAmount": true },
+  { "folder": "科研費A 1,200,000円", "name": "科研費A", "hasAmount": true },
+  { "folder": "科研費A_¥1200000", "name": "科研費A", "hasAmount": true },
+  { "folder": "科研費A_1.5万円", "name": "科研費A", "hasAmount": true },
+  { "folder": "科研費A_約100万円", "name": "科研費A", "hasAmount": true },
+  { "folder": "科研費A_100万円+5000円", "name": "科研費A", "hasAmount": true },
+  { "folder": "共同_研究_50万円", "name": "共同_研究", "hasAmount": true },
+  { "folder": "科研費A", "name": "科研費A", "hasAmount": false },
+  { "folder": "科研費A_1200000", "name": "科研費A_1200000", "hasAmount": false },
+  { "folder": "科研費A_1.5円", "name": "科研費A_1.5円", "hasAmount": false },
+  { "folder": "科研費A_5.0円", "name": "科研費A", "hasAmount": true },
+  { "folder": "科研費A_1.23456万円", "name": "科研費A_1.23456万円", "hasAmount": false },
+  { "folder": "科研費A_12,34円", "name": "科研費A_12,34円", "hasAmount": false },
+  { "folder": "2026年度", "name": "2026年度", "hasAmount": false },
+  { "folder": "120万円", "name": "120万円", "hasAmount": false }
+]
