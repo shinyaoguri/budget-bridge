@@ -11,6 +11,8 @@ public struct Ledger: Hashable, Sendable {
     public var unread: [FolderPath] = []
     /// 形式の番号。読めていなければ、残額はすべて不完全
     public var format = LedgerFormat.supported
+    /// 予算のフォルダにある `メモ.txt`。置いていない予算は入れない。残額には使わない
+    public var budgetMemos: [FolderPath: BudgetMemo] = [:]
 
     /// 何も見つかっていない状態
     public init() {}

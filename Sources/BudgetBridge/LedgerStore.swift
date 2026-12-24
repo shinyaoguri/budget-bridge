@@ -215,7 +215,8 @@ final class LedgerStore {
             var hasUnread = found.format == .unread
             if follow(found.format) {
                 let ledger = read(found)
-                hasUnread = hasUnread || !ledger.unread.isEmpty
+                hasUnread =
+                    hasUnread || !ledger.unread.isEmpty || ledger.budgetMemos.values.contains(.unread)
                 // 前に見えていた場所が一瞬「未取得」に戻らないよう、取得を待てるときは待つ
                 let known = Set(self.ledger?.unread ?? [])
                 if self.ledger == nil || isFetching || !unshownChanges.isEmpty
@@ -267,6 +268,7 @@ final class LedgerStore {
     private func read(_ found: FolderScan) -> Ledger {
         var ledger = Ledger.read(root: found.root)
         ledger.format = format
+        ledger.budgetMemos = found.budgetMemos
         return ledger
     }
 
@@ -275,6 +277,8 @@ final class LedgerStore {
         lastRead = .now
         followEdit(in: ledger, identifiers: scan.identifiers)
         let renames = unshownChanges.flatMap(\.renames)
+        var ledger = ledger
+        ledger.keepMemos(from: self.ledger, renames: renames)
         // 作ったものが隠れたままだと、作れなかったように見える
         if let created = ledger.cards.first(where: { $0.id == createdCase }) {
             endSearch()

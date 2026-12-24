@@ -9,15 +9,18 @@ public struct FolderScan: Sendable {
     /// ディスク上での番号。名前や場所が変わっても同じなので、ほかで改名されたフォルダを追える
     public let identifiers: [FolderPath: UInt64]
     public let format: LedgerFormat
+    /// 予算のフォルダにある `メモ.txt`。置いていない予算は入れない
+    public let budgetMemos: [FolderPath: BudgetMemo]
 
     public init(
         root: FolderNode, urls: [FolderPath: URL], identifiers: [FolderPath: UInt64] = [:],
-        format: LedgerFormat = .supported
+        format: LedgerFormat = .supported, budgetMemos: [FolderPath: BudgetMemo] = [:]
     ) {
         self.root = root
         self.urls = urls
         self.identifiers = identifiers
         self.format = format
+        self.budgetMemos = budgetMemos
     }
 }
 
@@ -34,7 +37,7 @@ public struct CaseFile: Hashable, Sendable, Identifiable {
 
 /// フォルダを読むだけで、変更はしない。終わるまで戻らないので、画面のスレッドから呼ばない。
 public enum FolderScanner {
-    /// ルートから予算・段階・案件の名前までを読む。
+    /// ルートから予算・段階・案件の名前までと、予算のフォルダのメモを読む。
     ///
     /// 案件の中は読まない。Google Drive では、中を見るだけで取得が起きることがあるため。
     ///
@@ -45,11 +48,28 @@ public enum FolderScanner {
         try withFetching(fetching) {
             var reader = TreeReader()
             let children = try reader.children(of: root, at: FolderPath())
+            let tree = FolderNode.folder(displayName(of: root), children)
             return FolderScan(
-                root: .folder(displayName(of: root), children),
+                root: tree,
                 urls: reader.urls.merging([FolderPath(): root]) { found, _ in found },
-                identifiers: reader.identifiers, format: format(of: root))
+                identifiers: reader.identifiers, format: format(of: root),
+                budgetMemos: budgetMemos(in: tree, urls: reader.urls))
         }
+    }
+
+    private static func budgetMemos(in tree: FolderNode, urls: [FolderPath: URL]) -> [FolderPath: BudgetMemo]
+    {
+        var memos: [FolderPath: BudgetMemo] = [:]
+        for budget in Ledger.read(root: tree).budgets {
+            guard let file = urls[FolderPath(budget.path.components + [Memo.fileName])] else { continue }
+            switch try? textFile(at: file) {
+            case .missing: break
+            case .text(let text): memos[budget.path] = .text(text)
+            case .unsupported: memos[budget.path] = .unsupported
+            case nil: memos[budget.path] = .unread
+            }
+        }
+        return memos
     }
 
     private static func format(of root: URL) -> LedgerFormat {

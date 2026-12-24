@@ -64,6 +64,35 @@ private final class FakeFolder: Sendable {
         }
     }
 
+    @Test("予算のメモが手元に無くても残額を先に出し、取得できたら期間を出す。また読めなくなっても、前の期間を残す")
+    func fetchesBudgetMemo() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let path = FolderPath(["科研費A_10万円"])
+        let defaults = try #require(UserDefaults(suiteName: "LedgerStoreTests-\(UUID().uuidString)"))
+        let tree = Self.tree("電球")
+        let store = LedgerStore(defaults: defaults) { _, fetching in
+            if fetching { gate.wait() }
+            return FolderScan(
+                root: tree, urls: [:],
+                budgetMemos: [path: fetching ? .text("開始: 2026-04-01\n終了: 2027-01-31") : .unread])
+        }
+        let schedule = { try #require(store.ledger).schedule(of: try #require(store.ledger?.budgets.first)) }
+        let choosing = Task { await store.choose(Self.url) }
+        try await wait { store.ledger != nil }
+        #expect(store.ledger.flatMap { $0.balance(of: $0.budgets[0]) }?.remaining == 99_500)
+        #expect(try schedule().problem == .unread)
+
+        gate.signal()
+        await choosing.value
+        #expect(try schedule().span?.end.text == "2027-01-31")
+
+        let refreshing = Task { await store.refresh() }
+        try await wait { store.isFetching }
+        #expect(try schedule().span?.end.text == "2027-01-31")
+        gate.signal()
+        await refreshing.value
+    }
+
     @Test("選んだルートを、次に起動したときも開く")
     func remembersRoot() async throws {
         let (store, defaults) = try store(FakeFolder(local: [Self.tree("電球")]))

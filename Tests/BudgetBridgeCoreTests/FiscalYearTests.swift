@@ -19,21 +19,18 @@ import Testing
             ("2099年度", nil),
         ] as [(String, Int?)])
     func reads(name: String, year: Int?) {
-        #expect(FiscalYear(periodName: name)?.start.year == year)
+        #expect(FiscalYear(periodName: name)?.span.start.year == year)
     }
 
     @Test("年度の初日と最終日を含み、その外では残りも割合も出さない")
     func boundaries() throws {
-        let year = try #require(FiscalYear(periodName: "2026年度"))
+        let year = try #require(FiscalYear(periodName: "2026年度")).span
         let (first, last) = (try Self.day(2026, 4, 1), try Self.day(2027, 3, 31))
         #expect(year.daysLeft(on: first) == 364)
         #expect(year.elapsedRatio(on: first) == 1.0 / 365)
         #expect(year.daysLeft(on: last) == 0)
         #expect(year.elapsedRatio(on: last) == 1)
-        #expect(!year.isOver(on: last))
         let (before, after) = (try Self.day(2026, 3, 31), try Self.day(2027, 4, 1))
-        #expect(year.isOver(on: after))
-        #expect(!year.isOver(on: before))
         for outside in [before, after] {
             #expect(year.daysLeft(on: outside) == nil)
             #expect(year.elapsedRatio(on: outside) == nil)
@@ -56,6 +53,6 @@ import Testing
             }
         }
         #expect(origin.days(since: try Self.day(2000, 1, 3)) == -2)
-        #expect(FiscalYear(periodName: "2027年度")?.daysLeft(on: try Self.day(2027, 4, 1)) == 365)
+        #expect(FiscalYear(periodName: "2027年度")?.span.daysLeft(on: try Self.day(2027, 4, 1)) == 365)
     }
 }

@@ -66,6 +66,33 @@ import Testing
         #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == true)
     }
 
+    @Test("予算のフォルダのメモを読む。案件やまとまりのメモは読まない", arguments: [true, false])
+    func budgetMemos(fetching: Bool) throws {
+        let write = { (path: String, data: Data) in try data.write(to: self.root.appending(path: path)) }
+        for name in ["あり_1円", "無し_1円", "読めない_1円", "権限なし_1円"] {
+            try folder("2026年度/\(name)/20_発注済/電球_500円")
+            try folder("2026年度/\(name)/80_完了")
+        }
+        try write("2026年度/メモ.txt", Data("まとまり".utf8))
+        try write("2026年度/あり_1円/メモ.txt", Data("終了: 2027-01-31".utf8))
+        try write("2026年度/無し_1円/20_発注済/電球_500円/メモ.txt", Data("案件".utf8))
+        try write("2026年度/読めない_1円/メモ.txt", Data([0x8F, 0x49, 0x97, 0xB9]))
+        try write("2026年度/権限なし_1円/メモ.txt", Data("終了: 2027-01-31".utf8))
+        let locked = root.appending(path: "2026年度/権限なし_1円/メモ.txt")
+        try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+
+        let scan = try FolderScanner.scan(root, fetching: fetching)
+        #expect(
+            scan.budgetMemos == [
+                FolderPath(["2026年度", "あり_1円"]): .text("終了: 2027-01-31"),
+                FolderPath(["2026年度", "読めない_1円"]): .unsupported,
+                FolderPath(["2026年度", "権限なし_1円"]): .unread,
+            ])
+        // 残額には関わらない
+        let ledger = Ledger.read(root: scan.root)
+        #expect(ledger.budgets.allSatisfy { ledger.balance(of: $0)?.isIncomplete == false })
+    }
+
     @Test("ルートを読めなければ、空の結果ではなくエラーになる")
     func missingRoot() {
         #expect(throws: (any Error).self) {
