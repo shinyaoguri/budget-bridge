@@ -102,7 +102,7 @@ import Testing
 
         let scan = try FolderScanner.scan(root, fetching: true)
         let (results, cases) = await MeasureDocuments.measure(
-            Ledger.read(root: scan.root).cards, in: scan.urls, usesModel: false)
+            scan.ledger.cards, in: scan.urls, usesModel: false)
         #expect(results.count == 2)
         let read = try #require(results.first { $0.source == .embedded })
         #expect(read.amount == .first)

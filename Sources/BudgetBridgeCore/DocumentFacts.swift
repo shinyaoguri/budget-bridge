@@ -133,12 +133,13 @@ public struct DocumentFacts: Hashable, Sendable {
 
     // MARK: 金額
 
+    /// 文字認識では `¥` が `\` になることがある
+    nonisolated(unsafe) private static let yenPattern =
+        /(?:[¥\\]|JPY) ?(?<a>[0-9]{1,3}(?:, ?[0-9]{3})+|[0-9]+)|(?<b>[0-9]{1,3}(?:, ?[0-9]{3})+|[0-9]+) ?(?:円|JPY)|(?<c>[0-9]{1,3}(?:,[0-9]{3})+)(?![0-9]|[.,][0-9])/
+
     /// - Parameter allowsBare: `12,800` のような、単位の無い数も読むか
     private static func yen(in line: String, allowsBare: Bool) -> [Found<Int>] {
-        // 文字認識では `¥` が `\` になることがある
-        let pattern =
-            /(?:[¥\\]|JPY) ?(?<a>[0-9]{1,3}(?:, ?[0-9]{3})+|[0-9]+)|(?<b>[0-9]{1,3}(?:, ?[0-9]{3})+|[0-9]+) ?(?:円|JPY)|(?<c>[0-9]{1,3}(?:,[0-9]{3})+)(?![0-9]|[.,][0-9])/
-        return line.matches(of: pattern).compactMap { match in
+        return line.matches(of: yenPattern).compactMap { match in
             guard !isNegative(at: match.range, in: line),
                 let digits = match.output.a ?? match.output.b ?? (allowsBare ? match.output.c : nil),
                 let value = Int(digits.filter(\.isDigit)), value > 0
@@ -147,13 +148,14 @@ public struct DocumentFacts: Hashable, Sendable {
         }
     }
 
+    // 通貨は ForeignAmount が読めるもの。`TEL 120 USD` の `TEL` を通貨の位置に取らないよう、列挙する
+    nonisolated(unsafe) private static let marked =
+        /(?<mark>US\$|[$€£]|USD|EUR|GBP|AUD|CAD|CHF|CNY|HKD|KRW|SGD|TWD) ?(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?)(?![0-9]|[.,][0-9])/
+    nonisolated(unsafe) private static let followed =
+        /(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?) ?(?<unit>USD|EUR|GBP|AUD|CAD|CHF|CNY|HKD|KRW|SGD|TWD|ドル|ユーロ|ポンド)(?![A-Za-z])/
+
     /// `$120` `US$120` `120.50 USD` `USD 120` を読む。`HK$` のような、米ドルではない `$` は読まない
     private static func foreign(in line: String) -> [Found<ForeignAmount>] {
-        // 通貨は ForeignAmount が読めるもの。`TEL 120 USD` の `TEL` を通貨の位置に取らないよう、列挙する
-        let marked =
-            /(?<mark>US\$|[$€£]|USD|EUR|GBP|AUD|CAD|CHF|CNY|HKD|KRW|SGD|TWD) ?(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?)(?![0-9]|[.,][0-9])/
-        let followed =
-            /(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?) ?(?<unit>USD|EUR|GBP|AUD|CAD|CHF|CNY|HKD|KRW|SGD|TWD|ドル|ユーロ|ポンド)(?![A-Za-z])/
         var found: [Found<ForeignAmount>] = []
         func add(_ text: String, at range: Range<String.Index>) {
             guard !isNegative(at: range, in: line), let value = ForeignAmount(text: text), value.value > 0,
@@ -210,6 +212,15 @@ public struct DocumentFacts: Hashable, Sendable {
 
     // MARK: 日付
 
+    nonisolated(unsafe) private static let yearFirst =
+        /(20[0-9]{2}) ?[年\/.\-] ?([0-9]{1,2}) ?[月\/.\-] ?([0-9]{1,2})(?![0-9])/
+    nonisolated(unsafe) private static let japaneseYear =
+        /(?:令和|R) ?([0-9]{1,2}|元) ?[年\/.\-] ?([0-9]{1,2}) ?[月\/.\-] ?([0-9]{1,2})(?![0-9])/
+    /// `Dec 22, 2026`
+    nonisolated(unsafe) private static let monthFirst = /([A-Za-z]{3,9})\.? ([0-9]{1,2}),? (20[0-9]{2})/
+    /// `22 Dec 2026`
+    nonisolated(unsafe) private static let dayFirst = /([0-9]{1,2}) ([A-Za-z]{3,9})\.?,? (20[0-9]{2})/
+
     private static func dates(in line: String) -> [Found<CalendarDate>] {
         var found: [Found<CalendarDate>] = []
         func add(_ year: Int?, _ month: Int?, _ day: Int?, at range: Range<String.Index>) {
@@ -218,21 +229,17 @@ public struct DocumentFacts: Hashable, Sendable {
             else { return }
             found.append(Found(value: date, range: range))
         }
-        for match in line.matches(
-            of: /(20[0-9]{2}) ?[年\/.\-] ?([0-9]{1,2}) ?[月\/.\-] ?([0-9]{1,2})(?![0-9])/)
-        {
+        for match in line.matches(of: yearFirst) {
             add(Int(match.1), Int(match.2), Int(match.3), at: match.range)
         }
-        for match in line.matches(
-            of: /(?:令和|R) ?([0-9]{1,2}|元) ?[年\/.\-] ?([0-9]{1,2}) ?[月\/.\-] ?([0-9]{1,2})(?![0-9])/)
-        {
+        for match in line.matches(of: japaneseYear) {
             let year = match.1 == "元" ? 1 : Int(match.1)
             add(year.map { $0 + 2018 }, Int(match.2), Int(match.3), at: match.range)
         }
-        for match in line.matches(of: /([A-Za-z]{3,9})\.? ([0-9]{1,2}),? (20[0-9]{2})/) {
+        for match in line.matches(of: monthFirst) {
             add(Int(match.3), month(match.1), Int(match.2), at: match.range)
         }
-        for match in line.matches(of: /([0-9]{1,2}) ([A-Za-z]{3,9})\.?,? (20[0-9]{2})/) {
+        for match in line.matches(of: dayFirst) {
             add(Int(match.3), month(match.2), Int(match.1), at: match.range)
         }
         return found.sorted { $0.range.lowerBound < $1.range.lowerBound }

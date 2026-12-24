@@ -191,11 +191,14 @@ extension BudgetSchedule {
 private enum DateLike {
     static func matches(_ text: String) -> Bool { CalendarDate.read(text) != .notDate || isMistyped(text) }
 
+    nonisolated(unsafe) private static let withYear = /[0-9]{4}[\/年][0-9]{1,2}[\/月][0-9]{1,2}日?/
+    nonisolated(unsafe) private static let withoutYear = /[0-9]{1,2}月[0-9]{1,2}日/
+
     /// `2026/12/18` `2026年12月18日` `12月18日`。`12-18` や `1/2` は、番号や比率と区別できないので入れない
     static func isMistyped(_ text: String) -> Bool {
         let text = NameText.canonical(text)
-        return text.wholeMatch(of: /[0-9]{4}[\/年][0-9]{1,2}[\/月][0-9]{1,2}日?/) != nil
-            || text.wholeMatch(of: /[0-9]{1,2}月[0-9]{1,2}日/) != nil
+        return text.wholeMatch(of: withYear) != nil
+            || text.wholeMatch(of: withoutYear) != nil
     }
 
     /// `終了 2027-01-31` `終了日: 2027-01-31` のように、項目の名前と日付だけの行か

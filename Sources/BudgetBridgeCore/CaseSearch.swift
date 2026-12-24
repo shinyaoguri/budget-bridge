@@ -42,12 +42,15 @@ public struct CaseQuery: Hashable, Sendable {
         let month: Int
         var day: Int?
 
+        nonisolated(unsafe) private static let withYear = /([0-9]{4})[-\/]([0-9]{1,2})(?:[-\/]([0-9]{1,2}))?/
+        nonisolated(unsafe) private static let withoutYear = /([0-9]{1,2})[-\/]([0-9]{1,2})/
+
         init?(_ word: String) {
-            if let match = word.wholeMatch(of: /([0-9]{4})[-\/]([0-9]{1,2})(?:[-\/]([0-9]{1,2}))?/),
+            if let match = word.wholeMatch(of: Self.withYear),
                 let year = Int(match.1), let month = Int(match.2)
             {
                 (self.year, self.month, day) = (year, month, match.3.flatMap { Int($0) })
-            } else if let match = word.wholeMatch(of: /([0-9]{1,2})[-\/]([0-9]{1,2})/),
+            } else if let match = word.wholeMatch(of: Self.withoutYear),
                 let month = Int(match.1), let day = Int(match.2)
             {
                 (self.month, self.day) = (month, day)

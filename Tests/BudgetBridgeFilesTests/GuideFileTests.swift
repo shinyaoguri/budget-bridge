@@ -17,7 +17,9 @@ import Testing
 
     deinit { try? FileManager.default.removeItem(at: root) }
 
-    private func format() throws -> LedgerFormat { try FolderScanner.scan(root, fetching: false).format }
+    private func format() throws -> LedgerFormat {
+        try FolderScanner.scan(root, fetching: false).ledger.format
+    }
 
     private func discard(_ guide: RootGuide = .people) throws {
         try FolderWriter.discardGuide(guide, from: root) { try FileManager.default.removeItem(at: $0) }
