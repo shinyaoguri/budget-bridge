@@ -617,8 +617,10 @@ struct FolderChange: Sendable {
     var documents: [SourceDocument] = []
     /// 予算を作るときに、中に入れるフォルダ
     var contents: [NewFolder] = []
-    /// 予算を作るときに、形式の番号を書いた案内も置くルート
+    /// 予算を作るときに、案内も置くルート
     var guideRoot: URL?
+    /// ルートに無ければ置く案内。置いた後は、実際に置いたものだけにする
+    var guides: [RootGuide] = []
     /// 予算か段階を変えるときに、順に行うこと
     var steps: [FolderStep] = []
     /// `steps` で名前が変わるフォルダ
@@ -628,7 +630,7 @@ struct FolderChange: Sendable {
         FolderChange(
             operation: operation.reversed, source: destination, destination: source, from: to, to: from,
             memo: memo, documents: documents, contents: contents, guideRoot: guideRoot,
-            steps: steps.reversed().map(\.reversed), stepRenames: stepRenames.reversedRenames)
+            guides: guides, steps: steps.reversed().map(\.reversed), stepRenames: stepRenames.reversedRenames)
     }
 
     /// 場所の変わるフォルダ
@@ -705,7 +707,9 @@ extension LedgerStore {
         let isDone = await run(
             FolderChange(
                 operation: .createBudget, source: folder, destination: folder, from: path, to: path,
-                memo: memo, contents: contents, guideRoot: ledger.budgets.isEmpty ? root : nil))
+                memo: memo, contents: contents, guideRoot: root,
+                // 番号を付ける前からあるフォルダには、番号を書き足さない
+                guides: ledger.budgets.isEmpty ? [.people, .agents] : [.agents]))
         return isDone ? plan.budget : nil
     }
 
@@ -1026,14 +1030,20 @@ extension LedgerStore {
             case .createBudget:
                 try FolderWriter.create(
                     change.destination, containing: change.contents, memo: change.memo)
-                // 無くても 1 とみなすので、置けなくても予算の作成は止めない
-                if let root = change.guideRoot, (try? FolderWriter.addGuide(to: root)) != true {
-                    change.guideRoot = nil
+                // 案内が無くても使えるので、置けなくても予算の作成は止めない
+                if let root = change.guideRoot {
+                    change.guides = change.guides.filter {
+                        (try? FolderWriter.addGuide($0, to: root)) == true
+                    }
                 }
             case .discardBudget:
                 try FolderWriter.discard(
                     change.source, containing: change.contents, memo: change.memo, trash: trash)
-                if let root = change.guideRoot { try? FolderWriter.discardGuide(from: root, trash: trash) }
+                if let root = change.guideRoot {
+                    for guide in change.guides {
+                        try? FolderWriter.discardGuide(guide, from: root, trash: trash)
+                    }
+                }
             case .deleteBudget:
                 try FolderWriter.discardWithContents(change.source, trash: trash)
             case .addDocument:

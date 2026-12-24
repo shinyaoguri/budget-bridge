@@ -58,6 +58,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 名前の読み方を変えて、前の版のアプリが残額を違って出すか、書き込んで壊すようになるときは、`LedgerFormat.current` を上げる。メモの項目を足すだけなら上げない。上げても、前の番号のフォルダはその番号の規則のまま読み書きできるようにし、黙って移行しない ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md) の「互換性」)
 - `Tests/Samples/` は前の版のフォルダと設定の見本。`CompatibilityTests` が落ちたら、見本ではなくアプリを直す。読み方を足したら、見本も新しいファイルで足す。リリースに入った見本を変えると `./scripts/check-samples.sh` が落とす ([ADR 0098](docs/decisions/0098-frozen-samples.md))
 - フォルダの変更は `LedgerStore.finish` を通す。知らない形式のフォルダを変えないための確認が、ここにある。メモの保存は別の道なので、同じ確認を `saveMemo` にも置いている
+- ルートに置く AI 向けの案内は `RootGuide.agents`。このリポジトリの `AGENTS.md` とは別のもの。文章を変えたら、規則を知らない AI に頼んで効くことを確かめる ([ADR 0149](docs/decisions/0149-guide-for-agents.md))
 - 案件の名前は `CaseName.standardFolderName` だけで作る。別の意味に読まれる形や隠しフォルダになる形を、ここで断っている
 - フォルダの読み取りと変更は、Google Drive の取得を待って長く止まることがある。画面のスレッドからも、Swift の並行処理のスレッドからも直接呼ばない
 - `.github/ISSUE_TEMPLATE/bug.yml` の名前と、欄の id `diagnostics` を変えない。配ったアプリが、この 2 つを URL に入れて開く

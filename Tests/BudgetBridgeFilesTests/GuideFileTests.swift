@@ -19,14 +19,14 @@ import Testing
 
     private func format() throws -> LedgerFormat { try FolderScanner.scan(root, fetching: false).format }
 
-    private func discard() throws {
-        try FolderWriter.discardGuide(from: root) { try FileManager.default.removeItem(at: $0) }
+    private func discard(_ guide: RootGuide = .people) throws {
+        try FolderWriter.discardGuide(guide, from: root) { try FileManager.default.removeItem(at: $0) }
     }
 
     @Test("無ければ置き、置いたままなら取り除ける")
     func addAndDiscard() throws {
         #expect(try format() == .supported)
-        #expect(try FolderWriter.addGuide(to: root))
+        #expect(try FolderWriter.addGuide(.people, to: root))
         #expect(try String(contentsOf: file, encoding: .utf8).hasPrefix("形式: 1\n"))
         #expect(try format() == .supported)
         try discard()
@@ -37,9 +37,25 @@ import Testing
     func keepsOthers() throws {
         let data = Data("研究室の決まり\n".utf8)
         try data.write(to: file)
-        #expect(try !FolderWriter.addGuide(to: root))
+        #expect(try !FolderWriter.addGuide(.people, to: root))
         try discard()
         #expect(try Data(contentsOf: file) == data)
+    }
+
+    @Test("AI 向けの案内も、無いときだけ置き、書き換えられていれば取り除かない")
+    func agents() throws {
+        let agents = root.appending(path: "AGENTS.md")
+        #expect(try FolderWriter.addGuide(.agents, to: root))
+        #expect(try String(contentsOf: agents, encoding: .utf8) == RootGuide.agents.text)
+        #expect(!manager.fileExists(atPath: file.path))
+        try discard(.agents)
+        #expect(!manager.fileExists(atPath: agents.path))
+
+        let data = Data("# 研究室の決まり\n".utf8)
+        try data.write(to: agents)
+        #expect(try !FolderWriter.addGuide(.agents, to: root))
+        try discard(.agents)
+        #expect(try Data(contentsOf: agents) == data)
     }
 
     @Test("新しい番号と、読み取れないものを見分ける")
