@@ -4,8 +4,8 @@ import Foundation
 public struct CaseDraft: Hashable, Sendable {
     public var date = ""
     public var title = ""
+    /// 円の金額。名前に `約` が付いていれば、`約12800円` のまま持つ
     public var amount = ""
-    public var isApproximate = false
     public var foreignAmount = ""
     /// 空白で区切る。`#` は付けても付けなくてもよい
     public var labels = ""
@@ -71,8 +71,7 @@ public struct CaseDraft: Hashable, Sendable {
     public mutating func choose(_ choice: ForeignAmount) { foreignAmount = choice.text }
 
     private mutating func set(_ value: Amount) {
-        amount = Amount(parts: value.parts)?.text ?? ""
-        isApproximate = value.isApproximate
+        amount = value.text
     }
 
     public var labelList: [String] {
@@ -100,6 +99,9 @@ public struct CaseDraft: Hashable, Sendable {
     /// 円の合計。読めなければ `nil`
     public var yen: Int? { (try? readAmount())?.yen }
 
+    /// 金額に `約` が付いているか
+    public var isApproximate: Bool { (try? readAmount())?.isApproximate == true }
+
     private func readDate() throws(CaseDraftProblem) -> CalendarDate? {
         guard !Self.isBlank(date) else { return nil }
         // 日付の欄なので、ほかの意味に取り違えるおそれは無い
@@ -116,7 +118,7 @@ public struct CaseDraft: Hashable, Sendable {
             return nil
         }
         guard let read = Self.readAmount(amount) else { throw .unreadableAmount }
-        return Amount(parts: read.parts, isApproximate: read.isApproximate || isApproximate)
+        return read
     }
 
     private func readForeignAmount() throws(CaseDraftProblem) -> ForeignAmount? {

@@ -79,8 +79,8 @@ public struct DocumentProposal: Hashable, Sendable {
         if date.map({ $0.text == draft.date }) ?? dates.contains(where: { $0.date.text == draft.date }) {
             rest.dates = []
         }
-        // 見積書の `約` は、すでに確定している金額との違いに数えない
-        if let amount, amount.yen == draft.yen, amount.isApproximate || !draft.isApproximate {
+        // 同じ額でも、名前に `約` が残っていれば並べる。選ぶと外れる
+        if let amount, amount.yen == draft.yen, !draft.isApproximate {
             rest.amounts = []
         }
         if foreignAmount.map({ $0.text == draft.foreignAmount })
@@ -110,9 +110,9 @@ public struct DocumentProposal: Hashable, Sendable {
         return order.flatMap { wanted in items.filter { kind($0) == wanted } }
     }
 
-    /// 見積書の金額は、まだ確定していない
+    /// 見積書の金額にも `約` は付けない。まだ確定していないことは、段階で分かる
     private static func amounts(of source: Source) -> [Amount] {
-        source.facts.amounts.compactMap { Amount(parts: [$0], isApproximate: source.kind == .quotation) }
+        source.facts.amounts.compactMap { Amount(parts: [$0]) }
     }
 
     private static func firsts<Value, Key: Hashable>(_ values: [Value], by key: (Value) -> Key) -> [Value] {
@@ -175,7 +175,6 @@ struct DraftFiller: Sendable {
         if !touched.contains(.date) { draft.date = proposal.date?.text ?? "" }
         if !touched.contains(.amount) {
             draft.amount = ""
-            draft.isApproximate = false
             if let amount = proposal.amount { draft.choose(amount) }
         }
         if !touched.contains(.foreignAmount) { draft.foreignAmount = proposal.foreignAmount?.text ?? "" }
@@ -215,7 +214,7 @@ struct DraftFiller: Sendable {
         switch field {
         case .title: lhs.title == rhs.title
         case .date: lhs.date == rhs.date
-        case .amount: lhs.amount == rhs.amount && lhs.isApproximate == rhs.isApproximate
+        case .amount: lhs.amount == rhs.amount
         case .foreignAmount: lhs.foreignAmount == rhs.foreignAmount
         }
     }

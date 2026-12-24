@@ -122,17 +122,19 @@ import Testing
         #expect(!documents.isReading)
     }
 
-    @Test("種類を選び直すと、写しの名前と金額の扱いが変わる。種類なしにもできる")
+    @Test("種類を選び直すと、写しの名前が変わり、金額は変わらない。種類なしにもできる")
     func chooseKind() async {
         let documents = documents([("0001.pdf", Self.invoice)])
         await documents.load()
         let id = documents.entries[0].id
+        let amount = documents.proposal.amount
+        #expect(amount != nil)
         documents.choose(kind: .quotation, for: id)
         #expect(documents.documents?.map(\.name) == ["見積書_0001.pdf"])
-        #expect(documents.proposal.amount?.isApproximate == true)
+        #expect(documents.proposal.amount == amount)
         documents.choose(kind: nil, for: id)
         #expect(documents.documents?.map(\.name) == ["0001.pdf"])
-        #expect(documents.proposal.amount?.isApproximate == false)
+        #expect(documents.proposal.amount == amount)
     }
 
     @Test("元の名前から種類が分かれば、中身より名前を信じて、名前は変えない")

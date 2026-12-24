@@ -70,15 +70,18 @@ import Testing
     }
 
     @Test(
-        "約の付いた金額は、確定した書類と食い違うとみなす。逆は食い違いではない",
+        "約の付いた金額は、書類の金額と同じ額でも食い違うとみなし、選べば約が外れる",
         arguments: [
             ("電球_約14080円", DocumentKind.invoice, true), ("電球_14080円", .quotation, false),
-            ("電球_約14080円", .quotation, false), ("電球_14000円+80円", .invoice, false),
+            ("電球_約14080円", .quotation, true), ("電球_14000円+80円", .invoice, false),
         ])
     func approximate(name: String, kind: DocumentKind, isOffered: Bool) throws {
         var edit = try edit(name)
         read(kind, "金額 14,080円", in: &edit)
         #expect(edit.offers.amounts.isEmpty == !isOffered)
+        guard let offered = edit.offers.amounts.first else { return }
+        edit.choose(.amount(offered))
+        #expect(edit.nameToSave == "電球_14080円")
     }
 
     @Test("決めきれない日付は入れずに並べる。どれかと合っていれば並べない")
