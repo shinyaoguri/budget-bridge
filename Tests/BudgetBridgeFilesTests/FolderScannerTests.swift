@@ -28,7 +28,7 @@ import Testing
     }
 
     private func ledger() throws -> Ledger {
-        Ledger.read(root: try FolderScanner.scan(root, fetching: false).root)
+        try FolderScanner.scan(root, fetching: false).ledger
     }
 
     @Test("本物のフォルダから残額が出る", arguments: [true, false])
@@ -40,7 +40,7 @@ import Testing
         try folder("2026年度/科研費A_120万円/出張/80_精算済")
 
         let scan = try FolderScanner.scan(root, fetching: fetching)
-        let ledger = Ledger.read(root: scan.root)
+        let ledger = scan.ledger
         let budget = try #require(ledger.budgets.first)
         let balance = try #require(ledger.balance(of: budget))
         #expect(balance.deducted == 63_300)
@@ -83,13 +83,13 @@ import Testing
 
         let scan = try FolderScanner.scan(root, fetching: fetching)
         #expect(
-            scan.budgetMemos == [
+            scan.ledger.budgetMemos == [
                 FolderPath(["2026年度", "あり_1円"]): .text("終了: 2027-01-31"),
                 FolderPath(["2026年度", "読めない_1円"]): .unsupported,
                 FolderPath(["2026年度", "権限なし_1円"]): .unread,
             ])
         // 残額には関わらない
-        let ledger = Ledger.read(root: scan.root)
+        let ledger = scan.ledger
         #expect(ledger.budgets.allSatisfy { ledger.balance(of: $0)?.isIncomplete == false })
     }
 
@@ -106,7 +106,7 @@ import Testing
         try folder("科研費A_10万円/80_完了")
         let scan = try FolderScanner.scan(root, fetching: false)
         #expect(!scan.urls.keys.contains { $0.name == "控え" })
-        #expect(Ledger.read(root: scan.root).unread.isEmpty)
+        #expect(scan.ledger.unread.isEmpty)
     }
 
     @Test("番号を付け忘れた段階を、中の書類から見つける")

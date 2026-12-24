@@ -25,7 +25,7 @@ import Testing
             defaults: defaults,
             scan: { _, _ in
                 guard let tree = remaining.next() else { throw CocoaError(.fileReadNoSuchFile) }
-                return FolderScan(root: tree, urls: [:])
+                return FolderScan(ledger: Ledger.read(root: tree), urls: [:])
             })
         await store.choose(URL(filePath: "/ダミー/研究費"))
         return store
