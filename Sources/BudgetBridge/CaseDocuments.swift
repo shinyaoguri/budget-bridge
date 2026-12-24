@@ -1,3 +1,4 @@
+import AppKit
 import BudgetBridgeCore
 import BudgetBridgeDocuments
 import BudgetBridgeFiles
@@ -5,6 +6,19 @@ import Foundation
 
 /// すでにある案件の書類
 extension LedgerStore {
+    /// 案件のフォルダの中を Finder で開く
+    ///
+    /// `NSWorkspace.open` は、名前が `.app` などで終わる案件を、フォルダではなくアプリとして開こうとする。
+    func openFolder(
+        of item: FolderPath,
+        with open: (URL) -> Bool = { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: $0.path) }
+    ) {
+        guard let url = urls[item], open(url) else {
+            problem = "「\(item.name ?? "")」を Finder で開けません。ほかで動かされたか、名前が変わったのかもしれません"
+            return
+        }
+    }
+
     /// 書類を案件へ移して詳細を開き、読めた値を編集の欄に出す
     ///
     /// ほかの案件に入力の途中なら、その詳細は開いたままにして、書類だけを足す。
