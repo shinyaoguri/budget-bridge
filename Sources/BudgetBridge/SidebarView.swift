@@ -90,17 +90,9 @@ private struct PeriodTotalView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("残りの合計").foregroundStyle(.secondary)
-                Text(total.remaining.yenText)
-                    .font(.body.weight(.semibold)).monospacedDigit()
-                    .foregroundStyle(total.remaining < 0 ? .red : .primary)
-            }
-            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 1) {
-                row("予算", total.budget)
-                row("引いた額", total.deducted)
-            }
-            .foregroundStyle(.secondary)
+            // 見出しは行より右まで広がるので、予算の行の輪と縦に揃える
+            BalanceFigures(label: "残りの合計", balance: total, font: .body, showsNotDeducted: false)
+                .padding(.trailing, 14)
             // 見出しの中の文字は 1 行に切られるので、断りごとに分け、幅が狭ければ折り返す
             ForEach(notes, id: \.self) { note in
                 Text(note).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
@@ -110,6 +102,39 @@ private struct PeriodTotalView: View {
         .font(.caption)
         .padding(.bottom, 4)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// 残りと内訳を左に、使った割合の輪を右に置く。予算の行とまとまりの見出しで、同じ配置にする
+private struct BalanceFigures: View {
+    let label: String
+    let balance: Balance
+    /// 残りの金額の大きさ
+    let font: Font
+    let showsNotDeducted: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(label).foregroundStyle(.secondary)
+                    // 桁が多くて輪に当たるときは、切らずに縮める
+                    Text(balance.remaining.yenText)
+                        .font(font.weight(.semibold)).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .foregroundStyle(balance.remaining < 0 ? .red : .primary)
+                }
+                Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 1) {
+                    row("予算", balance.budget)
+                    row("引いた額", balance.deducted)
+                    if showsNotDeducted, balance.notDeducted > 0 { row("引いていない", balance.notDeducted) }
+                }
+                .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            UsageRing(balance: balance)
+        }
+        .font(.caption)
     }
 
     private func row(_ label: String, _ yen: Int) -> some View {
@@ -129,15 +154,10 @@ private struct BudgetRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(budget.name).lineLimit(2)
-            if let balance {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("残り")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text(balance.remaining.yenText)
-                        .font(.title3.weight(.semibold)).monospacedDigit()
-                        .foregroundStyle(balance.remaining < 0 ? .red : .primary)
-                    Spacer(minLength: 0)
+            HStack(alignment: .firstTextBaseline) {
+                Text(budget.name).lineLimit(2)
+                Spacer(minLength: 0)
+                if balance != nil {
                     Button("残額から引く段階…", systemImage: "checklist") { isChoosingStages = true }
                         .labelStyle(.iconOnly).buttonStyle(.borderless)
                         .help("残額から引く段階を選びます")
@@ -145,19 +165,17 @@ private struct BudgetRow: View {
                             StageRulesView(budget: budget)
                         }
                 }
+            }
+            if let balance {
+                BalanceFigures(label: "残り", balance: balance, font: .title3, showsNotDeducted: true)
                 if balance.isIncomplete {
-                    Label(
-                        "不完全: 数えていないもの \(balance.uncounted.count) 件",
-                        systemImage: "exclamationmark.triangle.fill"
-                    )
+                    // 左の一覧の中の Label は、アイコンの分だけ字下げされて左端が揃わない
+                    HStack(spacing: 4) {
+                        Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
+                        Text("不完全: 数えていないもの \(balance.uncounted.count) 件")
+                    }
                     .font(.caption).foregroundStyle(.orange)
                 }
-                Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 1) {
-                    row("予算", balance.budget)
-                    row("引いた額", balance.deducted)
-                    if balance.notDeducted > 0 { row("引いていない", balance.notDeducted) }
-                }
-                .font(.caption).foregroundStyle(.secondary)
             } else {
                 Text("金額が無いので、残額は計算しません").font(.caption).foregroundStyle(.secondary)
             }
@@ -168,13 +186,6 @@ private struct BudgetRow: View {
             if balance != nil {
                 Button("残額から引く段階…", systemImage: "checklist") { isChoosingStages = true }
             }
-        }
-    }
-
-    private func row(_ label: String, _ yen: Int) -> some View {
-        GridRow {
-            Text(label)
-            Text(yen.yenText).monospacedDigit().gridColumnAlignment(.trailing)
         }
     }
 }
