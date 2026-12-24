@@ -35,8 +35,6 @@ final class LedgerStore {
     private(set) var edit: CaseEdit?
     /// 保存していない入力があるので、まだ応じていない選択
     private(set) var heldSelection: HeldSelection?
-    /// 入れる予算があり、ほかの確認を待っていない
-    var canCreateCase: Bool { ledger?.budgets.isEmpty == false && heldSelection == nil }
     /// まとめて動かすために選んだ案件
     var selection = CaseSelection()
     /// カンバンに出す案件の条件。隠れた案件に気付かないまま使い始めないよう、次に開くときまでは残さない

@@ -1,0 +1,123 @@
+import AppKit
+import BudgetBridgeCore
+import SwiftUI
+
+/// 開いているシート
+enum OpenSheet: Identifiable {
+    case newCase(CaseEntry)
+    case newBudget(NewBudget)
+    case folderEdit(FolderEdit)
+    case problemReport(ProblemReport)
+
+    var id: AnyHashable {
+        switch self {
+        case .newCase(let entry): entry.id
+        case .newBudget(let new): new.id
+        case .folderEdit(let edit): edit.id
+        case .problemReport(let report): report.id
+        }
+    }
+}
+
+/// ウィンドウに重ねて出すシート・ファイルの選択画面・削除の確認を開くところ。メニューも画面も、ここを通して開く
+///
+/// 同時に開くのは 1 つだけにする。重ねて頼むと、SwiftUI は後のものを出さず、出したことにだけなって、
+/// 次に頼んでも出なくなる
+@MainActor @Observable final class SheetPresenter {
+    /// ファイルの選択画面
+    enum FilePicker {
+        case root
+        /// 新しい案件に入れる書類
+        case documents
+        /// 開いている案件に足す書類
+        case addedDocuments
+    }
+
+    /// 閉じるときは `nil` にする
+    var sheet: OpenSheet?
+    private(set) var filePicker: FilePicker?
+    /// ゴミ箱へ移すかを確かめている予算。閉じるときは `nil` にする
+    private(set) var budgetToDelete: Budget?
+    @ObservationIgnored private let store: LedgerStore
+
+    init(store: LedgerStore) { self.store = store }
+
+    /// ほかに何も開いていないか。入力を捨てるかを確かめている間も、開いているとみなす
+    var canOpen: Bool {
+        sheet == nil && filePicker == nil && budgetToDelete == nil && store.heldSelection == nil
+    }
+
+    var canCreateCase: Bool { canOpen && store.ledger?.budgets.isEmpty == false }
+    var canCreateBudget: Bool { canOpen && store.ledger != nil }
+    /// 左で選んでいる予算を変えられるか
+    var canEditSelectedBudget: Bool { canOpen && store.selectedBudget != nil }
+
+    /// - Parameter budget: `nil` なら、左で選んでいる予算
+    func createCase(in budget: FolderPath? = nil, column: Board.Column.ID? = nil) {
+        guard canCreateCase, let ledger = store.ledger else { return }
+        sheet = .newCase(
+            CaseEntry(
+                new: NewCase(in: ledger, budget: budget ?? store.budgetSelection?.budget, column: column)))
+    }
+
+    /// 書類を見ながら新しい案件を作る画面を開く。ほかの入力の途中なら、何もしない
+    ///
+    /// - Parameter budget: `nil` なら、左で選んでいる予算
+    func importDocuments(_ urls: [URL], to budget: FolderPath? = nil, column: Board.Column.ID? = nil) {
+        guard canOpen, let ledger = store.ledger, !urls.isEmpty else { return }
+        // Finder から落とした後、そのまま打てるようにする
+        NSApp?.activate()
+        sheet = .newCase(
+            CaseEntry(
+                new: NewCase(in: ledger, budget: budget ?? store.budgetSelection?.budget, column: column),
+                documents: DocumentImport(urls)))
+    }
+
+    func createBudget() {
+        guard canCreateBudget, let ledger = store.ledger else { return }
+        sheet = .newBudget(NewBudget(in: ledger, today: .today))
+    }
+
+    func edit(_ budget: Budget) {
+        guard canOpen else { return }
+        sheet = .folderEdit(.budget(BudgetEdit(budget, memo: store.ledger?.budgetMemos[budget.path])))
+    }
+
+    func editSelectedBudget() {
+        if let budget = store.selectedBudget { edit(budget) }
+    }
+
+    func rename(_ period: PeriodRename) {
+        guard canOpen else { return }
+        sheet = .folderEdit(.period(period))
+    }
+
+    func confirmDeletion(of budget: Budget) {
+        guard canOpen else { return }
+        budgetToDelete = budget
+    }
+
+    func closeDeletion() { budgetToDelete = nil }
+
+    func reportProblem() {
+        guard canOpen else { return }
+        sheet = .problemReport(store.problemReport())
+    }
+
+    func open(_ picker: FilePicker) {
+        guard canOpen else { return }
+        filePicker = picker
+    }
+
+    /// - Parameter picker: 閉じた選択画面。もう別のものを開いていれば、何もしない
+    func close(_ picker: FilePicker) {
+        if filePicker == picker { filePicker = nil }
+    }
+}
+
+extension SheetPresenter {
+    /// `fileImporter` に渡す、選択画面を開いているか
+    func isChoosing(_ picker: FilePicker) -> Binding<Bool> {
+        Binding(get: { self.filePicker == picker }, set: { if !$0 { self.close(picker) } })
+    }
+}
