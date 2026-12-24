@@ -238,4 +238,25 @@ private final class FakeFolder: Sendable {
     func amountDisplay() throws {
         #expect(try #require(Amount(text: "約15000円+500円")).display == "約15,000円 + 500円")
     }
+
+    @Test("まとまりの合計に、足していないものがあれば断る")
+    func periodTotalNotes() {
+        func budget(_ name: String, _ item: String) -> FolderNode {
+            .folder(name, [.folder("20_発注済", [.folder(item)]), .folder("80_完了")])
+        }
+        let ledger = Ledger.read(
+            root: .folder(
+                "研究費",
+                [
+                    .folder("2025年度", [budget("科研費A_10万円", "電球_500円")]),
+                    .folder("2026年度", [budget("科研費A_10万円", "電球"), budget("科研費B", "机_500円")]),
+                ]))
+        let notes = Dictionary(
+            uniqueKeysWithValues: ledger.periodGroups.map { ($0.path.name, $0.totalNotes) })
+        #expect(
+            notes == [
+                "2025年度": [],
+                "2026年度": ["不完全: 数えていないもの 1 件", "金額の無い予算 1 件は含まない"],
+            ])
+    }
 }
