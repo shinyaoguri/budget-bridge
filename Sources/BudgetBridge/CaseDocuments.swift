@@ -62,6 +62,14 @@ extension LedgerStore {
         await readValues(of: documents.map(\.name), for: id) { data[documents[$0].source] }
     }
 
+    /// ファイルを選ぶ画面で選んだ書類を足す。その後は、落としたときと同じ
+    func addChosenDocuments(_ result: Result<[URL], any Error>, to item: FolderPath) async {
+        switch result {
+        case .success(let urls): await addDocuments(urls, to: item)
+        case .failure(let error): problem = "書類を選べませんでした: \(error.localizedDescription)"
+        }
+    }
+
     /// 開いている案件の中の PDF から値を読み、編集の欄に出す。書類には触れない
     func readDocuments() async {
         guard let edit, !edit.isMissing, !edit.readings.isReading, let folder = urls[edit.card.id] else {
