@@ -21,6 +21,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # check-samples.sh が、前のリリースのタグと比べる
+          fetch-depth: 0
       - name: 整形の検査・ビルド・テスト
         run: ./scripts/check.sh
       # check.sh が作るのはデバッグビルドだけ。リリースビルド・Info.plist・署名の壊れはここで見つける

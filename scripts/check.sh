@@ -9,6 +9,10 @@ swift format lint --strict --recursive Package.swift Sources Tests
 echo "== リリースの版とノートのテスト"
 ./scripts/tests/release_test.sh
 
+echo "== リリースした見本が変わっていないか"
+./scripts/tests/samples_test.sh
+./scripts/check-samples.sh
+
 echo "== ビルドとテスト"
 swift test
 
