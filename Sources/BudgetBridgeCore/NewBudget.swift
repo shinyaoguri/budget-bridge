@@ -18,6 +18,8 @@ public struct NewBudget: Identifiable, Sendable {
     ]
     /// 標準の段階のうち、まだ使っていないか、使わないと決めたもの
     private static let standardIgnored: Set = ["検討中", "見積中", "見送り"]
+    /// 標準の段階の終わり方。分けないと、確認済の次が見送りになる
+    private static let standardBranches: [String: Character] = ["財務システム確認済": "a", "見送り": "b"]
 
     /// - Parameters:
     ///   - model: 画面で選んでいる予算。段階の並びをまねる。無ければ、最後の予算をまねる
@@ -27,13 +29,18 @@ public struct NewBudget: Identifiable, Sendable {
         let isWithoutPeriods = !budgets.isEmpty && budgets.allSatisfy { $0.period == nil }
         period = isWithoutPeriods ? "" : "\(today.month >= 4 ? today.year : today.year - 1)年度"
         // 流れに分かれた予算は、段階だけをまねると別の形になる
-        let own = (model?.stages ?? []).filter { $0.flow == nil }
-            .sorted { ($0.stage.number, $0.stage.name) < ($1.stage.number, $1.stage.name) }
+        let own = (model?.stages(inFlow: nil) ?? []).map(\.stage)
         // 番号だけが違う同じ名前の段階は、新しい予算では 1 つにする
         var seen: Set<String> = []
-        let names = own.map(\.stage.name).filter { seen.insert(Self.key(of: $0)).inserted }
-        let isUsable = names.count >= 2
-        stages = (isUsable ? names : Self.standardStages).map { NewStage(name: $0, origin: $0) }
+        let copied = own.filter { seen.insert(Self.key(of: $0.name)).inserted }
+            .map { NewStage(name: $0.name, branch: $0.branch, origin: $0.name) }
+        let isUsable = copied.count >= 2
+        stages =
+            isUsable
+            ? copied
+            : Self.standardStages.map {
+                NewStage(name: $0, branch: Self.standardBranches[$0], origin: $0)
+            }
         self.model = isUsable ? model?.path : nil
     }
 
@@ -123,7 +130,9 @@ public struct NewBudget: Identifiable, Sendable {
             guard seen.insert(Self.key(of: name)).inserted else { throw .repeatedStage(name) }
         }
         guard names.count >= 2 else { throw .tooFewStages }
-        guard let folderNames = Stage.folderNames(for: names) else { throw .tooManyStages }
+        guard let folderNames = Stage.folderNames(for: stages.map { ($0.trimmedName, $0.branch) }) else {
+            throw .tooManyStages
+        }
         return folderNames
     }
 
@@ -144,16 +153,21 @@ public struct NewBudget: Identifiable, Sendable {
 public struct NewStage: Hashable, Sendable, Identifiable {
     public let id = UUID()
     public var name: String
+    /// どの枝の段階か。`a`〜`z`。共通の段階なら `nil`
+    public var branch: Character?
     /// 残額から引くか。人が選んでいなければ `nil` で、`NewBudget` が決める
     public var deducts: Bool?
     /// まねた段階の名前。改名しても、引くかどうかの初期値を変えないために覚える
     let origin: String?
 
     /// 人が足す行
-    public init(name: String = "") { self.init(name: name, origin: nil) }
+    public init(name: String = "", branch: Character? = nil) {
+        self.init(name: name, branch: branch, origin: nil)
+    }
 
-    init(name: String, origin: String?) {
+    init(name: String, branch: Character?, origin: String?) {
         self.name = name
+        self.branch = branch
         self.origin = origin
     }
 

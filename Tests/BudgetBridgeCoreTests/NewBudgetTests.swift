@@ -37,7 +37,7 @@ import Testing
         #expect(
             plan.stages.map(\.name) == [
                 "10_検討中", "20_見積中", "30_発注済", "40_受取済", "50_印刷済", "60_カード処理待", "70_事務提出済",
-                "80_財務システム確認済", "90_見送り",
+                "80a_財務システム確認済", "80b_見送り",
             ])
         #expect(plan.rules.text.hasPrefix("検討中: 引かない\n見積中: 引かない\n見送り: 引かない\n\n"))
         let ledger = Ledger.read(
@@ -244,6 +244,36 @@ import Testing
         let stages = plan.stages.compactMap { Stage(folderName: $0.name) }
         #expect(stages.map(\.name) == names)
         #expect(zip(stages, stages.dropFirst()).allSatisfy { $0.number < $1.number })
+    }
+
+    @Test("枝は、どれも分岐の始まりから番号を数え、いちばん長い枝の次で合流する")
+    func branches() throws {
+        var new = new("科研費A")
+        new.stages = [
+            NewStage(name: "見積中"), NewStage(name: "発注済", branch: "b"), NewStage(name: "カード", branch: "a"),
+            NewStage(name: "明細待ち", branch: "a"), NewStage(name: "提出済"), NewStage(name: "印刷済", branch: "a"),
+            NewStage(name: "完了"),
+        ]
+        let plan = try new.plan(in: Ledger(), rootName: "研究費")
+        #expect(
+            plan.stages.map(\.name) == [
+                "10_見積中", "20b_発注済", "20a_カード", "30a_明細待ち", "40_提出済", "50a_印刷済", "60_完了",
+            ])
+        // まねると、枝ごとにまとめた順で同じ形になる
+        let ledger = Ledger.read(root: .folder("研究費", [.folder("科研費A_120万円", plan.stages)]))
+        let copy = NewBudget(in: ledger, today: Self.december)
+        #expect(copy.stages.map(\.name) == ["見積中", "カード", "明細待ち", "発注済", "提出済", "印刷済", "完了"])
+        #expect(copy.stages.map(\.branch) == [nil, "a", "a", "b", nil, "a", nil])
+    }
+
+    @Test("枝に分かれていれば、段階が 90 個より多くても、番号が 2 桁に収まれば作れる")
+    func manyBranches() {
+        let half = (1...90).map { NewStage(name: "甲\($0)", branch: "a") }
+        var new = new("科研費A")
+        new.stages = half + [NewStage(name: "乙", branch: "b")]
+        #expect(problem(new) == nil)
+        new.stages.append(NewStage(name: "完了"))
+        #expect(problem(new) == .tooManyStages)
     }
 
     @Test("すでにある予算と、対象外の場所には作らない")

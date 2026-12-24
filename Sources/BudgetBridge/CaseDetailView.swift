@@ -22,7 +22,9 @@ struct CaseDetailView: View {
                 Section {
                     LabeledContent("予算", value: card.budgetName)
                     if let flow = card.item.flow { LabeledContent("流れ", value: flow) }
-                    LabeledContent("段階", value: card.item.stage.name)
+                    LabeledContent("段階") {
+                        StageLabel(name: card.item.stage.name, branch: card.item.stage.branch)
+                    }
                     MoveMenu(card: card)
                 }
                 Section("中の書類") { documents }
