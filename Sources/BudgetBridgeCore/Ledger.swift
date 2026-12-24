@@ -34,6 +34,17 @@ public struct Budget: Hashable, Sendable {
 
     /// 予算を置いているまとまり。省略されていれば `nil`
     public var period: String? { path.parent.name }
+
+    /// 同じになれば、名前の重なる案件とみなすもの。段階や予算が違っても、まとまりが同じなら重なる
+    struct CaseKey: Hashable {
+        fileprivate let period: FolderPath
+        fileprivate let name: [String]
+    }
+
+    /// - Parameter name: 案件のフォルダ名
+    func caseKey(named name: String) -> CaseKey {
+        CaseKey(period: path.parent, name: FolderPath([name]).key)
+    }
 }
 
 /// 実際に置かれている段階のフォルダ。

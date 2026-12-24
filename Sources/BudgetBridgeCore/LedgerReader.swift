@@ -52,7 +52,7 @@ private struct LedgerReader {
         var others: [FolderPath] = []
         for folder in folders where Stage(folderName: folder.name) == nil {
             let child = path.appending(folder.name)
-            if holdsStages, Self.looksLikeStage(folder) {
+            if holdsStages, Self.looksLikeStage(folder), !Self.holdsFlow(folder, at: child) {
                 ledger.reviews.append(Review(path: child, reason: .stageWithoutNumber))
             } else if path.components.count < Ledger.maxDepth, visit(folder, at: child) {
                 isRelevant = true
@@ -138,29 +138,35 @@ private struct LedgerReader {
             && folder.folders.contains(where: looksLikeCase)
     }
 
-    private static func looksLikeCase(_ folder: FolderNode) -> Bool {
-        let name = CaseName.read(folder.name).name
-        if name.date != nil || name.amount != nil || name.foreignAmount != nil { return true }
-        return folder.children.contains { child in
-            guard !child.isFolder else { return false }
-            let file = NameText.canonical(child.name).lowercased()
-            return documentWords.contains { file.contains($0) }
+    /// 読める深さに流れがあり、その段階に、名前から案件と分かるものがある。
+    /// 番号を付け忘れた段階とみなして読み飛ばすと、その金額が残額から落ちる
+    private static func holdsFlow(_ folder: FolderNode, at path: FolderPath) -> Bool {
+        guard path.components.count < Ledger.maxDepth else { return false }
+        return folder.folders.contains { child in
+            guard !ExclusionMark.isMarked(child.name), !isNamedLikeCase(child) else { return false }
+            let stages = child.folders.filter {
+                !ExclusionMark.isMarked($0.name) && Stage(folderName: $0.name) != nil
+            }
+            let hasCases = stages.contains {
+                $0.folders.contains { !ExclusionMark.isMarked($0.name) && isNamedLikeCase($0) }
+            }
+            return stages.count >= 2 && hasCases || holdsFlow(child, at: path.appending(child.name))
         }
     }
 
-    private static let documentWords = [
-        "請求", "領収", "見積", "納品", "invoice", "receipt", "packingslip",
-    ]
+    private static func looksLikeCase(_ folder: FolderNode) -> Bool {
+        isNamedLikeCase(folder)
+            || folder.children.contains { !$0.isFolder && DocumentKind.isLikely(fileName: $0.name) }
+    }
+
+    private static func isNamedLikeCase(_ folder: FolderNode) -> Bool {
+        let name = CaseName.read(folder.name).name
+        return name.date != nil || name.amount != nil || name.foreignAmount != nil
+    }
 
     private mutating func reviewDuplicates() {
-        struct Key: Hashable {
-            let period: FolderPath
-            let name: String
-        }
         let cases = ledger.budgets.flatMap { budget in
-            budget.cases.map {
-                (key: Key(period: budget.path.parent, name: $0.path.name ?? ""), path: $0.path)
-            }
+            budget.cases.map { (key: budget.caseKey(named: $0.path.name ?? ""), path: $0.path) }
         }
         let counts = Dictionary(cases.map { ($0.key, 1) }, uniquingKeysWith: +)
         for item in cases where counts[item.key, default: 0] > 1 {

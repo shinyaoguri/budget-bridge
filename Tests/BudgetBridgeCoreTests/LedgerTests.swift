@@ -170,6 +170,99 @@ import Testing
         #expect(reviews.allSatisfy { $0.path.components.first == "2026年度" })
     }
 
+    @Test("大文字と小文字だけが違う案件も、作るときと同じように重複とみなす")
+    func duplicatesIgnoringCase() {
+        let root = FolderNode.folder(
+            "研究費",
+            [
+                .folder(
+                    "2026年度",
+                    [
+                        .folder(
+                            "科研費A_10万円",
+                            [
+                                .folder("10_発注済", [.folder("Cable_500円"), .folder("Cable 2_500円")]),
+                                .folder("20_完了", [.folder("cable_500円")]),
+                            ])
+                    ]),
+                .folder(
+                    "2027年度",
+                    [
+                        .folder(
+                            "科研費A_10万円", [.folder("10_発注済"), .folder("20_完了", [.folder("CABLE_500円")])])
+                    ]),
+            ])
+        let budget = ["2026年度", "科研費A_10万円"]
+        #expect(
+            Ledger.read(root: root).reviews == [
+                Review(path: FolderPath(budget + ["10_発注済", "Cable_500円"]), reason: .duplicateName),
+                Review(path: FolderPath(budget + ["20_完了", "cable_500円"]), reason: .duplicateName),
+            ])
+    }
+
+    @Test(
+        "書類らしい名前のものが入ったフォルダは、段階に入っていない案件として知らせる",
+        arguments: [
+            "packingslip.pdf", "Packing Slip.pdf", "quotation.pdf", "Estimate 0001.pdf", "Delivery Note.pdf",
+            "請　求　書.pdf", "領収証.pdf", "請求.pdf", "見積依頼.pdf", "納品.pdf",
+        ])
+    func documentOutsideStage(name: String) {
+        let ledger = Ledger.read(
+            root: budget([.folder("20_発注済"), .folder("80_完了"), .folder("Acme 工具", [.file(name)])]))
+        #expect(ledger.reviews.map(\.reason) == [.caseOutsideStage])
+        #expect(ledger.others.isEmpty)
+        #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == true)
+    }
+
+    @Test("書類らしい名前のフォルダが並んでいても、中の流れの案件を数え続ける", arguments: ["quotation.pdf", "一覧.txt", "invoice.pdf"])
+    func flowBesideDocuments(name: String) {
+        // まとまりがあると、階層が深すぎて、もともと流れを探さない
+        let budget = FolderNode.folder(
+            "科研費A_10万円",
+            [
+                .folder("20_発注済"), .folder("80_完了"),
+                .folder(
+                    "海外",
+                    [
+                        .folder("資料", [.file(name)]),
+                        .folder("外貨", [.folder("10_発注済", [.folder("机_900円")]), .folder("20_完了")]),
+                    ]),
+            ])
+        let ledger = Ledger.read(root: .folder("研究費", [budget]))
+        #expect(ledger.balance(of: ledger.budgets[0])?.deducted == 900)
+    }
+
+    @Test("流れを探さない深さにあれば、読めない額があることを知らせる")
+    func flowTooDeep() {
+        let flow = FolderNode.folder(
+            "外貨", [.folder("10_発注済", [.folder("机_900円")]), .folder("20_完了")])
+        let ledger = Ledger.read(
+            root: budget([
+                .folder("20_発注済"), .folder("80_完了"),
+                .folder("海外", [.folder("資料", [.file("quotation.pdf")]), flow]),
+            ]))
+        #expect(ledger.reviews.map(\.reason) == [.stageWithoutNumber])
+        #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == true)
+    }
+
+    @Test("番号を付け忘れた段階の案件は、中に番号の付いたフォルダが並んでいても、流れとみなさない")
+    func numberedFoldersInCase() {
+        let folders: [FolderNode] = [.folder("10_見積", [.folder("机_900円")]), .folder("20_写真")]
+        let budget = FolderNode.folder(
+            "科研費A_10万円",
+            [
+                .folder("20_発注済"), .folder("80_完了"), .folder("受取済", [.folder("電球_500円", folders)]),
+                .folder("控え", [.folder("資料", [.file("invoice.pdf")] + [folders[1], .folder("30_図")])]),
+            ])
+        let ledger = Ledger.read(root: .folder("研究費", [budget]))
+        #expect(
+            ledger.reviews == [
+                Review(path: path("科研費A_10万円", "受取済"), reason: .stageWithoutNumber),
+                Review(path: path("科研費A_10万円", "控え"), reason: .stageWithoutNumber),
+            ])
+        #expect(ledger.budgets.count == 1)
+    }
+
     @Test("関係なさそうなフォルダは、一番上の 1 件だけを残す")
     func others() {
         let root = FolderNode.folder(

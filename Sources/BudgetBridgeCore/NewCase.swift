@@ -138,9 +138,9 @@ public enum NewCaseProblem: Error, Hashable, Sendable {
 extension Ledger {
     /// 同じまとまりにある、同じ名前の案件。別の段階にあっても、作ると「同じ名前」の確認が必要になる
     fileprivate func caseNamed(_ name: String, near budget: Budget) -> FolderPath? {
-        // 多くのディスクは、大文字と小文字だけが違う名前を同じとみなす
-        let key = FolderPath([name]).components[0].lowercased()
-        return budgets.lazy.filter { $0.path.parent == budget.path.parent }.flatMap(\.cases)
-            .first { $0.path.name?.lowercased() == key }?.path
+        let key = budget.caseKey(named: name)
+        return budgets.lazy.flatMap { other in
+            other.cases.lazy.map(\.path).filter { other.caseKey(named: $0.name ?? "") == key }
+        }.first
     }
 }
