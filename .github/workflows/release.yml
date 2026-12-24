@@ -132,5 +132,6 @@ jobs:
         run: |
           # 版の入らない名前は、案内のページがいつも最新版を指すため (docs/decisions/0135)
           cp "build/BudgetBridge-${TAG#v}.zip" build/BudgetBridge.zip
-          gh release create "$TAG" "build/BudgetBridge-${TAG#v}.zip" build/BudgetBridge.zip build/appcast.xml \
+          gh release create "$TAG" "build/BudgetBridge-${TAG#v}.zip" build/BudgetBridge.zip \
+            "build/BudgetBridge-${TAG#v}.dSYM.zip" build/appcast.xml \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

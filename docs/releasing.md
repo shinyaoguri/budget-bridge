@@ -2,7 +2,7 @@
 
 [release.yml](../.github/workflows/release.yml) が毎週月曜 10:23 (日本時間) に動き、前の版からの変更をまとめて [Release](https://github.com/shinyaoguri/budget-bridge/releases) を出します。`feat`・`fix`・`perf`・破壊的変更が無い週は出しません。版の決め方と理由は [ADR 0032](decisions/0032-weekly-release.md) にあります。
 
-Release には、同じ zip を `BudgetBridge-X.Y.Z.zip` と `BudgetBridge.zip` の 2 つの名前で置きます。アプリの更新は前者を、[案内のページ](https://shinyaoguri.github.io/budget-bridge/)と README は後者を使います ([ADR 0135](decisions/0135-landing-page.md))。
+Release には、同じ zip を `BudgetBridge-X.Y.Z.zip` と `BudgetBridge.zip` の 2 つの名前で置きます。アプリの更新は前者を、[案内のページ](https://shinyaoguri.github.io/budget-bridge/)と README は後者を使います ([ADR 0135](decisions/0135-landing-page.md))。`BudgetBridge-X.Y.Z.dSYM.zip` は、[クラッシュの記録を調べる](#クラッシュの記録を調べる)ときに使うもので、利用者には要りません。
 
 次の週を待てないときは、手で起動します。
 
@@ -91,12 +91,55 @@ git fetch --tags
 |---|---|
 | 鍵が揃っているか確かめる | 足りない secrets の名前が出る |
 | 署名の証明書を一時的なキーチェーンに入れる | `.p12` のパスワードの違いか、証明書の期限切れ |
-| 組み立て・署名・公証 | 起動しないときは、足りない部品の名前がログに出る。公証が断られたときは、Apple の返した理由がログに出る。Apple の規約が更新され、同意を待っていることもある |
+| 組み立て・署名・公証 | 起動しないときは、足りない部品の名前がログに出る。公証が断られたときは、Apple の返した理由がログに出る。Apple の規約が更新され、同意を待っていることもある。dSYM の UUID が合わないか、行の情報が無いときも、ここで止まる |
 | ノートと更新情報を作る | `SPARKLE_PRIVATE_KEY` と `SUPublicEDKey` が対になっていない |
 
 ## 壊れた版を出したとき
 
 直した版を手で起動して出します。更新は版の大きい方へしか進まないので、Release を消しても、もう更新した人は前の版に戻りません。起動しない版が入ってしまったら、直した版を Release から入れ直します。
+
+## クラッシュの記録を調べる
+
+利用者から受け取った記録 (`.ips`) から、落ちた行を調べます。**記録には端末の識別子などが入るので、公開の Issue には載せません。**
+
+同じ版の dSYM が要ります。同じソースから組み立て直しても代わりにならないので、リリースのたびに Release へ添えています。v0.5.0 までの版にはありません。
+
+1. 空のフォルダに、記録を `crash.ips` という名前で置き、ターミナルでそこへ移る
+2. 版を確かめる
+
+   ```bash
+   head -1 crash.ips | jq -r .app_version
+   ```
+
+3. その版の dSYM を取り、開く (`0.6.0` は 2 で出た版に変える)
+
+   ```bash
+   gh release download v0.6.0 --repo shinyaoguri/budget-bridge --pattern '*.dSYM.zip'
+   ```
+
+   ```bash
+   ditto -x -k BudgetBridge-0.6.0.dSYM.zip .
+   ```
+
+4. 記録と dSYM の UUID が同じことを確かめる (大文字と小文字の違いは無視してよい)。違うと、間違った行が出る
+
+   ```bash
+   tail -n +2 crash.ips | jq -r '.usedImages[] | select(.name == "BudgetBridge") | .uuid'
+   ```
+
+   ```bash
+   dwarfdump --uuid BudgetBridge.dSYM
+   ```
+
+5. 落ちた所から呼び出し元へ向かって、アプリの中の行を順に出す
+
+   ```bash
+   tail -n +2 crash.ips | jq -r '.usedImages as $images | (.lastExceptionBacktrace // []), (.threads[] | select(.triggered) | .frames) | .[] | select($images[.imageIndex].name == "BudgetBridge") | .imageOffset' | xargs printf '0x%x\n' | uniq | xargs atos -i -arch arm64 -o BudgetBridge.dSYM -offset
+   ```
+
+記録の位置は 10 進で、`atos` は `0x` の無い数も 16 進として読みます。手で 1 つずつ調べるときは、`0x` の付いた 16 進に直してください。呼び出し元の行は、呼び出しの次の行が出ることがあります。
+
+macOS や Sparkle の中で落ちたときは、5 に出るのはアプリの側の行だけです。Sparkle の dSYM は、`swift package resolve` で取れる `.build/artifacts/sparkle/` の中にあります。
 
 ## 定期実行が止まったとき
 
