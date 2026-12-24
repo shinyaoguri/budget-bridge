@@ -11,12 +11,14 @@ extension FolderScanner {
         }
     }
 
-    fileprivate static func exclusionFile(in root: URL) -> URL {
+    static func exclusionFile(in root: URL) -> URL {
         root.appending(component: ExclusionList.fileName, directoryHint: .notDirectory)
     }
 }
 
 extension FolderWriter {
+    static let unwritableExclusion = FolderWriteError.other("名前に「>」などがあり、一覧に書くと別の場所と読まれます")
+
     /// 管理の対象にしないフォルダの一覧に足すか、一覧から外す。指定したフォルダそのものには触れない。
     ///
     /// 読んでから書くまでを続けて行うので、ほかの行への変更は、その直前までのものが残る。
@@ -26,9 +28,7 @@ extension FolderWriter {
         try updateText(at: FolderScanner.exclusionFile(in: root)) { text throws(FolderWriteError) in
             var list = ExclusionList(text: text)
             if isExcluded {
-                guard list.add(path) else {
-                    throw .other("名前に「>」などがあり、一覧に書くと別の場所と読まれます")
-                }
+                guard list.add(path) else { throw unwritableExclusion }
             } else {
                 list.remove(path)
             }

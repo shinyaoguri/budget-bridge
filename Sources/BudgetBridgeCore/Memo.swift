@@ -78,6 +78,21 @@ public struct Memo: Hashable, Sendable {
         return true
     }
 
+    /// 項目の名前だけを変える。項目名として読み直せない名前なら、変えずに `false`
+    mutating func renameItem(at index: Int, to name: String) -> Bool {
+        guard lines.indices.contains(index), let old = lines[index].name,
+            let range = lines[index].prefix.range(of: old)
+        else { return false }
+        let line = lines[index]
+        let prefix = line.prefix.replacingCharacters(in: range, with: name)
+        let new = Line(prefix + line.value, ending: line.ending)
+        guard new.name == name, new.value == line.value, !name.contains(where: \.isNewline) else {
+            return false
+        }
+        lines[index] = new
+        return true
+    }
+
     public mutating func removeItem(at index: Int) {
         guard lines.indices.contains(index), lines[index].name != nil else { return }
         lines.remove(at: index)

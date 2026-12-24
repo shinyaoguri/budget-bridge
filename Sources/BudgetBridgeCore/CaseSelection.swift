@@ -38,12 +38,10 @@ public struct CaseSelection: Hashable, Sendable {
 
     public mutating func clear() { self = CaseSelection() }
 
-    /// 改名されたものを追い、見つからなくなったものを外す
-    public mutating func follow(renamed: [(from: FolderPath, to: FolderPath)], in cards: [Board.Card]) {
-        for (from, to) in renamed where items.remove(from) != nil {
-            items.insert(to)
-            if anchor == from { anchor = to }
-        }
+    /// 自分か、上のフォルダが改名されたものを追い、見つからなくなったものを外す
+    public mutating func follow(_ renames: [FolderRename], in cards: [Board.Card]) {
+        items = Set(items.map { $0.relocated(by: renames) })
+        anchor = anchor?.relocated(by: renames)
         remove(items.subtracting(cards.map(\.id)))
     }
 }

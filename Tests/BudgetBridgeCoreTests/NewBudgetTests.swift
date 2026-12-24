@@ -18,8 +18,8 @@ import Testing
 
     private func problem(
         _ new: NewBudget, in ledger: Ledger = Ledger(), rootName: String = "研究費", excluded: [FolderPath] = []
-    ) -> NewBudgetProblem? {
-        do throws(NewBudgetProblem) {
+    ) -> BudgetProblem? {
+        do throws(BudgetProblem) {
             _ = try new.plan(in: ledger, rootName: rootName, excluded: excluded)
             return nil
         } catch { return error }
@@ -226,8 +226,8 @@ import Testing
             ([], .tooFewStages), (["完了", " "], .tooFewStages),
             (["Done", "発注済", "ｄone"], .repeatedStage("ｄone")), (["発:注", "完了"], .unusableCharacter),
             ((1...91).map { "段階\($0)" }, .tooManyStages),
-        ] as [([String], NewBudgetProblem)])
-    func stages(names: [String], expected: NewBudgetProblem) {
+        ] as [([String], BudgetProblem)])
+    func stages(names: [String], expected: BudgetProblem) {
         #expect(problem(new("科研費A", stages: names)) == expected)
     }
 

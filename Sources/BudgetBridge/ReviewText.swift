@@ -115,7 +115,17 @@ extension FolderWriteError {
             case .setRule: "残額から引く段階を変えませんでした"
             case .addDocument: "書類を足しませんでした"
             case .discardDocument: "取り消しませんでした"
+            case .editBudget: "予算を変えませんでした"
+            case .renamePeriod: "まとまりの名前を変えませんでした"
             }
+        if [.editBudget, .renamePeriod].contains(operation) {
+            switch self {
+            case .nameTaken: return "同じ名前のフォルダがあるので、\(kept)"
+            case .sourceMissing, .destinationMissing:
+                return "変えるフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
+            default: break
+            }
+        }
         if operation == .setRule, self == .sourceMissing {
             return "予算のフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
         }
@@ -153,6 +163,7 @@ extension FolderWriteError {
             name == existing
                 ? "「\(Self.shown(name))」は、すでに入っているので、足しませんでした"
                 : "「\(Self.shown(name))」と同じ中身の書類が「\(Self.shown(existing))」としてすでに入っているので、足しませんでした"
+        case .leftHalfway: "途中でできなくなり、変えた分を元に戻せませんでした。フォルダの名前を確かめてください"
         case .other(let reason): "\(kept): \(reason)"
         }
     }
@@ -186,7 +197,7 @@ extension FolderWriteError {
         case .notPermitted: "変更する権限が無いので、\(kept)"
         case .notDownloaded: "今のメモを取得できないので、\(kept)。接続を確かめてください"
         case .other(let reason): "\(kept): \(reason)"
-        case .nameTaken, .nameTooLong, .notEmpty, .document, .alreadyInside: kept
+        case .nameTaken, .nameTooLong, .notEmpty, .document, .alreadyInside, .leftHalfway: kept
         }
     }
 }
@@ -206,9 +217,9 @@ extension NewCaseProblem {
     }
 }
 
-extension NewBudgetProblem {
+extension BudgetProblem {
     /// 間違いではなく、まだ入れていないだけか
-    var isUnfilled: Bool { self == .missingName }
+    var isUnfilled: Bool { [.missingName, .missingStageName, .missingPeriodName].contains(self) }
 
     /// 何をすれば作れるか
     var message: String {
@@ -223,6 +234,14 @@ extension NewBudgetProblem {
         case .nameTaken(let path): "「\(path)」は、すでにあります"
         case .excluded: "この場所は管理の対象から外してあります。名前を変えるか、対象に戻してください"
         case .misread: "このままでは、入力したとおりの予算として読まれません。まとまりや予算の名前から、金額や番号を外してください"
+        case .missingStageName: "段階の名前を入力してください"
+        case .missingPeriodName: "まとまりの名前を入力してください"
+        case .changedElsewhere: "この画面を開いた後に、フォルダがほかで変わりました。閉じて、開き直してください"
+        case .tangledNames: "段階の名前を互いに入れ替えることはできません。1 つずつ別の名前に変えてください"
+        case .mixedRules(let name):
+            "残額から引く段階と引かない段階が、同じ「\(name)」になります。先に、残額から引くかどうかをそろえてください"
+        case .unwritableStage(let name):
+            "段階「\(name)」の名前は、「\(BalanceRules.fileName)」に書くと別の意味に読まれます"
         }
     }
 }

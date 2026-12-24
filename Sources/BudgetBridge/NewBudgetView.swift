@@ -22,8 +22,8 @@ struct NewBudgetView: View {
         (store.ledger ?? Ledger()).periodChoices(typed: new.period)
     }
 
-    private var plan: Result<NewBudget.Plan, NewBudgetProblem> {
-        Result { () throws(NewBudgetProblem) in try store.plan(for: new, in: store.ledger ?? Ledger()) }
+    private var plan: Result<NewBudget.Plan, BudgetProblem> {
+        Result { () throws(BudgetProblem) in try store.plan(for: new, in: store.ledger ?? Ledger()) }
     }
 
     var body: some View {

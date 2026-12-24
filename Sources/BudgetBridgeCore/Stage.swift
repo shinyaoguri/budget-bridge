@@ -81,6 +81,11 @@ public struct Stage: Hashable, Sendable {
         }
     }
 
+    /// 番号と枝はそのままで、名前だけを変えたフォルダ名
+    func folderName(renamedTo name: String) -> String {
+        "\(number)\(branch.map(String.init) ?? "")_\(name)"
+    }
+
     /// 枝に使える文字
     private static let branches: ClosedRange<Character> = "a"..."z"
 
