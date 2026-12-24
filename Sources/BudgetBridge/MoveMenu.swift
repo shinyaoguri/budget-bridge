@@ -1,7 +1,7 @@
 import BudgetBridgeCore
 import SwiftUI
 
-/// 段階と予算を変えるメニュー。右クリックと詳細の両方で使う
+/// カードの右クリックで、段階と予算を変えるメニュー
 struct MoveMenu: View {
     @Environment(LedgerStore.self) private var store
     let card: Board.Card
@@ -42,6 +42,45 @@ struct MoveMenu: View {
 
     private func move(to folder: StageFolder) {
         Task { await store.apply(Move(item: card.id, stage: folder.path)) }
+    }
+}
+
+/// 詳細で、案件のある予算と段階を見せる欄。選ぶとすぐに移す
+struct PlacementPickers: View {
+    @Environment(LedgerStore.self) private var store
+    let card: Board.Card
+
+    var body: some View {
+        Picker("予算", selection: budget) {
+            ForEach(budgets, id: \.path) { Text($0.title).tag($0.path) }
+        }
+        if let flow = card.item.flow { LabeledContent("流れ", value: flow) }
+        Picker("段階", selection: stage) {
+            ForEach(stages, id: \.path) { folder in
+                StageLabel(name: folder.stage.name, branch: folder.stage.branch).tag(folder.path)
+            }
+        }
+    }
+
+    private var budgets: [Budget] { store.ledger?.budgets ?? [] }
+
+    private var stages: [StageFolder] {
+        budgets.first { $0.path == card.budgetPath }?.stages(inFlow: card.item.flow) ?? []
+    }
+
+    // 選んだ値は持たず、案件が実際にある場所だけを見せる。移せなければ元の値のまま残る
+    private var budget: Binding<FolderPath> {
+        Binding(
+            get: { card.budgetPath },
+            set: { path in
+                Task { await store.move(card.id, to: Board.Column.ID(card.item.stage), inBudget: path) }
+            })
+    }
+
+    private var stage: Binding<FolderPath> {
+        Binding(
+            get: { card.id.parent },
+            set: { path in Task { await store.apply(Move(item: card.id, stage: path)) } })
     }
 }
 

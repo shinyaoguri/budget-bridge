@@ -720,6 +720,8 @@ extension LedgerStore {
     }
 
     func apply(_ move: Move) async {
+        // 今ある段階を選び直しただけで、何も戻さない取り消しを残さない
+        guard move.result != move.item else { return }
         guard let change = change(for: move) else {
             problem = MoveProblem.notFound.message
             return

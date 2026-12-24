@@ -19,14 +19,7 @@ struct CaseDetailView: View {
             // 見つからなくなっても、書きかけの文は写し取れるように残す
             if !edit.isMissing || edit.memo.edit?.isDirty == true { MemoSection(edit: edit) }
             if !edit.isMissing {
-                Section {
-                    LabeledContent("予算", value: card.budgetName)
-                    if let flow = card.item.flow { LabeledContent("流れ", value: flow) }
-                    LabeledContent("段階") {
-                        StageLabel(name: card.item.stage.name, branch: card.item.stage.branch)
-                    }
-                    MoveMenu(card: card)
-                }
+                Section { PlacementPickers(card: card) }
                 Section("中の書類") { documents }
             }
         }
