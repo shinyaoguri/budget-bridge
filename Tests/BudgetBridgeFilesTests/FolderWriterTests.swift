@@ -168,4 +168,19 @@ import Testing
         #expect(try snapshot() == ["10_検討中": nil, "20_発注済": nil])
         #expect(throws: FolderWriteError.sourceMissing) { try FolderWriter.removeEmpty(folder) }
     }
+
+    @Test("種類の分からない失敗には、報告に使う番号を付ける")
+    func codes() {
+        let source = URL(filePath: "/tmp/無い")
+        #expect(FolderWriter.error(for: ENOSPC, source: source).codes == "NSPOSIXErrorDomain 28")
+        let full = CocoaError(.fileWriteOutOfSpace)
+        #expect(FolderWriter.reason(for: full).codes == "NSCocoaErrorDomain 640")
+        #expect(FolderWriter.error(for: EACCES, source: source) == .notPermitted)
+    }
+}
+
+extension FolderWriteError {
+    fileprivate var codes: String? {
+        if case .other(_, let codes) = self { codes?.text } else { nil }
+    }
 }

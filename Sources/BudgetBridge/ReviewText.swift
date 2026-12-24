@@ -366,7 +366,7 @@ extension FolderWriteError {
                 : "「\(Self.shown(name))」と同じ中身の書類が「\(Self.shown(existing))」としてすでに入っているので、足しませんでした"
         case .memoChanged: "予算の「\(Memo.fileName)」がほかで書き換えられたので、\(kept)。閉じて、開き直してください"
         case .leftHalfway: "途中でできなくなり、変えた分を元に戻せませんでした。フォルダの名前を確かめてください"
-        case .other(let reason): "\(kept): \(reason)"
+        case .other(let reason, _): "\(kept): \(reason)"
         }
     }
 
@@ -404,7 +404,7 @@ extension DocumentProblem {
         case .notPermitted: "\(name)を読む権限がありません"
         case .notDownloaded: "\(name)を取得できません。接続を確かめてください"
         case .changed: "元の書類\(name)の中身が、画面で確かめたときと違います"
-        case .other(let reason): "\(name)を読めません: \(reason)"
+        case .other(let reason, _): "\(name)を読めません: \(reason)"
         }
     }
 }
@@ -418,7 +418,7 @@ extension FolderWriteError {
             "案件のフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
         case .notPermitted: "変更する権限が無いので、\(kept)"
         case .notDownloaded: "今のメモを取得できないので、\(kept)。接続を確かめてください"
-        case .other(let reason): "\(kept): \(reason)"
+        case .other(let reason, _): "\(kept): \(reason)"
         case .nameTaken, .nameTooLong, .notEmpty, .document, .originalPlaceTaken, .originalPlaceMissing,
             .alreadyInside, .memoChanged, .leftHalfway:
             kept

@@ -11,6 +11,7 @@ struct BudgetBridgeApp: App {
     @State private var isChoosingDocuments = false
     @State private var newBudget: NewBudget?
     @State private var folderEdit: FolderEdit?
+    @State private var problemReport: ProblemReport?
     @State private var searchRequests = 0
 
     init() {
@@ -22,7 +23,9 @@ struct BudgetBridgeApp: App {
         updater.start()
     }
 
-    private var isShowingSheet: Bool { newCase != nil || newBudget != nil || folderEdit != nil }
+    private var isShowingSheet: Bool {
+        newCase != nil || newBudget != nil || folderEdit != nil || problemReport != nil
+    }
 
     private var selection: BudgetSelection? { store.budgetSelection }
 
@@ -40,7 +43,7 @@ struct BudgetBridgeApp: App {
             ContentView(
                 isChoosingRoot: $isChoosingRoot, isChoosingDocuments: $isChoosingDocuments,
                 newCase: $newCase, newBudget: $newBudget, folderEdit: $folderEdit,
-                searchRequests: searchRequests
+                problemReport: $problemReport, searchRequests: searchRequests
             )
             .environment(store)
             .environment(updater.update)
@@ -88,6 +91,10 @@ struct BudgetBridgeApp: App {
                 Button("読み直す") { Task { await store.refresh() } }
                     .keyboardShortcut("r")
                     .disabled(store.root == nil)
+            }
+            CommandGroup(after: .help) {
+                Button("不具合を報告…") { problemReport = store.problemReport() }
+                    .disabled(isShowingSheet || store.heldSelection != nil)
             }
         }
     }

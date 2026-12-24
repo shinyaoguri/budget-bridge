@@ -27,7 +27,8 @@ public enum FolderWriteError: Error, Hashable, Sendable {
     case memoChanged
     /// いくつかの変更の途中でできなくなり、済んだものを元にも戻せなかった
     case leftHalfway
-    case other(String)
+    /// 画面に出す文と、分かっていればエラーの番号
+    case other(String, ErrorCodes? = nil)
 }
 
 /// 実際のフォルダを変更する、ただ 1 つの場所 (docs/decisions/0012)。
@@ -115,7 +116,7 @@ public enum FolderWriter {
         NSFileCoordinator().coordinate(writingItemAt: folder, options: options, error: &refusal) {
             failure = body($0)
         }
-        if let refusal { failure = .other(refusal.localizedDescription) }
+        if let refusal { failure = .other(refusal.localizedDescription, ErrorCodes(refusal)) }
         if let failure { throw failure }
     }
 
@@ -140,7 +141,8 @@ public enum FolderWriter {
             }
         }
         if let outcome { return try outcome.get() }
-        throw .other(refusal?.localizedDescription ?? "ほかのアプリが使用中です")
+        throw .other(
+            refusal?.localizedDescription ?? "ほかのアプリが使用中です", refusal.map { ErrorCodes($0) })
     }
 
     static func error(for code: Int32, source: URL) -> FolderWriteError {
@@ -152,7 +154,7 @@ public enum FolderWriter {
         case EACCES, EPERM, EROFS: return .notPermitted
         case EDEADLK: return .notDownloaded
         case ENAMETOOLONG: return .nameTooLong
-        default: return .other(String(cString: strerror(code)))
+        default: return .other(String(cString: strerror(code)), ErrorCodes(posix: code))
         }
     }
 }
