@@ -44,7 +44,10 @@ struct EditBudgetView: View {
             ForEach($edit.flows) { $flow in
                 Section {
                     StageList(
-                        stages: $flow.stages, scroller: scroller, isFilled: isFilled
+                        stages: $flow.stages,
+                        candidates: StageCandidates(
+                            in: store.ledger ?? Ledger(), like: edit.original.path),
+                        scroller: scroller, isFilled: isFilled
                     )
                     .onSubmit(save)
                 } header: {

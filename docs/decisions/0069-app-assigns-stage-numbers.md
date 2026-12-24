@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-24、[#69](https://github.com/shinyaoguri/budget-bridge/issues/69))。カンバンは [0082](0082-summary-of-all-budgets.md) で予算ごとになり、別の予算と列を合わせる決定は要らなくなった ([#85](https://github.com/shinyaoguri/budget-bridge/issues/85))。番号の振り方は変わらない
+採用 (2026-12-24、[#69](https://github.com/shinyaoguri/budget-bridge/issues/69))。カンバンは [0082](0082-summary-of-all-budgets.md) で予算ごとになり、別の予算と列を合わせる決定は要らなくなった ([#85](https://github.com/shinyaoguri/budget-bridge/issues/85))。番号の振り方は変わらない。段階と、残額から引くかの初期値を、まねた予算に合わせる決定は [0172](0172-stage-candidates.md) が置き換えた
 
 ## 文脈
 

@@ -2,7 +2,7 @@
 
 ## 状態
 
-試作 (2026-12-24、[#158](https://github.com/shinyaoguri/budget-bridge/issues/158))。[0152](0152-one-label-per-budget.md) のうち、「Inbox」という名前の段階に入れる決定と、ラベルを予算の名前だけにする決定を置き換える
+試作 (2026-12-24、[#158](https://github.com/shinyaoguri/budget-bridge/issues/158))。[0152](0152-one-label-per-budget.md) のうち、「Inbox」という名前の段階に入れる決定と、ラベルを予算の名前だけにする決定を置き換える。予算をまねることは [0172](0172-stage-candidates.md) でやめ、新しい予算の先頭はいつも「未整理」になった
 
 ## 文脈
 
