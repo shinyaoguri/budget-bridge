@@ -33,9 +33,7 @@ struct NoticeBar: View {
 
     private var notices: some View {
         HStack(spacing: 12) {
-            let notices = Notices(
-                ledger: ledger, scope: scope, exclusions: store.exclusions ?? [],
-                exists: { store.urls[$0] != nil })
+            let notices = Notices(ledger: ledger, scope: scope)
             NoticeButton(
                 "確認が必要", systemImage: "exclamationmark.triangle.fill", color: .orange,
                 rows: notices.reviews)
@@ -75,41 +73,21 @@ struct Notices {
 
     var isEmpty: Bool { reviews.isEmpty && unread.isEmpty && uncounted.isEmpty && others.isEmpty }
 
-    /// - Parameter exists: その場所に、フォルダが見つかっているか
-    init(
-        ledger: Ledger, scope: FolderPath, exclusions: [FolderPath] = [],
-        exists: (FolderPath) -> Bool = { _ in true }
-    ) {
+    init(ledger: Ledger, scope: FolderPath) {
         reviews = ledger.reviews.filter { $0.path.isInside(scope) }
             .map {
                 // ルート自身は対象外にできない
                 let canExclude = $0.reason.allowsExclusion && !$0.path.components.isEmpty
                 return Row(path: $0.path, message: $0.reason.message, action: canExclude ? .exclude : nil)
             }
-        // 一覧を読めていないことは、どの予算を見ていても関わる
-        let list = FolderPath([ExclusionList.fileName])
-        unread = ledger.unread.filter { $0 == list || $0.isInside(scope) }
-            .map { path in
-                let message: String? =
-                    if path == list {
-                        "読めていないので、対象外にしたものも混ざっているかもしれません"
-                    } else if path.name == BalanceRules.fileName {
-                        Ledger.unreadRulesMessage
-                    } else {
-                        nil
-                    }
-                return Row(path: path, message: message)
+        unread = ledger.unread.filter { $0.isInside(scope) }
+            .map {
+                Row(path: $0, message: $0.name == BalanceRules.fileName ? Ledger.unreadRulesMessage : nil)
             }
         others = ledger.others.filter { $0.isInside(scope) }
             .map { Row(path: $0, message: nil, action: .exclude) }
-        excluded = exclusions.filter { $0.isInside(scope) }
-            .map { path in
-                // まだ中を読めていない場所なら、無いとは言えない
-                let isMissing = !exists(path) && !ledger.unread.contains { path.isInside($0) }
-                return Row(
-                    path: path, message: isMissing ? "見つかりません。名前が変わったか、動かされたかもしれません" : nil,
-                    action: .include)
-            }
+        excluded = ledger.excluded.filter { $0.isInside(scope) }
+            .map { Row(path: $0, message: nil, action: $0.marked(asExcluded: false) == nil ? nil : .include) }
         let cases = Set(ledger.budgets.flatMap(\.cases).map(\.path))
         uncounted = ledger.budgets.filter { $0.path.isInside(scope) }
             .flatMap { ledger.balance(of: $0)?.uncounted ?? [] }
@@ -168,7 +146,8 @@ private struct NoticeButton: View {
                             }
                             .help(
                                 action == .exclude
-                                    ? "フォルダはそのままで、一覧と残額に出さなくします" : "もう一度、一覧と残額に出します")
+                                    ? "名前の先頭に「_」を付けて、一覧と残額に出さなくします"
+                                    : "名前の先頭の「_」を外して、もう一度、一覧と残額に出します")
                         }
                         if let url = store.urls[row.path] {
                             Button("Finder で表示", systemImage: "magnifyingglass") {

@@ -50,7 +50,7 @@ import Testing
     /// 本物を読んだ結果から、設定だけを読めなかったことにする
     private nonisolated static func hidingRules(_ found: FolderScan) -> FolderScan {
         FolderScan(
-            root: found.root, urls: found.urls, identifiers: found.identifiers, exclusions: found.exclusions,
+            root: found.root, urls: found.urls, identifiers: found.identifiers,
             unreadRules: Set(found.rules.keys))
     }
 

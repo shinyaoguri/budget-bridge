@@ -14,14 +14,12 @@ import Testing
 
     init() throws {
         root = FileManager.default.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
-        for path in ["10_検討中/机_3000円", "20_発注済/電球_500円", "20_発注済/写真_900円", "80_完了"] {
+        for path in ["10_検討中/机_3000円", "20_発注済/電球_500円", "20_発注済/_写真_900円", "80_完了"] {
             try FileManager.default.createDirectory(
                 at: root.appending(path: "2026年度/科研費A_10万円/\(path)"), withIntermediateDirectories: true)
         }
         try Data("検討中: 引かない\n".utf8)
             .write(to: root.appending(path: "2026年度/科研費A_10万円/残額の計算.txt"))
-        try Data("管理の対象にしないフォルダ\n2026年度 > 科研費A_10万円 > 20_発注済 > 写真_900円\n".utf8)
-            .write(to: root.appending(path: "はじめにお読みください.txt"))
     }
 
     deinit { try? FileManager.default.removeItem(at: root) }

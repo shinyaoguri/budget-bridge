@@ -1,7 +1,6 @@
 import BudgetBridgeCore
 import BudgetBridgeFiles
 import Foundation
-import Synchronization
 import Testing
 
 @testable import BudgetBridge
@@ -11,7 +10,7 @@ import Testing
     private let root: URL
     private let undoManager = UndoManager()
     private static let catalogs = FolderPath(["科研費A_10万円", "20_発注済", "カタログ集"])
-    private static let listFile = FolderPath(["はじめにお読みください.txt"])
+    private static let marked = FolderPath(["科研費A_10万円", "20_発注済", "_カタログ集"])
 
     init() throws {
         root = FileManager.default.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
@@ -23,14 +22,17 @@ import Testing
 
     deinit { try? FileManager.default.removeItem(at: root) }
 
-    private func store(
-        scan: @escaping LedgerStore.Scan = { try FolderScanner.scan($0, fetching: $1) }
-    ) async throws -> LedgerStore {
+    private func store() async throws -> LedgerStore {
         let defaults = try #require(UserDefaults(suiteName: "ExcludeFolderTests-\(UUID().uuidString)"))
-        let store = LedgerStore(defaults: defaults, scan: scan)
+        let store = LedgerStore(defaults: defaults)
         store.undoManager = undoManager
         await store.choose(root)
         return store
+    }
+
+    private func exists(_ path: FolderPath) -> Bool {
+        FileManager.default.fileExists(
+            atPath: root.appending(path: path.components.joined(separator: "/")).path)
     }
 
     private func titles(_ store: LedgerStore) -> [String] {
@@ -49,66 +51,71 @@ import Testing
         }
     }
 
-    @Test("対象外にすると一覧と残額から消え、取り消すと戻る")
+    @Test("対象外にすると名前に印が付いて一覧と残額から消え、取り消すと戻る")
     func excludeAndUndo() async throws {
         let store = try await store()
         #expect(isIncomplete(store) == true)
         await store.setExcluded(true, Self.catalogs)
         try await wait { titles(store) == ["電球"] }
-        #expect(store.exclusions == [Self.catalogs])
+        #expect(store.ledger?.excluded == [Self.marked])
         #expect(isIncomplete(store) == false)
+        #expect(exists(Self.marked) && !exists(Self.catalogs))
+        #expect(undoManager.undoActionName == "対象外の変更")
 
         undoManager.undo()
         try await wait { titles(store) == ["カタログ集", "電球"] }
-        #expect(store.exclusions == [])
+        #expect(store.ledger?.excluded == [])
         undoManager.redo()
         try await wait { titles(store) == ["電球"] }
-        #expect(FileManager.default.fileExists(atPath: root.appending(path: "科研費A_10万円/20_発注済/カタログ集").path))
+
+        await store.setExcluded(false, Self.marked)
+        try await wait { titles(store) == ["カタログ集", "電球"] }
+        #expect(exists(Self.catalogs))
     }
 
-    @Test("一覧に書けなければ、理由を出して何も変えない")
+    @Test("書類も対象外にでき、開いている案件は印が付いても入力を失わない")
+    func documentAndOpenCase() async throws {
+        let pdf = FolderPath(["科研費A_10万円", "20_発注済", "_控え.pdf"])
+        try Data("x".utf8).write(to: root.appending(path: "科研費A_10万円/20_発注済/_控え.pdf"))
+        let store = try await store()
+        await store.setExcluded(false, pdf)
+        try await wait { store.ledger?.reviews.map(\.reason) == [.looseDocument] }
+
+        store.selectedCase = Self.catalogs
+        store.updateEdit(try #require(store.edit).id) { $0.draft.title = "見本帳" }
+        await store.setExcluded(true, Self.catalogs)
+        try await wait { store.edit?.isMissing == true }
+        undoManager.undo()
+        try await wait { store.edit?.isMissing == false }
+        #expect(store.edit?.draft.title == "見本帳")
+    }
+
+    @Test("同じ名前があるか、見つからなければ、理由を出して何も変えない")
     func failure() async throws {
         let store = try await store()
-        await store.setExcluded(true, FolderPath(["a > b"]))
-        #expect(store.problem?.contains("対象外にしませんでした") == true)
+        try FileManager.default.createDirectory(
+            at: root.appending(path: "科研費A_10万円/20_発注済/_カタログ集"), withIntermediateDirectories: false)
+        await store.setExcluded(true, Self.catalogs)
+        #expect(store.problem == FolderWriteError.nameTaken.message(for: .exclude))
+        #expect(exists(Self.catalogs))
+        await store.setExcluded(true, FolderPath(["無い"]))
+        #expect(store.problem == FolderWriteError.sourceMissing.message(for: .exclude))
         #expect(!undoManager.canUndo)
     }
 
-    @Test("一覧を読めなくなったら、前の一覧を使う。前も無ければ、混ざっているかもしれないと知らせる")
-    func unreadableList() async throws {
-        try FolderWriter.setExcluded(true, Self.catalogs, in: root)
-        let isReadable = Mutex(true)
-        let scan: LedgerStore.Scan = { url, fetching in
-            let found = try FolderScanner.scan(url, fetching: fetching)
-            return FolderScan(
-                root: found.root, urls: found.urls, identifiers: found.identifiers,
-                exclusions: isReadable.withLock { $0 } ? found.exclusions : nil)
-        }
-        let before = try await store(scan: scan)
-        isReadable.withLock { $0 = false }
-        await before.refresh()
-        #expect(titles(before) == ["電球"])
-        #expect(before.ledger?.unread == [])
-
-        let first = try await store(scan: scan)
-        #expect(titles(first) == ["カタログ集", "電球"])
-        #expect(first.ledger?.unread == [Self.listFile])
-
-        isReadable.withLock { $0 = true }
-        await first.refresh()
-        #expect(titles(first) == ["電球"])
-        #expect(first.ledger?.unread == [])
-    }
-
-    @Test("手元に無い一覧は、取得して読む")
-    func fetchesList() async throws {
-        try FolderWriter.setExcluded(true, Self.catalogs, in: root)
-        let store = try await store { url, fetching in
-            let found = try FolderScanner.scan(url, fetching: true)
-            return FolderScan(
-                root: found.root, urls: found.urls, exclusions: fetching ? found.exclusions : nil)
+    @Test("上のフォルダを改名しても、対象外のままになる")
+    func survivesRename() async throws {
+        let store = try await store()
+        await store.setExcluded(true, Self.catalogs)
+        try FileManager.default.moveItem(
+            at: root.appending(path: "科研費A_10万円"), to: root.appending(path: "基盤_10万円"))
+        let new = FolderPath(["基盤_10万円"])
+        try await wait {
+            Task { await store.refresh() }
+            return store.ledger?.budgets.map(\.path) == [new]
         }
         #expect(titles(store) == ["電球"])
+        #expect(store.ledger?.excluded == [FolderPath(new.components + ["20_発注済", "_カタログ集"])])
     }
 }
 
@@ -125,14 +132,13 @@ import Testing
         return ledger
     }()
 
-    @Test("場所が見つからない対象外を示す。まだ読めていない場所の中なら、無いとは言わない")
-    func missing() {
-        let paths = ["ある", "無い", "2025年度"].map { FolderPath([$0, "カタログ集"]) }
-        let notices = Notices(
-            ledger: Self.ledger, scope: FolderPath(), exclusions: paths,
-            exists: { $0.components.first == "ある" })
-        #expect(notices.excluded.map { $0.message != nil } == [false, true, false])
-        #expect(notices.excluded.allSatisfy { $0.action == .include })
+    @Test("見ている範囲の対象外だけを出す。印を外すと名前が無くなるものは、対象に戻せない")
+    func excluded() {
+        var ledger = Self.ledger
+        ledger.excluded = [["科研費A_10万円", "_写真"], ["科研費A_10万円", "_"], ["_控え"]].map { FolderPath($0) }
+        let notices = Notices(ledger: ledger, scope: FolderPath(["科研費A_10万円"]))
+        #expect(notices.excluded.map(\.action) == [.include, nil])
+        #expect(Notices(ledger: ledger, scope: FolderPath()).excluded.count == 3)
     }
 
     @Test("対象外にできるのは、名前や置き場所についての知らせだけ")
@@ -153,14 +159,5 @@ import Testing
         let rows = Notices(ledger: ledger, scope: FolderPath()).uncounted
         let actions = Dictionary(uniqueKeysWithValues: rows.map { ($0.path.name ?? "", $0.action) })
         #expect(actions == ["見本": .exclude, "80_完了": nil])
-    }
-
-    @Test("一覧を読めていないことは、どの予算を見ていても出す")
-    func unreadList() {
-        var ledger = Self.ledger
-        ledger.unread.append(FolderPath([ExclusionList.fileName]))
-        let notices = Notices(ledger: ledger, scope: FolderPath(["科研費A_10万円"]))
-        #expect(notices.unread.count == 1)
-        #expect(notices.unread.first?.message != nil)
     }
 }

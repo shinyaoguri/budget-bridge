@@ -15,8 +15,6 @@ final class LedgerStore {
     /// 一度も読めていなければ `nil`。読み直せなくなっても、前の結果を残す
     private(set) var ledger: Ledger?
     private(set) var urls: [FolderPath: URL] = [:]
-    /// 管理の対象にしないフォルダ。一度も読めていなければ `nil`
-    private(set) var exclusions: [FolderPath]?
     /// 最後に読めた `残額の計算.txt`。一度も読めていないものは無い
     @ObservationIgnored private var rules: [FolderPath: BalanceRules] = [:]
     private(set) var isFetching = false
@@ -112,7 +110,6 @@ final class LedgerStore {
         foldedColumns = savedFoldedColumns()
         ledger = nil
         urls = [:]
-        exclusions = nil
         rules = [:]
         failure = nil
         lastRead = nil
@@ -215,7 +212,7 @@ final class LedgerStore {
                 show(ledger, of: found)
             }
             let lacksRules = ledger.budgets.contains { found.unreadRules.contains($0.path) }
-            if ledger.unread.isEmpty, found.exclusions != nil, !lacksRules { return }
+            if ledger.unread.isEmpty, !lacksRules { return }
         }
         guard !isFetching else { return }
 
@@ -238,14 +235,9 @@ final class LedgerStore {
     }
 
     private func read(_ scan: FolderScan) -> Ledger {
-        // 読めなければ前の一覧を使う。それも無ければ、対象外のはずのものが混ざっているかもしれないと知らせる
-        let excluded = scan.exclusions ?? exclusions
         let rules = knownRules(in: scan)
-        var ledger = Ledger.read(
-            root: scan.root, excluded: Set(excluded ?? []), rules: rules,
-            unreadRules: scan.unreadRules.subtracting(rules.keys))
-        if excluded == nil { ledger.unread.append(FolderPath([ExclusionList.fileName])) }
-        return ledger
+        return Ledger.read(
+            root: scan.root, rules: rules, unreadRules: scan.unreadRules.subtracting(rules.keys))
     }
 
     /// 読めないものは、前に読めた内容を使う
@@ -276,7 +268,6 @@ final class LedgerStore {
         identifiers = scan.identifiers
         if self.ledger != ledger { self.ledger = ledger }
         if urls != scan.urls { urls = scan.urls }
-        if let found = scan.exclusions, exclusions != found { exclusions = found }
         rules = knownRules(in: scan)
         // 別の案件に入力の途中なら、そのまま続けてもらう
         if let createdCase, edit?.hasUnsavedInput != true { open(createdCase) }
@@ -488,7 +479,7 @@ struct FolderChange: Sendable {
         case createBudget
         /// 作った予算のフォルダを、作ったときのままならゴミ箱へ移す。元と先は同じ場所にする
         case discardBudget
-        /// 管理の対象にしないフォルダの一覧に足す・一覧から外す。元と先はルートにする
+        /// 管理の対象から外す・対象に戻す。名前の先頭の印だけを変える
         case exclude, include
         /// 段階を残額から引くかどうかを決める。元と先は予算のフォルダにする
         case setRule
@@ -544,7 +535,7 @@ struct FolderChange: Sendable {
     var contents: [NewItem] = []
     /// 残額から引くかどうかを決める段階
     var rule: RuleChange?
-    /// 予算かまとまりを変えるときに、順に行うこと
+    /// 予算を変えるときに、順に行うこと
     var steps: [FolderStep] = []
     /// `steps` で名前が変わるフォルダ
     var stepRenames: [FolderRename] = []
@@ -627,15 +618,15 @@ extension LedgerStore {
     }
 
     func plan(for new: NewBudget, in ledger: Ledger) throws(BudgetProblem) -> NewBudget.Plan {
-        try new.plan(in: ledger, rootName: root?.lastPathComponent ?? "", excluded: exclusions ?? [])
+        try new.plan(in: ledger, rootName: root?.lastPathComponent ?? "")
     }
 
     func plan(for edit: BudgetEdit, in ledger: Ledger) throws(BudgetProblem) -> BudgetEdit.Plan {
-        try edit.plan(in: ledger, rootName: root?.lastPathComponent ?? "", excluded: exclusions ?? [])
+        try edit.plan(in: ledger, rootName: root?.lastPathComponent ?? "")
     }
 
     func plan(for period: PeriodRename, in ledger: Ledger) throws(BudgetProblem) -> FolderRename? {
-        try period.plan(in: ledger, rootName: root?.lastPathComponent ?? "", excluded: exclusions ?? [])
+        try period.plan(in: ledger, rootName: root?.lastPathComponent ?? "")
     }
 
     /// 予算の名前・金額・段階を変える
@@ -663,23 +654,21 @@ extension LedgerStore {
             return false
         }
         guard let rename else { return true }
-        guard let root, let folder = urls[rename.from] else {
+        guard let folder = urls[rename.from] else {
             problem = FolderWriteError.sourceMissing.message(for: .renamePeriod)
             return false
         }
-        let destination = FolderWriter.renamed(folder, to: rename.to.name ?? "")
         return await run(
             FolderChange(
-                operation: .renamePeriod, source: folder, destination: destination, from: rename.from,
-                to: rename.to,
-                steps: [.renameExclusions(in: root, [rename]), .rename(folder, to: destination)],
-                stepRenames: [rename]))
+                operation: .renamePeriod, source: folder,
+                destination: FolderWriter.renamed(folder, to: rename.to.name ?? ""), from: rename.from,
+                to: rename.to))
     }
 
     /// 段階を先に変え、予算のフォルダは最後に変える
     private func change(_ plan: BudgetEdit.Plan, of budget: FolderPath) async -> Bool {
         guard !plan.isEmpty else { return true }
-        guard let root, let folder = urls[budget] else {
+        guard let folder = urls[budget] else {
             problem = FolderWriteError.sourceMissing.message(for: .editBudget)
             return false
         }
@@ -709,7 +698,6 @@ extension LedgerStore {
         }
         if !plan.stageNames.isEmpty { steps.append(.renameStages(in: folder, plan.stageNames)) }
         if !plan.rules.isEmpty { steps.append(.setRules(in: folder, plan.rules)) }
-        if !plan.renames.isEmpty { steps.append(.renameExclusions(in: root, plan.renames)) }
         return await run(
             FolderChange(
                 operation: .editBudget, source: folder,
@@ -775,13 +763,18 @@ extension LedgerStore {
             from: move.item, to: move.result)
     }
 
-    /// 管理の対象から外す・対象に戻す。フォルダには触れず、ルートの一覧だけを書き換える
+    /// 管理の対象から外す・対象に戻す
     func setExcluded(_ isExcluded: Bool, _ item: FolderPath) async {
-        guard let root else { return }
+        guard let new = item.marked(asExcluded: isExcluded), let name = new.name else { return }
+        let operation: FolderChange.Operation = isExcluded ? .exclude : .include
+        guard let source = urls[item] else {
+            problem = FolderWriteError.sourceMissing.message(for: operation)
+            return
+        }
         await run(
             FolderChange(
-                operation: isExcluded ? .exclude : .include, source: root, destination: root, from: item,
-                to: item))
+                operation: operation, source: source, destination: FolderWriter.renamed(source, to: name),
+                from: item, to: new))
     }
 
     /// 段階を、この予算の残額から引くかどうかを決める
@@ -889,8 +882,9 @@ extension LedgerStore {
         let result = await onOwnThread {
             var change = change
             switch change.operation {
-            case .move, .rename: try moveFolder(change.source, change.destination)
-            case .editBudget, .renamePeriod:
+            case .move, .rename, .renamePeriod, .exclude, .include:
+                try moveFolder(change.source, change.destination)
+            case .editBudget:
                 try FolderWriter.perform(change.steps, move: moveFolder, trash: trash)
             case .create:
                 change.documents = try FolderWriter.create(
@@ -903,8 +897,6 @@ extension LedgerStore {
             case .createBudget: try FolderWriter.create(change.destination, containing: change.contents)
             case .discardBudget:
                 try FolderWriter.discard(change.source, containing: change.contents, trash: trash)
-            case .exclude: try FolderWriter.setExcluded(true, change.from, in: change.source)
-            case .include: try FolderWriter.setExcluded(false, change.from, in: change.source)
             case .setRule:
                 guard let rule = change.rule else { break }
                 try FolderWriter.setRule(rule.new, for: rule.stage, in: change.source)

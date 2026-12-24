@@ -5,6 +5,8 @@ public struct Ledger: Hashable, Sendable {
     public var reviews: [Review] = []
     /// 手続きと関係なさそうなフォルダ。無視したことが分かるように残す
     public var others: [FolderPath] = []
+    /// 人が管理の対象から外したもの。隠したことが分かるように残す
+    public var excluded: [FolderPath] = []
     /// 中を読めていないフォルダ
     public var unread: [FolderPath] = []
 

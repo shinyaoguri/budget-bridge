@@ -12,8 +12,6 @@ public enum FolderStep: Hashable, Sendable {
     case renameStages(in: URL, [StageRename])
     /// 予算のフォルダの `残額の計算.txt` の、残額から引くかどうかを変える
     case setRules(in: URL, [RuleChange])
-    /// ルートの対象外の一覧の、場所を合わせる
-    case renameExclusions(in: URL, [FolderRename])
 
     public var reversed: FolderStep {
         switch self {
@@ -22,7 +20,6 @@ public enum FolderStep: Hashable, Sendable {
         case .discard(let folder): .create(folder)
         case .setRules(let budget, let changes): .setRules(in: budget, changes.reversed().map(\.reversed))
         case .renameStages(let budget, let names): .renameStages(in: budget, names.map(\.reversed))
-        case .renameExclusions(let root, let renames): .renameExclusions(in: root, renames.reversedRenames)
         }
     }
 }
@@ -75,12 +72,6 @@ extension FolderWriter {
                 var rules = BalanceRules(text: text)
                 if let name = rules.rename(names) { throw unwritable(stage: name) }
                 return rules.text
-            }
-        case .renameExclusions(let root, let renames):
-            try updateText(at: FolderScanner.exclusionFile(in: root)) { text throws(FolderWriteError) in
-                var list = ExclusionList(text: text)
-                guard list.rename(renames) else { throw unwritableExclusion }
-                return list.text
             }
         }
     }

@@ -10,14 +10,12 @@ extension Ledger {
     /// その上を流れ・予算・まとまりとみなす。合わないものは推測で処理せず `reviews` か `others` に残す。
     ///
     /// - Parameters:
-    ///   - excluded: 人が「管理の対象にしない」と決めたフォルダ
     ///   - rules: フォルダごとの `残額の計算.txt`。予算のフォルダのものだけを使う
     ///   - unreadRules: `残額の計算.txt` があるのに、まだ読めていないフォルダ
     public static func read(
-        root: FolderNode, excluded: Set<FolderPath> = [], rules: [FolderPath: BalanceRules] = [:],
-        unreadRules: Set<FolderPath> = []
+        root: FolderNode, rules: [FolderPath: BalanceRules] = [:], unreadRules: Set<FolderPath> = []
     ) -> Ledger {
-        var reader = LedgerReader(rootName: root.name, excluded: excluded)
+        var reader = LedgerReader(rootName: root.name)
         var ledger = reader.read(root)
         ledger.apply(rules, unread: unreadRules)
         return ledger
@@ -46,13 +44,9 @@ extension Ledger {
 
 private struct LedgerReader {
     let rootName: String
-    let excluded: Set<FolderPath>
     private var ledger = Ledger()
 
-    init(rootName: String, excluded: Set<FolderPath>) {
-        self.rootName = rootName
-        self.excluded = excluded
-    }
+    init(rootName: String) { self.rootName = rootName }
 
     mutating func read(_ root: FolderNode) -> Ledger {
         _ = visit(root, at: FolderPath())
@@ -66,7 +60,10 @@ private struct LedgerReader {
             ledger.unread.append(path)
             return true
         }
-        let folders = children.filter(\.isFolder).filter { !excluded.contains(path.appending($0.name)) }
+        let folders = children.filter { $0.isFolder && !ExclusionMark.isMarked($0.name) }
+        // 関わりの無いフォルダの中でも残す。ここに出ないと、対象に戻せない
+        ledger.excluded += children.filter { $0.isFolder && ExclusionMark.isMarked($0.name) }
+            .map { path.appending($0.name) }
         let stages = folders.compactMap { folder in
             Stage(folderName: folder.name).map { (folder: folder, stage: $0) }
         }
@@ -109,11 +106,18 @@ private struct LedgerReader {
             if folder.content == .unreadFolder { ledger.unread.append(stagePath) }
             for child in folder.children {
                 let childPath = stagePath.appending(child.name)
-                guard !excluded.contains(childPath) else { continue }
+                let isExcluded = ExclusionMark.isMarked(child.name)
                 guard child.isFolder else {
-                    if child.name.lowercased().hasSuffix(".pdf") {
+                    guard child.name.lowercased().hasSuffix(".pdf") else { continue }
+                    if isExcluded {
+                        ledger.excluded.append(childPath)
+                    } else {
                         ledger.reviews.append(Review(path: childPath, reason: .looseDocument))
                     }
+                    continue
+                }
+                guard !isExcluded else {
+                    ledger.excluded.append(childPath)
                     continue
                 }
                 let reading = CaseName.read(child.name)

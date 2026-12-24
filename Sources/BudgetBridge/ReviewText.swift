@@ -174,8 +174,13 @@ extension FolderWriteError {
         if operation == .setRule, self == .sourceMissing {
             return "予算のフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
         }
-        if [.exclude, .include].contains(operation), self == .sourceMissing || self == .destinationMissing {
-            return "管理するフォルダが見つからないので、\(kept)"
+        if [.exclude, .include].contains(operation) {
+            switch self {
+            case .nameTaken: return "名前を変えた先に同じ名前のものがあるので、\(kept)"
+            case .sourceMissing, .destinationMissing:
+                return "名前を変えるものが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
+            default: break
+            }
         }
         if [.createBudget, .discardBudget].contains(operation) {
             switch self {
@@ -301,7 +306,7 @@ extension BudgetProblem {
         case .hiddenName: "「.」で始まる名前は使えません。フォルダが隠れてしまいます"
         case .unusableCharacter: "「:」や改行は、フォルダ名に使えません"
         case .nameTaken(let path): "「\(path)」は、すでにあります"
-        case .excluded: "この場所は管理の対象から外してあります。名前を変えるか、対象に戻してください"
+        case .excluded: "「_」で始まる名前は使えません。管理の対象から外す印と読まれます"
         case .misread: "このままでは、入力したとおりの予算として読まれません。まとまりや予算の名前から、金額や番号を外してください"
         case .missingStageName: "段階の名前を入力してください"
         case .missingPeriodName: "まとまりの名前を入力してください"

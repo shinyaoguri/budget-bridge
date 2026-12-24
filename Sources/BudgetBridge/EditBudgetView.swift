@@ -53,7 +53,7 @@ struct EditBudgetView: View {
     }
 
     private func isFilled(_ stage: NewStage) -> Bool {
-        !edit.canRemove(stage, in: store.ledger ?? Ledger(), excluded: store.exclusions ?? [])
+        !edit.canRemove(stage, in: store.ledger ?? Ledger())
     }
 }
 
