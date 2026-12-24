@@ -49,7 +49,10 @@ final class LedgerStore {
     /// 選んでいるルートの、見た目の好み
     private(set) var preferences: RootPreferences
     /// 作成・移動・改名を取り消すための記録先。ウィンドウが持つものを使う
-    @ObservationIgnored weak var undoManager: UndoManager?
+    var undoManager: UndoManager? {
+        get { undoHistory.manager }
+        set { undoHistory.manager = newValue }
+    }
 
     @ObservationIgnored private var identifiers: [FolderPath: UInt64] = [:]
     @ObservationIgnored private var isReadingLocal = false
@@ -59,11 +62,8 @@ final class LedgerStore {
     @ObservationIgnored private var generation = 0
     /// 取得を待っている間に、手元の分を読み直した回数
     @ObservationIgnored private var localReads = 0
-    /// 変更を始めた回数。変更より前に始めた読み取りの結果を捨てるために使う
-    @ObservationIgnored private var changes = 0
-    /// まだ終わっていない変更の数
-    @ObservationIgnored private var pendingChanges = 0
-    @ObservationIgnored private var lastChange: Task<Void, Never>?
+    @ObservationIgnored private let queue = FolderChangeQueue()
+    @ObservationIgnored private let undoHistory = UndoHistory()
     /// 変更した後、まだ画面に出していないもの
     @ObservationIgnored private var unshownChanges: [FolderChange] = []
     /// 作ったばかりで、読み直したら詳細を開く案件
@@ -72,7 +72,6 @@ final class LedgerStore {
     @ObservationIgnored private var memoReads: Set<URL> = []
     /// メモの保存を始めたか終えた回数。保存より前に始めた読み取りの結果を捨てるために使う
     @ObservationIgnored private var memoChanges = 0
-    @ObservationIgnored private var undoTargets: [UndoTarget] = []
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let scan: Scan
     @ObservationIgnored private let moveFolder: MoveFolder
@@ -137,7 +136,7 @@ final class LedgerStore {
         identifiers = [:]
         unshownChanges = []
         createdCase = nil
-        forgetUndo()
+        undoHistory.removeAll()
         isReadingLocal = false
         changedWhileReading = false
         isFetching = false
@@ -172,10 +171,7 @@ final class LedgerStore {
         let old = preferences.budgetOrder
         preferences.setOrder(order)
         ledger?.arrange(by: order)
-        undoManager?.registerUndo(withTarget: self) { store in
-            MainActor.assumeIsolated { store.change(old) }
-        }
-        undoManager?.setActionName("予算の並べ替え")
+        undoHistory.add(named: "予算の並べ替え") { [weak self] in self?.change(old) }
     }
 
     /// 左で選んだ、カンバンに出す範囲
@@ -224,9 +220,9 @@ final class LedgerStore {
     /// 取得はオフラインだと長く止まることがある。止まっている間も、手元の分の読み直しは続ける。
     func refresh() async {
         // 変更の途中は読まない。終わったら読み直す
-        guard let root, !isReadingLocal, pendingChanges == 0 else { return }
+        guard let root, !isReadingLocal, queue.pending == 0 else { return }
         let current = generation
-        let changesBefore = changes
+        let changesBefore = queue.requested
         isReadingLocal = true
         let local = await run(root, fetching: false)
         guard current == generation else { return }
@@ -236,7 +232,7 @@ final class LedgerStore {
             Task { await refresh() }
         }
         // 読んでいる間に変更した。古い結果を見せると、動かしたカードが元の列へ戻って見える
-        guard changesBefore == changes else { return await refresh() }
+        guard changesBefore == queue.requested else { return await refresh() }
         localReads += 1
 
         if case .success(let found) = local {
@@ -264,7 +260,7 @@ final class LedgerStore {
         isFetching = false
         switch fetched {
         case .success(let found):
-            if localReads == startedAt, changesBefore == changes {
+            if localReads == startedAt, changesBefore == queue.requested {
                 guard follow(found.ledger.format) else { return }
                 show(withKnownFormat(found.ledger), of: found)
             } else {
@@ -397,20 +393,21 @@ extension LedgerStore {
             let text = memo.textToSave,
             let folder = urls[edit.card.id]
         else { return }
-        if let message = format.message {
-            problem = message
+        let current = generation
+        let task: Task<Result<Void, any Error>, Never>
+        do {
+            // 移動や改名の途中で保存しないよう、同じ順番待ちに並ぶ
+            task = try queue.add(in: format, changesFolders: false) {
+                try FolderWriter.saveMemo(text, in: folder, replacing: memo.base)
+            } finish: {
+                $0
+            }
+        } catch {
+            problem = error.message
             return
         }
         updateEdit(edit.id) { $0.memo.edit?.isSaving = true }
-        let current = generation
         memoChanges += 1
-        // 移動や改名の途中で保存しないよう、同じ順番待ちに並ぶ
-        let previous = lastChange
-        let task = Task {
-            _ = await previous?.value
-            return await onOwnThread { try FolderWriter.saveMemo(text, in: folder, replacing: memo.base) }
-        }
-        lastChange = Task { _ = await task.value }
         let result = await task.value
         memoChanges += 1
         updateEdit(edit.id) { $0.memo.edit?.isSaving = false }
@@ -542,14 +539,6 @@ extension LedgerStore {
     }
 }
 
-/// 取り消しの記録 1 つ分。まとめて行った変更は、1 回で取り消す
-@MainActor private final class UndoTarget {
-    /// うまくいかなかったものは、後から外す
-    var changes: [FolderChange]
-
-    init(_ changes: [FolderChange]) { self.changes = changes }
-}
-
 /// できなかった変更と、その理由
 struct ChangeFailure: Error {
     /// 理由だけで何のことか分かるなら `nil`
@@ -676,7 +665,7 @@ extension LedgerStore {
         // 移している間に、別のフォルダを選び直していることがある
         guard current == generation else { return true }
         // 残しておくと、削除を戻すつもりの ⌘Z で、その前の別の変更が戻る
-        forgetUndo()
+        undoHistory.removeAll()
         if shownBudget?.budget?.isInside(budget.path) == true { budgetSelection = .all }
         return true
     }
@@ -812,10 +801,6 @@ extension LedgerStore {
 
     private func finish(_ changes: [FolderChange]) async -> (done: [FolderChange], failures: [ChangeFailure])
     {
-        // 取り消しも含めて、フォルダの変更はすべてここを通る
-        if let message = format.message {
-            return ([], changes.map { _ in ChangeFailure(item: nil, reason: message) })
-        }
         // 間にほかの変更が入らないよう、先に全部並べる
         let tasks = changes.map(enqueue)
         var done: [FolderChange] = []
@@ -866,32 +851,33 @@ extension LedgerStore {
         notice = nil
     }
 
-    /// 変更は 1 つずつ、頼まれた順に行う
-    ///
     /// - Returns: 実際に行った変更か、できなかった理由を返すもの
     private func enqueue(_ change: FolderChange) -> Task<Result<FolderChange, ChangeFailure>, Never> {
-        changes += 1
-        pendingChanges += 1
-        let previous = lastChange
-        let task = Task {
-            _ = await previous?.value
-            return await perform(change)
-        }
-        lastChange = Task { _ = await task.value }
-        return task
-    }
-
-    private func perform(_ change: FolderChange) async -> Result<FolderChange, ChangeFailure> {
         let current = generation
         let moveFolder = moveFolder
         let trash = trash
-        let result = await onOwnThread { try change.perform(move: moveFolder, trash: trash) }
-        pendingChanges -= 1
-        // 取得を待って長く止まることがあるので、読み直しの終わりは待たない
-        defer { Task { await refresh() } }
+        do {
+            return try queue.add(in: format) {
+                try change.perform(move: moveFolder, trash: trash)
+            } finish: { [self] result in
+                // 取得を待って長く止まることがあるので、読み直しの終わりは待たない
+                defer { Task { await refresh() } }
+                return follow(result, of: change, isCurrent: current == generation)
+            }
+        } catch {
+            return Task { .failure(ChangeFailure(item: nil, reason: error.message)) }
+        }
+    }
+
+    /// 行った変更を、次の読み直しで画面に出すまで覚える
+    ///
+    /// - Parameter isCurrent: 待っている間に、別のルートを選んでいないか
+    private func follow(
+        _ result: Result<FolderChange, any Error>, of change: FolderChange, isCurrent: Bool
+    ) -> Result<FolderChange, ChangeFailure> {
         switch result {
         case .success(let change):
-            if current == generation {
+            if isCurrent {
                 unshownChanges.append(change)
                 if case .create(let creation) = change { createdCase = creation.folder.path }
                 if case .discardDocument(let addition) = change, let edit,
@@ -902,9 +888,7 @@ extension LedgerStore {
             }
             return .success(change)
         case .failure(let error):
-            if current == generation {
-                recentFailures.remember(.init(change.operation.reportName, error))
-            }
+            if isCurrent { recentFailures.remember(.init(change.operation.reportName, error)) }
             let reason =
                 (error as? FolderWriteError)?.message(for: change.operation) ?? error.localizedDescription
             return .failure(ChangeFailure(item: change.subject, reason: reason))
@@ -912,34 +896,29 @@ extension LedgerStore {
     }
 
     @discardableResult
-    private func registerUndo(of changes: [FolderChange]) -> UndoTarget {
-        let target = UndoTarget(changes)
-        undoTargets.append(target)
-        undoManager?.registerUndo(withTarget: target) { [weak self] target in
-            MainActor.assumeIsolated { self?.undo(target.changes) }
-        }
-        undoManager?.setActionName(changes.first?.operation.undoName ?? "")
-        return target
+    private func registerUndo(of changes: [FolderChange]) -> UndoHistory.Entry {
+        undoHistory.add(named: changes.first?.operation.undoName ?? "", undoing(changes))
     }
 
-    private func forgetUndo() {
-        for target in undoTargets { undoManager?.removeAllActions(withTarget: target) }
-        undoTargets = []
-        // 予算の並べ替え
-        undoManager?.removeAllActions(withTarget: self)
+    private func undoing(_ changes: [FolderChange]) -> @MainActor () -> Void {
+        { [weak self] in self?.undo(changes) }
     }
 
     /// 取り消しとやり直しの両方で呼ばれる
     private func undo(_ changes: [FolderChange]) {
         let reversed = changes.reversed().compactMap(\.reversed)
         // 逆向きの記録は、呼ばれているうちに登録しないと「やり直す」にならない
-        let target = registerUndo(of: reversed)
+        let entry = registerUndo(of: reversed)
         Task {
             let (done, failures) = await finish(reversed)
             report(failures, of: reversed.count)
             reportLeftBehind(in: done)
-            target.changes = done
-            if done.isEmpty { undoManager?.removeAllActions(withTarget: target) }
+            if done.isEmpty {
+                undoHistory.remove(entry)
+            } else {
+                // うまくいかなかったものは、記録から外す
+                entry.undo = undoing(done)
+            }
         }
     }
 }
