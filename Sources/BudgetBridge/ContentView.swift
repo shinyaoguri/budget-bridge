@@ -77,8 +77,9 @@ struct ContentView: View {
             _ in
             Task { await store.refresh() }
         }
+        .task(id: store.root) { await store.followFolder { NSApp.isActive } }
         .task {
-            // 別の Mac での変更は通知されるとは限らないので、前面にいる間は一定間隔でも読む
+            // 手元に取得していないフォルダの中の変更は知らされないので、前面にいる間は一定間隔でも読む
             await refreshInBackground()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))

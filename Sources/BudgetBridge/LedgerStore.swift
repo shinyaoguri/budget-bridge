@@ -11,6 +11,7 @@ final class LedgerStore {
     typealias ReadMemo = @Sendable (_ folder: URL) throws -> MemoFile
     typealias SearchMemo = @Sendable (_ folder: URL, _ fetching: Bool) throws -> MemoFile
     typealias Trash = @Sendable (_ folder: URL) throws -> Void
+    typealias Watch = @Sendable (_ root: URL) -> AsyncStream<Void>
 
     private(set) var root: URL?
     /// 一度も読めていなければ `nil`。読み直せなくなっても、前の結果を残す
@@ -56,6 +57,8 @@ final class LedgerStore {
 
     @ObservationIgnored private var identifiers: [FolderPath: UInt64] = [:]
     @ObservationIgnored private var isReadingLocal = false
+    /// 手元の分を読んでいる間に、フォルダが変わったと知らされたか
+    @ObservationIgnored private var changedWhileReading = false
     /// ルートを選び直したら増やし、前のルートの読み取り結果を捨てる
     @ObservationIgnored private var generation = 0
     /// 取得を待っている間に、手元の分を読み直した回数
@@ -82,6 +85,7 @@ final class LedgerStore {
     @ObservationIgnored private let trash: Trash
     @ObservationIgnored let extract: DocumentImport.Extract
     @ObservationIgnored let suggest: DocumentImport.Suggest
+    @ObservationIgnored private let watch: Watch
 
     private static let rootKey = "rootPath"
     /// ルートの場所ごとの、畳んでいるまとまり。見た目の好みなので、フォルダには残さない
@@ -97,7 +101,8 @@ final class LedgerStore {
         searchMemo: @escaping SearchMemo = { try FolderScanner.memo(in: $0, fetching: $1) },
         trash: @escaping Trash = { try FolderWriter.moveToTrash($0) },
         extract: @escaping DocumentImport.Extract = DocumentImport.extractText,
-        suggest: @escaping DocumentImport.Suggest = DocumentImport.suggestTitle
+        suggest: @escaping DocumentImport.Suggest = DocumentImport.suggestTitle,
+        watch: @escaping Watch = { FolderWatcher.changes(in: $0) }
     ) {
         self.defaults = defaults
         self.scan = scan
@@ -107,6 +112,7 @@ final class LedgerStore {
         self.trash = trash
         self.extract = extract
         self.suggest = suggest
+        self.watch = watch
         root = defaults.string(forKey: Self.rootKey).map { URL(filePath: $0, directoryHint: .isDirectory) }
         collapsedPeriods = savedCollapsedPeriods()
         foldedColumns = savedFoldedColumns()
@@ -138,6 +144,7 @@ final class LedgerStore {
         createdCase = nil
         forgetUndo()
         isReadingLocal = false
+        changedWhileReading = false
         isFetching = false
         await refresh()
     }
@@ -198,6 +205,19 @@ final class LedgerStore {
         return Set((saved ?? []).map { FolderPath($0) })
     }
 
+    /// ルートの下が変わったと知らされるたびに読み直す。やめるまで戻らない。
+    ///
+    /// 背面にいる間は読まない。前面に戻したときに読む
+    func followFolder(isActive: () -> Bool) async {
+        guard let root else { return }
+        for await _ in watch(root) where isActive() {
+            // 途中の読み取りには、この変更が入っていないことがある
+            if isReadingLocal { changedWhileReading = true }
+            // 取得が止まっても、次の知らせまで止めない
+            Task { await refresh() }
+        }
+    }
+
     /// 手元にある分をすぐ見せ、足りない分があれば取得しながら読み直す。
     ///
     /// 取得はオフラインだと長く止まることがある。止まっている間も、手元の分の読み直しは続ける。
@@ -210,6 +230,10 @@ final class LedgerStore {
         let local = await run(root, fetching: false)
         guard current == generation else { return }
         isReadingLocal = false
+        if changedWhileReading {
+            changedWhileReading = false
+            Task { await refresh() }
+        }
         // 読んでいる間に変更した。古い結果を見せると、動かしたカードが元の列へ戻って見える
         guard changesBefore == changes else { return await refresh() }
         localReads += 1
