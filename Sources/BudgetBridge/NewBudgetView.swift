@@ -28,29 +28,8 @@ struct NewBudgetView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Form {
-                Section("新しい予算") {
-                    TextField("予算の名前", text: $new.name, prompt: Text("例: 科研費A")).onSubmit(create)
-                    TextField("金額", text: $new.amount, prompt: Text("例: 120万円")).onSubmit(create)
-                    PeriodField(period: $new.period, list: $periods, choices: choices, submit: create)
-                        .onGeometryChange(for: CGRect.self) {
-                            $0.frame(in: .named(Self.sheet))
-                        } action: {
-                            periodFrame = $0
-                        }
-                }
-                Section {
-                    TextEditor(text: $new.stages).font(.body).frame(height: 155)
-                } header: {
-                    Text("段階 (1 行に 1 つ)")
-                } footer: {
-                    Text("10〜99 の番号と名前を書きます。番号は並び順を決めます。")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                inheritance
-            }
-            .formStyle(.grouped)
-            .disabled(isCreating)
+            ScrollViewReader { scroller in form(scroller) }
+                .disabled(isCreating)
             Divider()
             VStack(alignment: .leading, spacing: 8) {
                 Text("できあがるフォルダ").font(.headline)
@@ -75,30 +54,47 @@ struct NewBudgetView: View {
         .frame(width: 480, height: 720)
         .overlay(alignment: .topLeading) { if periods.isOpen, !choices.isEmpty, !isCreating { periodList } }
         .coordinateSpace(.named(Self.sheet))
-        .onChange(of: [new.name, new.amount, new.period, new.stages]) { failure = nil }
-        .onChange(of: new.ignoresStages) { failure = nil }
+        .onChange(of: [new.name, new.amount, new.period]) { failure = nil }
+        .onChange(of: new.stages) { failure = nil }
     }
 
-    /// 残額に入れない段階を、初めから決めておくか
-    @ViewBuilder private var inheritance: some View {
-        let ledger = store.ledger ?? Ledger()
-        let ignored = new.stagesToIgnore(in: ledger)
-        if let model = new.model, new.isMissingRules(in: ledger) {
-            Section("残額から引く段階") {
-                Label(
-                    "「\(model.description)」の設定を読めていないので、引き継げません。このまま作ると、すべての段階を残額から引きます",
-                    systemImage: "exclamationmark.triangle.fill"
-                )
-                .foregroundStyle(.orange)
+    private func form(_ scroller: ScrollViewProxy) -> some View {
+        Form {
+            Section("新しい予算") {
+                TextField("予算の名前", text: $new.name, prompt: Text("例: 科研費A")).onSubmit(create)
+                TextField("金額", text: $new.amount, prompt: Text("例: 120万円")).onSubmit(create)
+                PeriodField(period: $new.period, list: $periods, choices: choices, submit: create)
+                    .onGeometryChange(for: CGRect.self) {
+                        $0.frame(in: .named(Self.sheet))
+                    } action: {
+                        periodFrame = $0
+                    }
             }
-        } else if !ignored.isEmpty {
-            Section("残額から引く段階") {
-                Toggle(isOn: $new.ignoresStages) {
-                    Text(
-                        new.model.map { "「\($0.description)」の設定を引き継ぐ" } ?? "使ったとみなさない段階を、初めから外す")
-                    Text("残額に入れない段階: \(ignored.joined(separator: "、"))")
+            Section {
+                StageList(stages: $new.stages, scroller: scroller) {
+                    new.deducts($0, in: store.ledger ?? Ledger())
                 }
+            } header: {
+                HStack {
+                    Text("段階")
+                    Spacer()
+                    Text("残額から引く").font(.caption).foregroundStyle(.secondary)
+                }
+            } footer: {
+                missingRules
             }
+        }
+        .formStyle(.grouped)
+    }
+
+    /// まねた予算の設定が分からず、チェックの初期値を決められないこと
+    @ViewBuilder private var missingRules: some View {
+        if let model = new.model, new.isMissingRules(in: store.ledger ?? Ledger()) {
+            Label(
+                "「\(model.description)」の設定を読めていないので、残額から引かない段階を引き継げません。チェックを確かめてください",
+                systemImage: "exclamationmark.triangle.fill"
+            )
+            .font(.caption).foregroundStyle(.orange)
         }
     }
 
@@ -148,6 +144,105 @@ struct NewBudgetView: View {
                 isCreating = false
             }
         }
+    }
+}
+
+/// 段階を上から順に並べるリスト。番号は見せず、並べた順にアプリが付ける
+private struct StageList: View {
+    @Binding var stages: [NewStage]
+    /// フォーム全体を送る
+    let scroller: ScrollViewProxy
+    /// 残額から引くか。人が選んでいなければ、まねた予算などから決まる
+    let deducts: (NewStage) -> Bool
+    /// 足したばかりで、すぐに名前を打てるようにする行
+    @State private var added: NewStage.ID?
+
+    var body: some View {
+        List {
+            ForEach($stages) { $stage in
+                row($stage)
+            }
+            .onMove { stages.move(fromOffsets: $0, toOffset: $1) }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        // 中ではスクロールさせず、全部の行を見せる。隠れた行は作られず、足しても名前を打ち始められない
+        .environment(\.defaultMinListRowHeight, Self.rowHeight)
+        .frame(height: CGFloat(max(stages.count, 1)) * Self.rowHeight)
+        Button("段階を足す", systemImage: "plus") {
+            let stage = NewStage()
+            stages.append(stage)
+            added = stage.id
+        }
+        .buttonStyle(.borderless)
+        .id(Self.addButton)
+        // 足した行の分だけ下がるので、続けて押せるように見せる
+        .onChange(of: stages.count) { old, new in
+            if new > old { Task { scroller.scrollTo(Self.addButton) } }
+        }
+    }
+
+    private static let rowHeight: CGFloat = 24
+    private static let addButton = "addStage"
+
+    private func row(_ stage: Binding<NewStage>) -> some View {
+        let name = stage.wrappedValue.name
+        return HStack(spacing: 8) {
+            Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
+                .help("ドラッグして並べ替える")
+                .accessibilityHidden(true)
+            StageNameField(name: stage.name, id: stage.wrappedValue.id, added: $added)
+            Button("\(name)を消す", systemImage: "minus.circle") { remove(stage.wrappedValue) }
+                .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
+                .help("この段階を消す")
+            Toggle("\(name)を残額から引く", isOn: isDeducted(stage)).labelsHidden().toggleStyle(.checkbox)
+                .help("この段階の案件を、残額から引く")
+        }
+        .contextMenu {
+            Button("上へ") { shift(stage.wrappedValue, by: -1) }.disabled(
+                stages.first?.id == stage.wrappedValue.id)
+            Button("下へ") { shift(stage.wrappedValue, by: 1) }.disabled(
+                stages.last?.id == stage.wrappedValue.id)
+        }
+        // ドラッグできないときの並べ替え
+        .accessibilityAction(named: "上へ") { shift(stage.wrappedValue, by: -1) }
+        .accessibilityAction(named: "下へ") { shift(stage.wrappedValue, by: 1) }
+    }
+
+    private func isDeducted(_ stage: Binding<NewStage>) -> Binding<Bool> {
+        Binding {
+            deducts(stage.wrappedValue)
+        } set: {
+            stage.wrappedValue.deducts = $0
+        }
+    }
+
+    private func remove(_ stage: NewStage) { stages.removeAll { $0.id == stage.id } }
+
+    private func shift(_ stage: NewStage, by offset: Int) {
+        guard let index = stages.firstIndex(where: { $0.id == stage.id }),
+            stages.indices.contains(index + offset)
+        else { return }
+        stages.swapAt(index, index + offset)
+    }
+}
+
+private struct StageNameField: View {
+    @Binding var name: String
+    let id: NewStage.ID
+    @Binding var added: NewStage.ID?
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        TextField("段階の名前", text: $name, prompt: Text("段階の名前"))
+            .labelsHidden().textFieldStyle(.plain).multilineTextAlignment(.leading)
+            .focused($isFocused)
+            // リストの行は後から作られるので、足した側からは移せない
+            .task {
+                guard added == id else { return }
+                isFocused = true
+                added = nil
+            }
     }
 }
 

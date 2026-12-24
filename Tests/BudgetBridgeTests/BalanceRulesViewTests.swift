@@ -8,9 +8,9 @@ import Testing
 @MainActor @Suite struct BalanceRulesViewTests {
     @Test("標準の段階は、折り返さずに 1 行で出る")
     func standardStagesFitInOneLine() async throws {
-        let standard = NewBudget.standardStages
-        // 番号は同じで、折り返しようのない 1 文字の名前
-        let short = zip(standard, "あいうえおかきくけ").map { "\($0.prefix(3))\($1)" }
+        let standard = try #require(Stage.folderNames(for: NewBudget.standardStages))
+        // 折り返しようのない 1 文字の名前
+        let short = try #require(Stage.folderNames(for: "あいうえおかきくけ".map(String.init)))
         try #require(short.count == standard.count)
         #expect(try await height(stages: standard) == height(stages: short))
     }

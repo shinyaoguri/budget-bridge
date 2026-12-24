@@ -8,16 +8,13 @@ public struct NewBudget: Identifiable, Sendable {
     public var name = ""
     /// 空なら、残額を計算しない予算にする
     public var amount = ""
-    /// 1 行に 1 つ
-    public var stages: String
+    /// 並べた順に、アプリが番号を付ける。名前が空の行は作らない
+    public var stages: [NewStage]
     /// 段階の並びをまねた予算。標準の段階にしたなら `nil`
     public let model: FolderPath?
-    /// 残額に入れない段階の設定も入れる
-    public var ignoresStages = true
 
     public static let standardStages = [
-        "10_検討中", "15_見積中", "20_発注済", "30_受取済", "40_印刷済", "50_カード処理待", "60_事務提出済",
-        "80_財務システム確認済", "90_見送り",
+        "検討中", "見積中", "発注済", "受取済", "印刷済", "カード処理待", "事務提出済", "財務システム確認済", "見送り",
     ]
     /// 標準の段階のうち、まだ使っていないか、使わないと決めたもの
     private static let standardIgnored: Set = ["検討中", "見積中", "見送り"]
@@ -32,22 +29,23 @@ public struct NewBudget: Identifiable, Sendable {
         // 流れに分かれた予算は、段階だけをまねると別の形になる
         let own = (model?.stages ?? []).filter { $0.flow == nil }
             .sorted { ($0.stage.number, $0.stage.name) < ($1.stage.number, $1.stage.name) }
-        let isUsable = own.count >= 2
-        stages = (isUsable ? own.compactMap(\.path.name) : Self.standardStages).joined(separator: "\n")
+        // 番号だけが違う同じ名前の段階は、新しい予算では 1 つにする
+        var seen: Set<String> = []
+        let names = own.map(\.stage.name).filter { seen.insert(Self.key(of: $0)).inserted }
+        let isUsable = names.count >= 2
+        stages = (isUsable ? names : Self.standardStages).map { NewStage(name: $0, origin: $0) }
         self.model = isUsable ? model?.path : nil
     }
 
-    /// 今の段階のうち、残額に入れないものの名前。番号の順
+    /// この段階を残額から引くか。
     ///
-    /// まねた予算の設定に合わせる。標準の段階なら、決まったものを入れない。
-    /// 読み直すと変わるので、覚えずに毎回求める。
-    public func stagesToIgnore(in ledger: Ledger) -> [String] {
-        let rules = ledger.budgets.first { $0.path == model }?.rules
-        var seen: Set<String> = []
-        return stageNames.compactMap(Stage.init(folderName:))
-            .sorted { ($0.number, $0.name) < ($1.number, $1.name) }.map(\.name)
-            .filter { model == nil ? Self.standardIgnored.contains($0) : rules?[$0] == false }
-            .filter { seen.insert($0).inserted }
+    /// 人が選ぶまでは、まねた予算の設定に合わせる。標準の段階なら、決まったものを引かない。
+    /// まねた予算を読み直すと変わるので、覚えずに毎回求める。
+    public func deducts(_ stage: NewStage, in ledger: Ledger) -> Bool {
+        if let deducts = stage.deducts { return deducts }
+        guard let origin = stage.origin else { return true }
+        guard let model else { return !Self.standardIgnored.contains(origin) }
+        return ledger.budgets.first { $0.path == model }?.rules[origin] != false
     }
 
     /// まねた予算の設定を読めていないので、引き継ぐものがあるか分からない
@@ -80,7 +78,8 @@ public struct NewBudget: Identifiable, Sendable {
         guard !name.isEmpty else { throw .missingName }
         let amount = try readAmount()
         let folderName = name + (amount.map { "_" + Self.text(of: $0) } ?? "")
-        let stages = try readStages()
+        let named = stages.filter { !$0.trimmedName.isEmpty }
+        let stages = try folderNames(of: named)
         for text in [period, folderName] + stages {
             guard !text.hasPrefix(".") else { throw .hiddenName }
             guard !NameText.hasUnusableCharacter(text) else { throw .unusableCharacter }
@@ -95,8 +94,10 @@ public struct NewBudget: Identifiable, Sendable {
         guard !excluded.contains(where: path.isInside) else { throw .excluded }
 
         var rules = BalanceRules()
-        for stage in ignoresStages ? stagesToIgnore(in: ledger) : [] {
-            guard rules.set(false, for: stage) else { throw .misread }
+        for (stage, folderName) in zip(named, stages) where !deducts(stage, in: ledger) {
+            guard let name = Stage(folderName: folderName)?.name, rules.set(false, for: name) else {
+                throw .misread
+            }
         }
         let plan = Plan(budget: path, stages: stages.map { .folder($0) }, rules: rules)
         var node = FolderNode.folder(folderName, plan.stages)
@@ -115,22 +116,20 @@ public struct NewBudget: Identifiable, Sendable {
         return read
     }
 
-    private var stageNames: [String] {
-        stages.split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-    }
-
-    private func readStages() throws(NewBudgetProblem) -> [String] {
-        let names = stageNames
+    private func folderNames(of stages: [NewStage]) throws(NewBudgetProblem) -> [String] {
+        let names = stages.map(\.trimmedName)
         var seen: Set<String> = []
         for name in names {
-            guard Stage(folderName: name) != nil else { throw .unreadableStage(name) }
-            guard seen.insert(name.precomposedStringWithCanonicalMapping.lowercased()).inserted else {
-                throw .repeatedStage(name)
-            }
+            guard seen.insert(Self.key(of: name)).inserted else { throw .repeatedStage(name) }
         }
         guard names.count >= 2 else { throw .tooFewStages }
-        return names
+        guard let folderNames = Stage.folderNames(for: names) else { throw .tooManyStages }
+        return folderNames
+    }
+
+    /// 同じ段階とみなす名前を見分ける。全角と半角、大文字と小文字は区別しない
+    private static func key(of name: String) -> String {
+        name.precomposedStringWithCompatibilityMapping.lowercased()
     }
 
     /// 予算は桁が大きいので、割り切れれば `120万円` と書く
@@ -141,14 +140,34 @@ public struct NewBudget: Identifiable, Sendable {
     }
 }
 
+/// これから作る予算の、段階 1 つ分の行
+public struct NewStage: Hashable, Sendable, Identifiable {
+    public let id = UUID()
+    public var name: String
+    /// 残額から引くか。人が選んでいなければ `nil` で、`NewBudget` が決める
+    public var deducts: Bool?
+    /// まねた段階の名前。改名しても、引くかどうかの初期値を変えないために覚える
+    let origin: String?
+
+    /// 人が足す行
+    public init(name: String = "") { self.init(name: name, origin: nil) }
+
+    init(name: String, origin: String?) {
+        self.name = name
+        self.origin = origin
+    }
+
+    var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
 /// 予算のフォルダを作れない理由。
 public enum NewBudgetProblem: Error, Hashable, Sendable {
     case missingName
     case unreadableAmount
-    /// 2 桁の番号と名前になっていない
-    case unreadableStage(String)
     case repeatedStage(String)
     case tooFewStages
+    /// 2 桁の番号に収まらない
+    case tooManyStages
     /// `.` で始まり、隠しフォルダになる
     case hiddenName
     case unusableCharacter
