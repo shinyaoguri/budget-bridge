@@ -57,7 +57,7 @@ export class World {
     return folder;
   }
 
-  /** `2026年度/科研費A_120万円/10_(受信)` のように、途中のフォルダごと作る */
+  /** `2026年度/科研費A_120万円/10_(Inbox)` のように、途中のフォルダごと作る */
   stage(path) {
     return path.split('/').reduce(
       (parent, name) => parent.children().find((it) => it.name === name) ?? this.folder(name, parent), this.root);

@@ -10,7 +10,7 @@ const REVIEW = 'BudgetBridge/要確認';
 
 function worldWithStage() {
   const world = new World();
-  const stage = world.stage('2026年度/科研費A_120万円/10_(受信)');
+  const stage = world.stage('2026年度/科研費A_120万円/10_(Inbox)');
   return { world, stage };
 }
 
@@ -128,13 +128,13 @@ for (const [name, arrange] of Object.entries({
   'ラベルと同じ名前の予算が無い': (world) => world.thread(['BudgetBridge/知らない'], [world.message()]),
   '親のラベルだけの': (world) => world.thread([PARENT], [world.message()]),
   '予算のラベルが 2 つある': (world) => {
-    world.stage('2026年度/科研費B_10万円/10_(受信)');
+    world.stage('2026年度/科研費B_10万円/10_(Inbox)');
     return world.thread([LABEL, 'BudgetBridge/科研費B'], [world.message()]);
   },
   '予算のラベルが 2 つあり、片方の予算が無い': (world) =>
     world.thread([LABEL, 'BudgetBridge/改名前'], [world.message()]),
   '同じ名前の予算が 2 つある': (world) => {
-    world.stage('2027年度/科研費A_100万円/10_(受信)');
+    world.stage('2027年度/科研費A_100万円/10_(Inbox)');
     return world.thread([LABEL], [world.message()]);
   },
   '添付が無い': (world) => world.thread([LABEL], [world.message({ files: [] })]),
@@ -160,31 +160,31 @@ const labelsFor = (...paths) => {
   return [...world.context.findInboxes(world.root).values()].map((it) => it.label);
 };
 
-test('番号・枝・かっこ・全角が違っても、受信の段階を見つける', () => {
-  for (const name of ['10_(受信)', '20_受信', '30a_受信', '４０＿（受信）', '10 受信']) {
+test('番号・枝・かっこ・大文字・全角が違っても、Inbox の段階を見つける', () => {
+  for (const name of ['10_(Inbox)', '20_inbox', '30a_INBOX', '４０＿（Ｉｎｂｏｘ）', '10 Inbox']) {
     assert.deepEqual(labelsFor(`科研費A_120万円/${name}`), [LABEL], name);
   }
-  for (const name of ['受信', '10_受信済み', '10_(受信)(仮)', '10月受信', '100_受信']) {
+  for (const name of ['Inbox', '10_Inbox済み', '10_(Inbox)(仮)', '10月Inbox', '100_Inbox', '10_受信']) {
     assert.deepEqual(labelsFor(`科研費A_120万円/${name}`), [], name);
   }
 });
 
 test('流れの中の段階も予算の名前にし、対象外と段階の中は探さない', () => {
   assert.deepEqual(labelsFor(
-    '2026年度/科研費A_120万円/出張/10_(受信)',
-    '_控え/科研費C_120万円/10_(受信)',
-    '科研費B_10万円/20_発注済/10_(受信)',
-    '2026年度/金額なし/10_(受信)',
-    '10月分/科研費D_1万円/10_(受信)',
-    'a/b/c/深い_1万円/10_(受信)',
+    '2026年度/科研費A_120万円/出張/10_(Inbox)',
+    '_控え/科研費C_120万円/10_(Inbox)',
+    '科研費B_10万円/20_発注済/10_(Inbox)',
+    '2026年度/金額なし/10_(Inbox)',
+    '10月分/科研費D_1万円/10_(Inbox)',
+    'a/b/c/深い_1万円/10_(Inbox)',
   ), [LABEL, 'BudgetBridge/金額なし', 'BudgetBridge/科研費D']);
 });
 
 test('予算の名前の `/` で入れ子にせず、印と同じ名前の予算は使わない', () => {
   const world = new World();
   const budget = world.folder('A/B_1万円', world.root);
-  world.folder('10_(受信)', budget);
-  world.stage('済み_1万円/10_(受信)');
+  world.folder('10_(Inbox)', budget);
+  world.stage('済み_1万円/10_(Inbox)');
   assert.deepEqual([...world.context.findInboxes(world.root).values()].map((it) => it.label), ['BudgetBridge/A／B']);
 });
 
@@ -196,7 +196,7 @@ test('予算の名前から金額を除く (アプリでの読まれ方は Gmail
   }
 });
 
-test('受信のある予算のラベルを作り、使わなくなったものも消さない', () => {
+test('Inbox のある予算のラベルを作り、使わなくなったものも消さない', () => {
   const { world, stage } = worldWithStage();
   world.stage('2026年度/科研費B_10万円/10_発注済');
   world.run('setup');
@@ -208,7 +208,7 @@ test('受信のある予算のラベルを作り、使わなくなったもの�
 
 test('全角と半角だけが違うラベルを、2 つ作らない', () => {
   const world = new World();
-  world.stage('科研費（直接）_10万円/10_(受信)');
+  world.stage('科研費（直接）_10万円/10_(Inbox)');
   world.label('BudgetBridge/科研費(直接)');
   world.run('setup');
   assert.ok(!world.labels.has('BudgetBridge/科研費（直接）'));
@@ -218,7 +218,7 @@ test('メールが無くても、15 分ごとに新しい予算のラベルを�
   const { world } = worldWithStage();
   world.run('importMail');
   assert.ok(world.labels.has(LABEL));
-  world.stage('2026年度/科研費B_10万円/10_(受信)');
+  world.stage('2026年度/科研費B_10万円/10_(Inbox)');
   world.run('importMail');
   assert.ok(!world.labels.has('BudgetBridge/科研費B'));
   world.properties.set('syncedAt', String(Date.now() - 15 * 60 * 1000));
@@ -229,7 +229,7 @@ test('メールが無くても、15 分ごとに新しい予算のラベルを�
 test('メールを処理するときは、間隔を待たずにラベルを作る', () => {
   const { world } = worldWithStage();
   world.run('setup');
-  world.stage('2026年度/科研費B_10万円/10_(受信)');
+  world.stage('2026年度/科研費B_10万円/10_(Inbox)');
   world.thread([PARENT], [world.message()]);
   world.run('importMail');
   assert.ok(world.labels.has('BudgetBridge/科研費B'));
@@ -240,15 +240,15 @@ for (const name of ['preview', 'setup']) {
     const { world } = worldWithStage();
     world.run(name);
     assert.ok(world.logs.includes('調べたフォルダ: 研究費'));
-    assert.ok(world.logs.some((it) => it.startsWith(`対応: ${LABEL} → 科研費A_120万円/10_(受信)`)));
+    assert.ok(world.logs.some((it) => it.startsWith(`対応: ${LABEL} → 科研費A_120万円/10_(Inbox)`)));
   });
 
-  test(`${name} は、受信の段階が無ければ知らせる`, () => {
+  test(`${name} は、Inbox の段階が無ければ知らせる`, () => {
     const world = new World();
     world.stage('2026年度/科研費A_120万円/10_検討中');
     world.run(name);
     assert.ok(world.logs.includes('調べたフォルダ: 研究費'));
-    assert.ok(world.logs.some((it) => it.startsWith('「受信」の段階がある予算がありません')));
+    assert.ok(world.logs.some((it) => it.startsWith('「Inbox」の段階がある予算がありません')));
   });
 }
 
@@ -281,7 +281,7 @@ test('確かめるだけのときは、何も変えない', () => {
   assert.equal(world.writes, 0);
   assert.deepEqual(world.properties, properties);
   assert.deepEqual(thread.labels(), [LABEL]);
-  assert.ok(world.logs.includes('入れる: 領収書 → 科研費A_120万円/10_(受信) (領収書.pdf)'));
+  assert.ok(world.logs.includes('入れる: 領収書 → 科研費A_120万円/10_(Inbox) (領収書.pdf)'));
   assert.ok(world.logs.some((it) => it.startsWith('要確認: 不明')));
 });
 

@@ -1,6 +1,6 @@
 /**
- * Gmail で「BudgetBridge/予算の名前」のラベルを付けたメールの添付を、Google Drive のその予算の「受信」に案件として入れる。
- * ラベルは「受信」の段階がある予算ごとに作る。ほかのラベルには触れない。
+ * Gmail で「BudgetBridge/予算の名前」のラベルを付けたメールの添付を、Google Drive のその予算の「Inbox」に案件として入れる。
+ * ラベルは「Inbox」の段階がある予算ごとに作る。ほかのラベルには触れない。
  * 入れ方と使い方は docs/gmail-import.md、決めたことは docs/decisions/0152-one-label-per-budget.md。
  *
  * 人が実行するのは `preview` (何も変えずに確かめる) と `setup` (ラベルを作り、5 分ごとの実行を始める) だけ。
@@ -11,8 +11,8 @@ const PARENT_LABEL = 'BudgetBridge';
 const DONE_LABEL = PARENT_LABEL + '/済み';
 const REVIEW_LABEL = PARENT_LABEL + '/要確認';
 
-/** この名前の段階に入れる。番号と、残額に入れない印のかっこは見ない */
-const INBOX_STAGE = '受信';
+/** この名前の段階に入れる。番号・残額に入れない印のかっこ・大文字と小文字は見ない */
+const INBOX_STAGE = 'Inbox';
 const MEMO_NAME = 'メモ.txt';
 /** `_` で始まるフォルダはアプリの対象外なので、作りかけがカンバンに出ない */
 const UNFINISHED_PREFIX = '_取込中 ';
@@ -261,7 +261,7 @@ function documentNames(attachments) {
   });
 }
 
-/** 「受信」の段階を、予算のラベルごとに集める。値は `{ label, folders }` */
+/** 「Inbox」の段階を、予算のラベルごとに集める。値は `{ label, folders }` */
 function findInboxes(root) {
   const inboxes = new Map();
   const visit = (folder, parents) => {
@@ -269,7 +269,7 @@ function findInboxes(root) {
       const name = child.getName();
       if (/^[_＿]/.test(name)) continue;
       if (isStage(name)) {
-        if (stageName(name) !== INBOX_STAGE) continue;
+        if (stageName(name).toLowerCase() !== INBOX_STAGE.toLowerCase()) continue;
         const label = `${PARENT_LABEL}/${budgetOf(parents).replace(/\//g, '／')}`;
         if (isStatusLabel(label)) {
           console.warn(`「${label}」は印に使うので、この名前の予算には入れません`);
