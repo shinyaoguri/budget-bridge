@@ -26,10 +26,11 @@ struct CaseDetailView: View {
         }
         .formStyle(.grouped)
         .toolbar {
-            Button("Finder で表示", systemImage: "folder") {
-                if let url { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-            }
-            .disabled(url == nil)
+            // アイコンだけでは、何のフォルダのボタンか分からない
+            Button("Finder で開く", systemImage: "folder") { store.openFolder(of: card.id) }
+                .labelStyle(.titleAndIcon)
+                .disabled(url == nil)
+                .help("この案件のフォルダを Finder で開く")
             Button("詳細を閉じる", systemImage: "sidebar.trailing", action: close)
         }
         // 読み直すたびに、開いている案件の中も読み直す
