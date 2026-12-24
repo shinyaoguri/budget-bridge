@@ -90,9 +90,11 @@ extension PeriodGroup {
 
 extension Balance {
     /// 引いた割合。残りがあるのに 100%、超えたのに 100% とは書かないよう、100% から離れる側へ丸める
-    var usedText: String? {
-        usedRatio.map { "\(Int(($0 * 100).rounded($0 > 1 ? .up : .down)))% を引いた" }
+    var usedPercent: String? {
+        usedRatio.map { "\(Int(($0 * 100).rounded($0 > 1 ? .up : .down)))%" }
     }
+
+    var usedText: String? { usedPercent.map { "\($0) を引いた" } }
 
     var breakdown: String {
         var lines = ["予算 \(budget.yenText)", "引いた額 \(deducted.yenText)", "残り \(remaining.yenText)"]

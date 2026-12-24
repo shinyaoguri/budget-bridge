@@ -89,6 +89,30 @@ import Testing
     }
 
     @Test(
+        "輪は予算を 1 周とし、超えた分を 2 周目に分ける",
+        arguments: [
+            (1000, 0, 0, 0), (1000, 250, 0.25, 0), (1000, 1000, 1, 0), (1000, 1500, 1, 0.5),
+            // 2 周を超えても、3 周目には回さない
+            (1000, 5000, 1, 1),
+            // 返金などで引いた額がマイナスでも、逆には塗らない
+            (1000, -500, 0, 0),
+        ] as [(Int, Int, Double, Double)])
+    func ringArcs(budget: Int, deducted: Int, used: Double, over: Double) throws {
+        let arcs = UsageRing.Arcs(ratio: try #require(Self.balance(budget, deducted).usedRatio))
+        #expect([arcs.used, arcs.over] == [used, over])
+    }
+
+    @Test("0 円の予算では、輪の場所を取らない")
+    func ringWithoutRatio() {
+        let size = { (balance: Balance) in
+            NSHostingController(rootView: UsageRing(balance: balance)).sizeThatFits(
+                in: CGSize(width: 100, height: 100))
+        }
+        #expect(size(Self.balance(1000, 100)) == CGSize(width: 38, height: 38))
+        #expect(size(Self.balance(0, 100)) == .zero)
+    }
+
+    @Test(
         "残りがあるのに 100%、超えたのに 100% とは書かない",
         arguments: [
             (1000, 999, "99% を引いた"), (1000, 1000, "100% を引いた"), (1000, 1001, "101% を引いた"),
