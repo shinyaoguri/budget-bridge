@@ -24,7 +24,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 ## 現状
 
 - 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリ。専用のデータベースは持たない ([ADR 0002](docs/decisions/0002-folders-as-the-only-record.md))
-- フォルダを変更する機能は、予算の作成、案件の作成 (書類を入れるものを含む)・移動、すでにある案件への書類の追加、内容の編集による改名、予算・段階・まとまりの名前と金額の変更 ([ADR 0073](docs/decisions/0073-editing-budgets-in-steps.md))、段階の追加・並べ替えと空の段階の削除 ([ADR 0074](docs/decisions/0074-editing-stages.md))、`メモ.txt` の保存、対象外の印 (名前の先頭の `_`) と、残額に入れない段階の印 (名前を囲むかっこ) の付け外し ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md))
+- フォルダを変更する機能は、予算の作成、案件の作成 (書類を入れるものを含む)・移動、すでにある案件への書類の追加、内容の編集による改名、予算・段階・まとまりの名前と金額の変更 ([ADR 0073](docs/decisions/0073-editing-budgets-in-steps.md))、段階の追加・並べ替えと空の段階の削除 ([ADR 0074](docs/decisions/0074-editing-stages.md))、予算の削除 ([ADR 0107](docs/decisions/0107-deleting-budgets.md))、`メモ.txt` の保存、対象外の印 (名前の先頭の `_`) と、残額に入れない段階の印 (名前を囲むかっこ) の付け外し ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md))
 - 残額・段階・並び順に関わることは名前だけに書き、ほかの情報は `メモ.txt` に置く。設定から、ほかのフォルダを名前や場所で指さない ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md))
 - 段階の番号は並び順だけを決める。番号の範囲に意味を持たせない ([ADR 0065](docs/decisions/0065-stage-number-is-only-order.md))。予算を作るときの番号はアプリが振り、番号の付け方は予算ごとに違ってよいので、別の予算の番号とは比べない ([ADR 0069](docs/decisions/0069-app-assigns-stage-numbers.md))
 - 段階の並びと次の段階は `StageOrder` だけで決める。番号の後ろの英字 (`30a_`) は枝で、段階の名前には含めない ([ADR 0070](docs/decisions/0070-branches-in-stage-names.md))
@@ -42,8 +42,9 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 
 - 同梱するものや署名を変えたら `./scripts/check-launch.sh` を通す。誤りは組み立てを通り、起動したときに初めて現れる
 - 名前の規則の正本は [docs/folder-format.md](docs/folder-format.md)。`BudgetBridgeCore` の解釈を変えたら同じ PR で直す
-- フォルダを変更するコードは `FolderWriter` だけに置き、上書きと、中身のあるフォルダの削除をしない。取り消しで片付けるときも、作ったときのままのものをゴミ箱へ移すだけにする ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
+- フォルダを変更するコードは `FolderWriter` だけに置き、上書きと、中身のあるフォルダの削除をしない。例外は、人が警告を確かめた予算の削除だけで、中身ごとゴミ箱へ移す ([ADR 0107](docs/decisions/0107-deleting-budgets.md))。取り消しで片付けるときも、作ったときのままのものをゴミ箱へ移すだけにする ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
 - いくつかのフォルダを一緒に改名するときは、`FolderWriter.perform` に手順を渡す。途中で失敗したときに戻る
+- 左の一覧の予算の操作は `BudgetCommand` に足す。「…」と右クリックは、同じ `BudgetMenu` を出す
 - 段階のフォルダ名は `Stage.folderNames` と `Stage.folderName` だけで作る。`Stage.name` にはかっこと枝の英字が含まれないので、名前から組み立てると印が落ちる
 - 落とした案件と書類は、`dropTarget` の 1 か所で受ける。落とす先を重ねると、内側だけが受け、外側には何も届かない。カードのように重ねるときは、内側も案件と書類の両方を受け、自分で扱わないものを外側の処理へ渡す。Finder は PDF と画像をファイルの場所 (`fileURL`) では渡さないので、`loadInPlaceFileRepresentation` で元の場所を得る
 - `メモ.txt` などの保存に `Data` の `.atomic` を使わない。Google Drive で別のファイルとして扱われるおそれがある ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))

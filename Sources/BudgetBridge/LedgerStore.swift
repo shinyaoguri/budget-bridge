@@ -124,8 +124,7 @@ final class LedgerStore {
         identifiers = [:]
         unshownChanges = []
         createdCase = nil
-        for target in undoTargets { undoManager?.removeAllActions(withTarget: target) }
-        undoTargets = []
+        forgetUndo()
         isReadingLocal = false
         isFetching = false
         await refresh()
@@ -515,12 +514,14 @@ struct FolderChange: Sendable {
         case editBudget
         /// まとまりの名前を変える
         case renamePeriod
+        /// 予算のフォルダを、中身ごとゴミ箱へ移す。取り消せない。元と先は同じ場所にする
+        case deleteBudget
         /// 足した書類を、足したときのままなら元の場所へ戻す。元と先は案件のフォルダにする
         case discardDocument
 
         var reversed: Operation {
             switch self {
-            case .move, .rename, .setRule, .editBudget, .renamePeriod: self
+            case .move, .rename, .setRule, .editBudget, .renamePeriod, .deleteBudget: self
             case .create: .uncreate
             case .uncreate: .create
             case .createBudget: .discardBudget
@@ -544,6 +545,7 @@ struct FolderChange: Sendable {
             case .addDocument, .discardDocument: "書類の追加"
             case .editBudget: "予算の変更"
             case .renamePeriod: "まとまりの名前の変更"
+            case .deleteBudget: "予算の削除"
             }
         }
     }
@@ -695,6 +697,32 @@ extension LedgerStore {
                 operation: .renamePeriod, source: folder,
                 destination: FolderWriter.renamed(folder, to: rename.to.name ?? ""), from: rename.from,
                 to: rename.to))
+    }
+
+    /// 予算のフォルダを、中の案件や書類ごとゴミ箱へ移す。取り消せないので、人に確かめてから呼ぶ
+    ///
+    /// - Returns: 移せたか。移せなければ `problem` に理由が残る
+    @discardableResult
+    func delete(_ budget: Budget) async -> Bool {
+        // ルート自身が予算なら、移すと管理するフォルダを見失う
+        guard !budget.path.components.isEmpty, let folder = urls[budget.path] else {
+            problem = FolderWriteError.sourceMissing.message(for: .deleteBudget)
+            return false
+        }
+        let current = generation
+        let (_, failures) = await finish([
+            FolderChange(
+                operation: .deleteBudget, source: folder, destination: folder, from: budget.path,
+                to: budget.path)
+        ])
+        report(failures, of: 1)
+        guard failures.isEmpty else { return false }
+        // 移している間に、別のフォルダを選び直していることがある
+        guard current == generation else { return true }
+        // 残しておくと、削除を戻すつもりの ⌘Z で、その前の別の変更が戻る
+        forgetUndo()
+        if shownBudget?.budget?.isInside(budget.path) == true { budgetSelection = .all }
+        return true
     }
 
     /// 段階を先に変え、予算のフォルダは最後に変える
@@ -935,6 +963,8 @@ extension LedgerStore {
             case .discardBudget:
                 try FolderWriter.discard(change.source, containing: change.contents, trash: trash)
                 if let root = change.guideRoot { try? FolderWriter.discardGuide(from: root, trash: trash) }
+            case .deleteBudget:
+                try FolderWriter.discardWithContents(change.source, trash: trash)
             case .addDocument:
                 // 取り消せるように、実際に付けた名前と、元を片付けたかを覚える
                 change.documents = try change.documents.map {
@@ -980,6 +1010,11 @@ extension LedgerStore {
         }
         undoManager?.setActionName(changes.first?.operation.undoName ?? "")
         return target
+    }
+
+    private func forgetUndo() {
+        for target in undoTargets { undoManager?.removeAllActions(withTarget: target) }
+        undoTargets = []
     }
 
     /// 取り消しとやり直しの両方で呼ばれる
