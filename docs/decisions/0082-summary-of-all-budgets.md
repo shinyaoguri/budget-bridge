@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-24、[#82](https://github.com/shinyaoguri/budget-bridge/issues/82))
+採用 (2026-12-24、[#82](https://github.com/shinyaoguri/budget-bridge/issues/82))。サマリーの中身についての決定は [0101](0101-summary-for-next-actions.md) に置き換わった。カンバンを予算ごとにすることと、まとまりをまたいだ総計を出さないことは、今も有効
 
 ## 文脈
 
