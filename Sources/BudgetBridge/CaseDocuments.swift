@@ -91,8 +91,7 @@ extension LedgerStore {
     private func read(
         _ sources: [URL]
     ) async -> (found: [(document: SourceDocument, data: Data)], failures: [ChangeFailure]) {
-        var seen: Set<URL> = []
-        let sources = sources.filter { seen.insert($0.standardizedFileURL).inserted }
+        let sources = sources.uniqueFiles
         let tasks = sources.map { url in Task { await onOwnThread { try ReceivedFiles.read(url) } } }
         var found: [(document: SourceDocument, data: Data)] = []
         var failures: [ChangeFailure] = []
@@ -108,39 +107,46 @@ extension LedgerStore {
         return (found, failures)
     }
 
-    /// 書類ごとに、読めたものから順に編集の欄へ出す
+    /// 書類ごとに、読めたものから順に編集の欄へ出す。詳細を閉じたら、残りは読まない
     ///
     /// - Parameter data: 書類の中身。読めなければ `nil`
     private func readValues(
         of names: [String], for id: CaseEdit.ID, startingOver: Bool = false,
-        data: @escaping (_ index: Int) async -> Data?
+        data: @escaping @MainActor (_ index: Int) async -> Data?
     ) async {
+        guard edit?.id == id else { return }
         updateEdit(id) { $0.startReading(names, startingOver: startingOver) }
-        // 書類が多くても、文字の認識を一度に始めすぎない
-        let workers = 4
-        let tasks = (0..<workers).map { worker in
-            Task {
-                for index in stride(from: worker, to: names.count, by: workers) {
-                    let name = names[index]
-                    if let data = await data(index) { await readValues(from: data, named: name, for: id) }
-                    updateEdit(id) { $0.finishReading(name) }
-                }
+        let values = valueReader(for: id)
+        var rest = names.indices.makeIterator()
+        await values.readEach {
+            self.edit?.id == id ? rest.next() : nil
+        } read: { index in
+            let name = names[index]
+            if let data = await data(index), self.edit?.id == id,
+                let facts = await values.facts(in: data, of: name)
+            {
+                let kind = DocumentKind.of(fileName: name, facts: facts)
+                self.updateEdit(id) { $0.read(DocumentProposal.Source(kind: kind, facts: facts), from: name) }
+            }
+            self.updateEdit(id) { $0.finishReading(name) }
+        } finish: {
+            await values.suggestTitles {
+                self.edit?.id == id ? self.edit?.documentToTitle : nil
+            } start: { name in
+                self.updateEdit(id) { $0.startSuggesting(name) }
+            } keep: { name, title in
+                self.updateEdit(id) { $0.suggest(title, for: name) }
             }
         }
-        for task in tasks { await task.value }
+        // 閉じた案件の書類の文字を残さない
+        if edit?.id != id, valueReader?.edit == id { valueReader = nil }
     }
 
-    private func readValues(from data: Data, named name: String, for id: CaseEdit.ID) async {
-        guard let text = try? await extract(data) else { return }
-        let facts = DocumentFacts(lines: text.lines)
-        let kind = DocumentKind(in: name) ?? facts.kind
-        updateEdit(id) { $0.read(DocumentProposal.Source(kind: kind, facts: facts), from: name) }
-        // 内蔵モデルは 1 つに数秒かかるので、件名があるときは頼まない
-        guard edit?.id == id, edit?.isMissingTitle == true, let title = try? await suggest(text) else {
-            return
-        }
-        updateEdit(id) {
-            $0.read(DocumentProposal.Source(kind: kind, facts: facts, title: title), from: name)
-        }
+    /// 続けて足した書類の件名の案も 1 つずつ頼めるように、詳細を開いている間は同じものを使う
+    private func valueReader(for id: CaseEdit.ID) -> DocumentValueReader<String> {
+        if let valueReader, valueReader.edit == id { return valueReader.reader }
+        let reader = DocumentValueReader<String>(extract: extract, suggest: suggest)
+        valueReader = (id, reader)
+        return reader
     }
 }

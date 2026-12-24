@@ -70,8 +70,8 @@ enum MeasureDocuments {
         if let date = answer.date { result.date = Measured.Outcome(facts.dates, answer: date) }
         let kindInName = DocumentKind(in: file.name)
         if let kindInName { result.isKindRight = facts.kind == kindInName }
-        // 種類はアプリと同じ決め方にする
-        let source = DocumentProposal.Source(kind: kindInName ?? facts.kind, facts: facts)
+        let kind = DocumentKind.of(fileName: file.name, facts: facts)
+        let source = DocumentProposal.Source(kind: kind, facts: facts)
 
         guard usesModel, !answer.title.isEmpty else { return (result, source) }
         let titleStart = clock.now
