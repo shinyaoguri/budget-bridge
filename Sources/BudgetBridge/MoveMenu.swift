@@ -84,7 +84,7 @@ struct PlacementPickers: View {
     }
 }
 
-/// 選んだ案件の、段階と予算をまとめて変えるメニュー
+/// 選んだ案件の、段階と予算をまとめて変えるメニュー。選べるのは、カンバンに出ている予算の案件だけ
 struct MoveManyMenu: View {
     @Environment(LedgerStore.self) private var store
     let items: Set<FolderPath>
@@ -97,30 +97,26 @@ struct MoveManyMenu: View {
                 } label: {
                     StageLabel(name: column.name, branch: column.branch)
                 }
-                .disabled(cards.allSatisfy { Board.Column.ID($0.item.stage) == column.id })
+                .disabled(cases.allSatisfy { Board.Column.ID($0.stage) == column.id })
             }
         }
         Menu("予算を変える") {
             ForEach(store.ledger?.budgets ?? [], id: \.path) { budget in
                 Button(budget.title) { move(to: nil, inBudget: budget.path) }
-                    .disabled(cards.allSatisfy { $0.budgetPath == budget.path })
+                    .disabled(budget.path == store.selectedBudget?.path)
             }
         }
     }
 
     private func move(to column: Board.Column.ID?, inBudget budget: FolderPath? = nil) {
         // 画面と同じ並びで動かす
-        let ordered = cards.map(\.id)
+        let ordered = cases.map(\.path)
         Task { await store.move(ordered, to: column, inBudget: budget) }
     }
 
-    private var cards: [Board.Card] { (store.ledger?.cards ?? []).filter { items.contains($0.id) } }
+    private var cases: [Case] { (store.selectedBudget?.cases ?? []).filter { items.contains($0.path) } }
 
-    /// 選んだ案件のある予算の、すべての段階
-    private var columns: [Board.Column] {
-        let paths = Set(cards.map(\.budgetPath))
-        return Board(budgets: (store.ledger?.budgets ?? []).filter { paths.contains($0.path) }).columns
-    }
+    private var columns: [Board.Column] { store.selectedBudget.map { Board(budget: $0).columns } ?? [] }
 }
 
 /// 選んでいる件数と、まとめて行う操作

@@ -228,7 +228,7 @@ private final class FakeFolder: Sendable {
                     .folder("20_発注済", [.folder("電球_約12800円"), .folder("工具")]),
                     .folder("80_完了", [.folder("本棚_500円")]),
                 ]))
-        let subtotals = Board(budgets: ledger.budgets).columns.map(\.subtotal)
+        let subtotals = Board(budget: ledger.budgets[0]).columns.map(\.subtotal)
         #expect(subtotals.map(\.display) == ["約12,800円", "500円"])
         #expect(subtotals.map(\.uncountedNote) == ["ほか 1 件は含まない", nil])
         #expect(subtotals.map(\.spoken) == ["小計 約12,800円、ほか 1 件は含まない", "小計 500円"])

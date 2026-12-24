@@ -1,5 +1,4 @@
 import BudgetBridgeCore
-import Foundation
 import SwiftUI
 import Testing
 
@@ -17,15 +16,10 @@ import Testing
         #expect(read.explanation.contains("作る"))
     }
 
-    @Test("列が無くても与えられた広さを埋め、上の帯の位置を動かさない", arguments: [true, false])
-    func emptyBoardFillsSpace(hasUnread: Bool) throws {
+    @Test("予算が無くても与えられた広さを埋め、上の帯の位置を動かさない", arguments: [true, false])
+    func emptyBoardFillsSpace(hasUnread: Bool) {
         let space = CGSize(width: 800, height: 600)
-        let defaults = try #require(UserDefaults(suiteName: "BoardViewTests-\(UUID().uuidString)"))
-        let view = BoardView(
-            board: Board(budgets: []), hasUnread: hasUnread, selectedCase: .constant(nil), create: { _ in },
-            createBudget: {}, importDocuments: { _, _ in }
-        )
-        .environment(LedgerStore(defaults: defaults))
+        let view = EmptyBoardView(hasUnread: hasUnread)
         #expect(NSHostingController(rootView: view).sizeThatFits(in: space) == space)
     }
 }
