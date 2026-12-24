@@ -7,7 +7,7 @@ import Testing
     private static let invoice = "請求日 2026/12/01\nご請求金額 14,080円\n小計 12,800円"
     private static let receipt = "領収日 2026/12/22\n領収金額 14,300円"
 
-    private func card(_ name: String) throws -> Board.Card {
+    private func card(_ name: String) throws -> LocatedCase {
         let root = FolderNode.folder("科研費A_10万円", [.folder("20_発注済", [.folder(name)]), .folder("80_完了")])
         return try #require(Ledger.read(root: root).cards.first)
     }

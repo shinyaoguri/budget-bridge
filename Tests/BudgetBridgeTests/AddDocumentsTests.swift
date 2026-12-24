@@ -277,7 +277,7 @@ import Testing
         #expect(store.heldSelection == nil)
         #expect(store.notice == "「電球_500円」に書類を 1 件足しました")
 
-        await store.move(Self.bulb, to: Board.Column.ID(Stage(folderName: "20_発注済")!))
+        await store.move(Self.bulb, to: StageName(Stage(folderName: "20_発注済")!))
         #expect(store.notice == nil)
     }
 

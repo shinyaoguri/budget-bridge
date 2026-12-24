@@ -33,8 +33,8 @@ import Testing
         return store
     }
 
-    private func column(_ folderName: String) throws -> Board.Column.ID {
-        Board.Column.ID(try #require(Stage(folderName: folderName)))
+    private func column(_ folderName: String) throws -> StageName {
+        StageName(try #require(Stage(folderName: folderName)))
     }
 
     /// 画面に出ている、案件のある段階

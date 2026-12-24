@@ -11,7 +11,7 @@ struct SummaryView: View {
     /// この予算のカンバンへ移る
     let openBudget: (Budget) -> Void
     /// この案件の詳細を開く
-    let openCase: (Board.Card) -> Void
+    let openCase: (LocatedCase) -> Void
     /// 初めの状態から、開くか畳むかを変えたまとまり
     @State private var toggled: Set<FolderPath> = []
 

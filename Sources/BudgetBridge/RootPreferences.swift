@@ -9,7 +9,7 @@ import Observation
     /// 左の一覧で畳んでいるまとまり
     private(set) var collapsedPeriods: Set<FolderPath>
     /// カンバンで畳んでいる列
-    private(set) var foldedColumns: Set<Board.Column.ID>
+    private(set) var foldedColumns: Set<StageName>
     /// 人が並べ替えた、予算の順番
     private(set) var budgetOrder: BudgetOrder
     @ObservationIgnored private let storage: Storage
@@ -20,7 +20,7 @@ import Observation
         self.storage = storage
         collapsedPeriods = Set(storage.list(of: [String].self, for: .collapsedPeriods).map { FolderPath($0) })
         foldedColumns = Set(
-            storage.list(of: String.self, for: .foldedColumns).map(Board.Column.ID.init(name:)))
+            storage.list(of: String.self, for: .foldedColumns).map(StageName.init(name:)))
         budgetOrder = BudgetOrder(storage.list(of: [String].self, for: .budgetOrder).map { FolderPath($0) })
     }
 
@@ -30,7 +30,7 @@ import Observation
         storage.save(collapsedPeriods.map(\.components), for: .collapsedPeriods)
     }
 
-    func setFolded(_ isFolded: Bool, column: Board.Column.ID) {
+    func setFolded(_ isFolded: Bool, column: StageName) {
         guard storage.canSave, foldedColumns.contains(column) != isFolded else { return }
         if isFolded { foldedColumns.insert(column) } else { foldedColumns.remove(column) }
         storage.save(foldedColumns.map(\.name), for: .foldedColumns)

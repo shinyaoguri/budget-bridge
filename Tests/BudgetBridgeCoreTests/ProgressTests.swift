@@ -72,8 +72,8 @@ import Testing
         let underway = Self.ledger.underway
         #expect(underway.map(\.name.title) == ["机", "紙", "電球"])
         // 金額の無い予算の案件も、手続きは要る
-        #expect(underway.map(\.budgetName) == ["寄附金", "科研費A", "科研費A"])
-        #expect(underway.map(\.period) == ["2025年度", "2026年度", "2026年度"])
+        #expect(underway.map(\.card.budgetName) == ["寄附金", "科研費A", "科研費A"])
+        #expect(underway.map(\.card.period) == ["2025年度", "2026年度", "2026年度"])
         // 見送りは、進む先に出さない
         #expect(underway.map { $0.next.map(\.name) } == [["完了"], ["完了"], ["完了"]])
         #expect(Ledger().underway.isEmpty)

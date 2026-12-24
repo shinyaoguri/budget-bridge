@@ -13,10 +13,7 @@ public enum CaseProgress: Hashable, Sendable {
 
 /// 手続きの途中の案件
 public struct UnderwayCase: Hashable, Sendable, Identifiable {
-    public let card: Board.Card
-    public let budgetName: String
-    /// 予算を置いているまとまり。省略されていれば `nil`
-    public let period: String?
+    public let card: LocatedCase
     /// 次に進む段階。見送りのように、手続きを止める段階は含まない
     public let next: [Stage]
 
@@ -55,9 +52,7 @@ extension Budget {
 
     var underway: [UnderwayCase] {
         casesInOrder.filter { $0.order.progress(at: $0.item.stage) == .underway }.map { item, order in
-            UnderwayCase(
-                card: Board.Card(item: item, budgetPath: path), budgetName: name, period: period,
-                next: order.continuing(after: item.stage))
+            UnderwayCase(card: LocatedCase(item, in: self), next: order.continuing(after: item.stage))
         }
     }
 }
@@ -66,6 +61,6 @@ extension Ledger {
     /// すべての予算の、手続きの途中の案件。長くかかっているものに気付けるように、カンバンと同じ、
     /// 日付の古い順に並べる。日付の無いものは後ろ
     public var underway: [UnderwayCase] {
-        budgets.flatMap(\.underway).sorted { Board.isOrderedBefore($0.card, $1.card) }
+        budgets.flatMap(\.underway).sorted { LocatedCase.isOrderedBefore($0.card, $1.card) }
     }
 }

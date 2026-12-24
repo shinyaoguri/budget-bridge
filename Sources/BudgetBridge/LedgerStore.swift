@@ -289,7 +289,7 @@ final class LedgerStore {
     }
 
     /// カンバンに出ている案件。選んでおけるのはこれだけなので、選んだ案件は必ず 1 つの予算のものになる
-    private func visibleCards(in ledger: Ledger?) -> [Board.Card] {
+    private func visibleCards(in ledger: Ledger?) -> [LocatedCase] {
         (ledger?.cards ?? []).filter {
             $0.budgetPath == shownBudget?.budget && labelFilter.matches($0.item.name)
         }
@@ -439,7 +439,7 @@ extension LedgerStore {
     }
 
     /// 案件のある予算へ移り、詳細を開く
-    func show(_ card: Board.Card) {
+    func show(_ card: LocatedCase) {
         budgetSelection = .budget(card.budgetPath)
         // 開いたのにカードが無いと、違うところへ来たように見える
         if !labelFilter.matches(card.item.name) { labelFilter = LabelFilter() }
@@ -667,7 +667,7 @@ extension LedgerStore {
     func place(_ path: FolderPath) -> Place? { urls[path].map { Place(url: $0, path: path) } }
 
     /// 案件を、ある予算の、ある列の段階へ移す
-    func move(_ item: FolderPath, to column: Board.Column.ID?, inBudget budget: FolderPath? = nil) async {
+    func move(_ item: FolderPath, to column: StageName?, inBudget budget: FolderPath? = nil) async {
         await move([item], to: column, inBudget: budget)
     }
 
@@ -676,7 +676,7 @@ extension LedgerStore {
     /// - Parameters:
     ///   - column: `nil` なら、それぞれの今と同じ段階
     ///   - budget: `nil` なら、それぞれの今と同じ予算
-    func move(_ items: [FolderPath], to column: Board.Column.ID?, inBudget budget: FolderPath? = nil) async {
+    func move(_ items: [FolderPath], to column: StageName?, inBudget budget: FolderPath? = nil) async {
         guard let ledger else { return }
         var changes: [FolderChange] = []
         var failures: [ChangeFailure] = []
@@ -684,7 +684,7 @@ extension LedgerStore {
             ledger.cards.map { ($0.id, $0.item.stage) }, uniquingKeysWith: { first, _ in first })
         for item in items {
             do throws(MoveProblem) {
-                guard let column = column ?? stages[item].map(Board.Column.ID.init) else { throw .notFound }
+                guard let column = column ?? stages[item].map(StageName.init) else { throw .notFound }
                 guard let move = try ledger.move(item, to: column, inBudget: budget) else { continue }
                 guard let change = change(for: move) else { throw .notFound }
                 changes.append(change)

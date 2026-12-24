@@ -34,8 +34,8 @@ import Testing
         return store
     }
 
-    private func column(_ folderName: String) throws -> Board.Column.ID {
-        Board.Column.ID(try #require(Stage(folderName: folderName)))
+    private func column(_ folderName: String) throws -> StageName {
+        StageName(try #require(Stage(folderName: folderName)))
     }
 
     private func path(_ name: String, in stage: String = "10_検討中") -> FolderPath {

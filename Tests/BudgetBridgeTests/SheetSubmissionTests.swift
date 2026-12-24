@@ -54,7 +54,7 @@ import Testing
                 at: root.appending(path: "科研費A_10万円/10_検討中/棚"), withIntermediateDirectories: false)
         }
         // 移動の後ろに、作成が並ぶ
-        let moving = Task { await store.move(Self.bulb, to: Board.Column.ID(name: "発注済")) }
+        let moving = Task { await store.move(Self.bulb, to: StageName(name: "発注済")) }
         for await _ in started { break }
         let submission = SheetSubmission()
         let creating = Task { await create(new, submission, store) }

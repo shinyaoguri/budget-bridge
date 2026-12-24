@@ -144,7 +144,7 @@ import Testing
                     else { continue }
                     await store.move(
                         try self.path(item, in: self.budget(budget, in: store)),
-                        to: Board.Column.ID(name: stage))
+                        to: StageName(name: stage))
                     #expect(store.problem == nil)
                     expected.budgets[index].cases[caseIndex].stage = stage
                     try await self.expect(store, toMean: expected.recounted, item.folder)
@@ -337,7 +337,7 @@ import Testing
         #expect(store.root?.path == root.path)
         #expect(store.preferences.collapsedPeriods == [FolderPath(["2026年度"])])
         #expect(
-            store.preferences.foldedColumns == [Board.Column.ID(name: "完了"), Board.Column.ID(name: "見送り")])
+            store.preferences.foldedColumns == [StageName(name: "完了"), StageName(name: "見送り")])
         await store.refresh()
         #expect(store.ledger?.budgets.count == 1)
     }

@@ -7,7 +7,7 @@ public struct CaseEdit: Identifiable, Sendable {
     /// 開いた 1 回ごとに変わる。前に開いていた案件への入力が、遅れて届いても混ざらないようにする
     public let id = UUID()
     /// 読めた中で最も新しい内容
-    public private(set) var card: Board.Card
+    public private(set) var card: LocatedCase
     /// ディスク上でのフォルダの番号。名前が変わっても同じ
     public private(set) var folderID: UInt64?
     public var draft: CaseDraft { didSet { filler.notice(draft) } }
@@ -33,7 +33,7 @@ public struct CaseEdit: Identifiable, Sendable {
     private var original: CaseDraft
     private var filler: DraftFiller
 
-    public init(card: Board.Card, folderID: UInt64? = nil) {
+    public init(card: LocatedCase, folderID: UInt64? = nil) {
         self.card = card
         self.folderID = folderID
         original = CaseDraft(folderName: card.folderName)
@@ -61,7 +61,7 @@ public struct CaseEdit: Identifiable, Sendable {
     /// 読み直した結果に合わせる
     ///
     /// - Parameter found: 同じ案件の今の内容。見つからなければ `nil`
-    public mutating func follow(_ found: Board.Card?, folderID: UInt64? = nil) {
+    public mutating func follow(_ found: LocatedCase?, folderID: UInt64? = nil) {
         isSaving = false
         // 保存や行き違いの間に読めた値は、新しい内容に合わせてから入れる
         defer { refill() }
@@ -186,25 +186,5 @@ extension CaseEdit {
         else { return }
         edit.setInvoiceNumber(number)
         memo.edit = edit
-    }
-}
-
-extension Board.Card {
-    /// 今のフォルダ名
-    public var folderName: String { id.name ?? "" }
-}
-
-extension Ledger {
-    /// すべての予算の案件
-    public var cards: [Board.Card] {
-        budgets.flatMap { budget in
-            budget.cases.map { Board.Card(item: $0, budgetPath: budget.path) }
-        }
-    }
-
-    /// 案件に付いているすべてのラベル
-    public var labels: [String] {
-        Set(budgets.flatMap(\.cases).flatMap(\.name.labels))
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 }

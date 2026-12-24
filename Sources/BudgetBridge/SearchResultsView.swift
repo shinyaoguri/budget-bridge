@@ -7,7 +7,7 @@ struct SearchResultsView: View {
     let results: [FoundCase]
     let ledger: Ledger
     @Binding var selectedCase: FolderPath?
-    let showOnBoard: (Board.Card) -> Void
+    let showOnBoard: (LocatedCase) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -93,7 +93,7 @@ private struct FoundCaseRow: View {
                 .foregroundStyle(.secondary).frame(width: 84, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(found.name.title.isEmpty ? "件名なし" : found.name.title).lineLimit(2)
-                Text(([found.place] + found.name.labels.map { "#\($0)" }).joined(separator: "  "))
+                Text(([found.card.place] + found.name.labels.map { "#\($0)" }).joined(separator: "  "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 ForEach(found.memoLines, id: \.self) { line in
                     Label(line, systemImage: "note.text").font(.caption).foregroundStyle(.secondary)

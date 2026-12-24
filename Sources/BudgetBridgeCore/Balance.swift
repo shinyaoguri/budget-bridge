@@ -58,7 +58,7 @@ extension Ledger {
         uncounted += unread.filter { $0.isInside(budget.path) }
         uncounted += reviews.filter { $0.reason.affectsBalance && $0.path.isInside(budget.path) }.map(\.path)
 
-        let considering = Board.Subtotal(of: budget.considering)
+        let considering = CaseTotal(of: budget.considering)
 
         return Balance(
             budget: amount.yen,

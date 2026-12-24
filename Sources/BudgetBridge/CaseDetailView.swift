@@ -11,7 +11,7 @@ struct CaseDetailView: View {
     @State private var files: Result<[CaseFile], any Error>?
     @Environment(SheetPresenter.self) private var sheets
 
-    private var card: Board.Card { edit.card }
+    private var card: LocatedCase { edit.card }
     private var url: URL? { store.urls[card.id] }
 
     var body: some View {

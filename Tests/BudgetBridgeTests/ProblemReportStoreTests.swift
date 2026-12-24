@@ -65,7 +65,7 @@ import Testing
     @Test("案件の移動の失敗を、種類と番号だけで残す。件数は出し、名前は出さない")
     func move() async throws {
         let store = try await store(moveFolder: { source, _ in throw Self.fault(source.path) })
-        await store.move(Self.item, to: Board.Column.ID(name: "発注済"))
+        await store.move(Self.item, to: StageName(name: "発注済"))
         // 画面には、これまでどおり理由を出す
         #expect(store.problem?.contains(Self.secret) == true)
         #expect(
@@ -125,7 +125,7 @@ import Testing
     @Test("変更を始める前に断ったものは、不具合として残さない")
     func refusal() async throws {
         let store = try await store()
-        await store.move(FolderPath(["ひみつ予算_987654円", "10_検討中", "無い案件"]), to: Board.Column.ID(name: "発注済"))
+        await store.move(FolderPath(["ひみつ予算_987654円", "10_検討中", "無い案件"]), to: StageName(name: "発注済"))
         #expect(store.recentFailures.isEmpty)
     }
 }

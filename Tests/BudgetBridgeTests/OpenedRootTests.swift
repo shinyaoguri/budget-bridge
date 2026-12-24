@@ -10,7 +10,7 @@ import Testing
 @MainActor @Suite final class OpenedRootTests {
     private static let budget = FolderPath(["科研費A_10万円"])
     private static let bulb = FolderPath(["科研費A_10万円", "10_検討中", "電球_500円_#カード"])
-    private static let ordered = Board.Column.ID(name: "発注済")
+    private static let ordered = StageName(name: "発注済")
 
     private let base: URL
     private let root: URL
@@ -72,7 +72,7 @@ import Testing
     func preferences() async throws {
         let opened = await open()
         let (year, top) = (FolderPath(["2025年度"]), FolderPath())
-        let (done, ordered) = (Board.Column.ID(name: "完了"), Self.ordered)
+        let (done, ordered) = (StageName(name: "完了"), Self.ordered)
         let order = BudgetOrder([Self.budget])
         opened.store.preferences.setCollapsed(true, period: year)
         // ルートの直下にある予算のまとまりは、場所が空になる

@@ -4,7 +4,7 @@ import SwiftUI
 /// カードの右クリックで、段階と予算を変えるメニュー
 struct MoveMenu: View {
     @Environment(LedgerStore.self) private var store
-    let card: Board.Card
+    let card: LocatedCase
 
     var body: some View {
         ForEach(own?.stages(after: card.item) ?? [], id: \.path) { folder in
@@ -28,7 +28,7 @@ struct MoveMenu: View {
             ForEach(budgets, id: \.path) { budget in
                 Button(budget.title) {
                     Task {
-                        await store.move(card.id, to: Board.Column.ID(card.item.stage), inBudget: budget.path)
+                        await store.move(card.id, to: StageName(card.item.stage), inBudget: budget.path)
                     }
                 }
                 .disabled(budget.path == card.budgetPath)
@@ -48,7 +48,7 @@ struct MoveMenu: View {
 /// 詳細で、案件のある予算と段階を見せる欄。選ぶとすぐに移す
 struct PlacementPickers: View {
     @Environment(LedgerStore.self) private var store
-    let card: Board.Card
+    let card: LocatedCase
 
     var body: some View {
         Picker("予算", selection: budget) {
@@ -73,7 +73,7 @@ struct PlacementPickers: View {
         Binding(
             get: { card.budgetPath },
             set: { path in
-                Task { await store.move(card.id, to: Board.Column.ID(card.item.stage), inBudget: path) }
+                Task { await store.move(card.id, to: StageName(card.item.stage), inBudget: path) }
             })
     }
 
@@ -97,7 +97,7 @@ struct MoveManyMenu: View {
                 } label: {
                     StageLabel(name: column.name, branch: column.branch)
                 }
-                .disabled(cases.allSatisfy { Board.Column.ID($0.stage) == column.id })
+                .disabled(cases.allSatisfy { StageName($0.stage) == column.id })
             }
         }
         Menu("予算を変える") {
@@ -108,7 +108,7 @@ struct MoveManyMenu: View {
         }
     }
 
-    private func move(to column: Board.Column.ID?, inBudget budget: FolderPath? = nil) {
+    private func move(to column: StageName?, inBudget budget: FolderPath? = nil) {
         // 画面と同じ並びで動かす
         let ordered = cases.map(\.path)
         Task { await store.move(ordered, to: column, inBudget: budget) }

@@ -5,7 +5,7 @@ import SwiftUI
 struct UnderwayCasesView: View {
     let cases: [UnderwayCase]
     let today: CalendarDate
-    let open: (Board.Card) -> Void
+    let open: (LocatedCase) -> Void
     @State private var showsAll = false
 
     /// 初めから出す件数。下の予算が、開いたときから見えるようにする
@@ -52,7 +52,7 @@ struct UnderwayCasesView: View {
     }
 
     private var total: String {
-        let subtotal = Board.Subtotal(of: cases.map(\.card.item))
+        let subtotal = CaseTotal(of: cases.map(\.card.item))
         return ["合計 \(subtotal.display)", subtotal.uncountedNote].compactMap(\.self).joined(separator: "・")
     }
 }
@@ -70,7 +70,7 @@ private struct UnderwayRow: View {
                 .help(item.name.date?.text ?? "")
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name.title.isEmpty ? "件名なし" : item.name.title).lineLimit(2)
-                Text(item.place).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(item.card.place).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(item.stageText).font(.callout).foregroundStyle(.secondary).lineLimit(2)

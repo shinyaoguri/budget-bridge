@@ -124,7 +124,7 @@ import Testing
     func newCase() async throws {
         let store = await store()
         let sheets = presenter(store)
-        sheets.createCase(in: Self.budget, column: Board.Column.ID(name: "発注済"))
+        sheets.createCase(in: Self.budget, column: StageName(name: "発注済"))
         guard case .newCase(let entry) = sheets.sheet else {
             Issue.record("案件のシートではない")
             return
