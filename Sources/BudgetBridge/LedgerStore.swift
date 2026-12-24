@@ -26,6 +26,8 @@ final class LedgerStore {
     var problem: String?
     /// 画面を見ただけでは分からない、できたこと。次の操作をするか、人が閉じるまで残す
     var notice: String?
+    /// 不具合の報告に添える、最近の失敗。新しい順。ファイルには残さない
+    private(set) var recentFailures: [ProblemReport.Failure] = []
     /// 新しい案件に入れるメモ
     private(set) var template = MemoTemplate.loading
     /// 詳細を開いている案件と、保存していない入力。移動や改名をしても追い続ける
@@ -123,6 +125,7 @@ final class LedgerStore {
         lastRead = nil
         problem = nil
         notice = nil
+        recentFailures = []
         template = .loading
         edit = nil
         heldSelection = nil
@@ -245,6 +248,7 @@ final class LedgerStore {
             }
         case .failure(let error):
             failure = error.localizedDescription
+            recentFailures.remember(.init("フォルダの読み取り", error))
         }
     }
 
@@ -359,6 +363,7 @@ extension LedgerStore {
         guard changesBefore == memoChanges else { return await readMemo() }
         // 待っている間に、別の案件を開いたか、改名した
         guard let now = self.edit, urls[now.card.id] == folder else { return }
+        if case .failure(let error) = result { recentFailures.remember(.init("メモの読み取り", error)) }
         updateEdit(now.id) {
             switch result {
             case .success(let found): $0.memo.follow(found)
@@ -377,6 +382,7 @@ extension LedgerStore {
             return
         }
         updateEdit(edit.id) { $0.memo.edit?.isSaving = true }
+        let current = generation
         memoChanges += 1
         // 移動や改名の途中で保存しないよう、同じ順番待ちに並ぶ
         let previous = lastChange
@@ -396,10 +402,13 @@ extension LedgerStore {
             problem = "メモが、ほかで UTF-8 ではない形に書き換えられたので、保存しませんでした。入力は残してあります"
         case .failure(MemoWriteError.changed(let found)):
             updateEdit(edit.id) { $0.memo.follow(found) }
-        case .failure(MemoWriteError.failed(let reason)):
-            problem = reason.memoMessage
         case .failure(let error):
-            problem = error.localizedDescription
+            if case MemoWriteError.failed(let reason) = error {
+                problem = reason.memoMessage
+            } else {
+                problem = error.localizedDescription
+            }
+            if current == generation { recentFailures.remember(.init("メモの保存", error)) }
         }
         // 新しくできたメモを、中の書類にも出す
         Task { await refresh() }
@@ -1031,6 +1040,9 @@ extension LedgerStore {
             }
             return .success(change)
         case .failure(let error):
+            if current == generation {
+                recentFailures.remember(.init(change.operation.reportName, error))
+            }
             let reason =
                 (error as? FolderWriteError)?.message(for: change.operation) ?? error.localizedDescription
             // 書類についての理由には、書類の名前が入っている

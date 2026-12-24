@@ -22,6 +22,8 @@ struct ContentView: View {
     @Binding var newBudget: NewBudget?
     /// 変えようとしている予算かまとまり。あればシートを出す
     @Binding var folderEdit: FolderEdit?
+    /// 見せている診断情報。あればシートを出す
+    @Binding var problemReport: ProblemReport?
     /// メニューから検索を頼まれた回数。増えたら検索欄へ移る
     let searchRequests: Int
     @FocusState private var isSearchFocused: Bool
@@ -58,6 +60,8 @@ struct ContentView: View {
             else { return }
             Task { await store.choose(url) }
         }
+        // フォルダを選べないときも報告できるよう、ほかのシートより外側に付ける
+        .sheet(item: $problemReport) { ProblemReportView(report: $0) }
         // 閉じた後に終了を止めても画面は戻らないので、閉じる前に確かめる
         .dismissalConfirmationDialog(
             DiscardAlert.title, shouldPresent: store.edit?.hasUnsavedInput == true
@@ -222,7 +226,7 @@ struct ContentView: View {
     /// 書類を見ながら新しい案件を作る画面を開く。ほかの入力の途中なら、何もしない
     private func importDocuments(_ urls: [URL], budget: FolderPath?, column: Board.Column.ID? = nil) {
         guard let ledger = store.ledger, newCase == nil, newBudget == nil, folderEdit == nil,
-            store.heldSelection == nil, !urls.isEmpty
+            problemReport == nil, store.heldSelection == nil, !urls.isEmpty
         else { return }
         // Finder から落とした後、そのまま打てるようにする
         NSApp.activate()

@@ -1,0 +1,38 @@
+# アプリの「不具合を報告…」が、このファイルの名前と、欄の id `diagnostics` を URL に入れて開く。
+# 配ったアプリが使い続けるので、どちらも変えない (docs/decisions/0138)。
+name: 不具合
+description: 期待と違う動作の報告
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ここに書いた内容は、誰でも見られます。**実際の予算・口座・取引の情報を、文章にも画像にも入れないでください。** 名前や金額が関わるときは、`科研費A_10万円` のような架空のものに置き換えてください。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 起きたこと
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待した動作
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順
+      description: 分かれば、何をしたら起きたかを順に書いてください
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 診断情報
+      description: アプリのヘルプメニューの「不具合を報告…」から開くと、自動で入ります。無ければ、アプリと macOS の版を書いてください
+      render: text
+  - type: checkboxes
+    id: no-real-data
+    attributes:
+      label: 確認
+      options:
+        - label: 実際の予算・口座・取引の情報を入れていません
+          required: true

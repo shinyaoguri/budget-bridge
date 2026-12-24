@@ -1,3 +1,4 @@
+import BudgetBridgeCore
 import CryptoKit
 import Foundation
 
@@ -10,7 +11,8 @@ public enum DocumentProblem: Error, Hashable, Sendable {
     case notDownloaded
     /// 画面で確かめた後に、中身が変わった
     case changed
-    case other(String)
+    /// 画面に出す文と、分かっていればエラーの番号
+    case other(String, ErrorCodes? = nil)
 }
 
 /// 案件に入れる書類
@@ -114,6 +116,7 @@ public struct SourceDocument: Hashable, Sendable {
         case .sourceMissing: .missing
         case .notPermitted: .notPermitted
         case .notDownloaded: .notDownloaded
+        case .other(let reason, let codes): .other(reason, codes)
         default: .other(error.localizedDescription)
         }
     }

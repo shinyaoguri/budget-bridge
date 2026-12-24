@@ -139,6 +139,6 @@ extension FolderWriter {
             }
             current = error.userInfo[NSUnderlyingErrorKey] as? NSError
         }
-        return .other(error.localizedDescription)
+        return .other(error.localizedDescription, ErrorCodes(error))
     }
 }
