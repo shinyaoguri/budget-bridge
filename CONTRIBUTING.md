@@ -33,6 +33,7 @@ open build/BudgetBridge.app
 | [Sources/BudgetBridgeDocuments/](Sources/BudgetBridgeDocuments/) | PDF の文字の読み取りと件名の案 |
 | [Sources/MeasureDocuments/](Sources/MeasureDocuments/) | 読み取りの精度を測るコマンド |
 | [Resources/AppIcon.icon](Resources/AppIcon.icon) | アプリのアイコン。Xcode に付属する Icon Composer で開いて直す |
+| [site/](site/) | 案内のページ。`main` に入ると GitHub Pages に出る。`python3 -m http.server --directory site` で見られる |
 | [docs/usage.md](docs/usage.md) | 使い方 |
 | [docs/folder-format.md](docs/folder-format.md) | 置き方・名前・メモの規則の正本 |
 | [docs/releasing.md](docs/releasing.md) | リリースの手順と、鍵の登録 |

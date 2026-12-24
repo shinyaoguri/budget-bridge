@@ -1,5 +1,7 @@
 # budget-bridge
 
+**[ダウンロードと案内のページ](https://shinyaoguri.github.io/budget-bridge/)**
+
 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリです。専用のデータベースを持たないので、アプリが無くても Finder だけで同じ管理を続けられます ([ADR 0002](docs/decisions/0002-folders-as-the-only-record.md))。
 
 ```text
@@ -29,7 +31,7 @@
 
 macOS 26 以上の Apple Silicon の Mac で動きます。
 
-1. [最新の Release](https://github.com/shinyaoguri/budget-bridge/releases/latest) から `BudgetBridge-*.zip` をダウンロードして開く
+1. [BudgetBridge.zip](https://github.com/shinyaoguri/budget-bridge/releases/latest/download/BudgetBridge.zip) をダウンロードして開く
 2. `BudgetBridge.app` を「アプリケーション」へ移して開く
 3. 予算を入れるフォルダを選ぶ。まだ無ければ、空のフォルダを選んで「予算を作る…」を押す
 
