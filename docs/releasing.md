@@ -2,6 +2,8 @@
 
 [release.yml](../.github/workflows/release.yml) が毎週月曜 10:23 (日本時間) に動き、前の版からの変更をまとめて [Release](https://github.com/shinyaoguri/budget-bridge/releases) を出します。`feat`・`fix`・`perf`・破壊的変更が無い週は出しません。版の決め方と理由は [ADR 0032](decisions/0032-weekly-release.md) にあります。
 
+Release には、同じ zip を `BudgetBridge-X.Y.Z.zip` と `BudgetBridge.zip` の 2 つの名前で置きます。アプリの更新は前者を、[案内のページ](https://shinyaoguri.github.io/budget-bridge/)と README は後者を使います ([ADR 0135](decisions/0135-landing-page.md))。
+
 次の週を待てないときは、手で起動します。
 
 ```bash

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BudgetBridge — 研究費をフォルダで管理する Mac アプリ</title>
+<meta name="description" content="研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する無料の Mac アプリです。残額とカンバンが見え、請求書を落とすと案件になります。">
+<link rel="canonical" href="https://shinyaoguri.github.io/budget-bridge/">
+<link rel="icon" href="images/icon.png" type="image/png">
+<link rel="apple-touch-icon" href="images/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="BudgetBridge — 研究費をフォルダで管理する Mac アプリ">
+<meta property="og:description" content="残額も手続きの進み具合も、フォルダの名前から。無料で使えます。">
+<meta property="og:url" content="https://shinyaoguri.github.io/budget-bridge/">
+<meta property="og:image" content="https://shinyaoguri.github.io/budget-bridge/images/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero">
+  <nav aria-label="ページの案内">
+    <a class="brand" href="#top"><img src="images/icon.png" alt="" width="36" height="36">BudgetBridge</a>
+    <ul>
+      <li><a href="#features">できること</a></li>
+      <li><a href="#start">始め方</a></li>
+      <li><a href="#faq">質問</a></li>
+    </ul>
+  </nav>
+
+  <div class="lead" id="top">
+    <h1>研究費の残額と手続きを、<wbr>フォルダで管理する。</h1>
+    <p>金額をフォルダの名前に書き、手続きが進んだら次のフォルダへ移す。BudgetBridge は、それを残額とカンバンにして見せる Mac アプリです。</p>
+    <p class="get">
+      <a class="button" href="https://github.com/shinyaoguri/budget-bridge/releases/latest/download/BudgetBridge.zip">ダウンロード</a>
+      <span>無料。macOS 26 以上の Apple シリコンの Mac で動きます。</span>
+    </p>
+    <p class="phone">Mac でこのページを開いて、ダウンロードしてください。</p>
+  </div>
+
+  <div class="folder">
+    <picture>
+      <source srcset="images/board-dark.webp" media="(prefers-color-scheme: dark)">
+      <img src="images/board-light.webp" width="2200" height="1306" alt="科研費の予算を開いた画面。上に残り 390,190 円と予算の使い方の棒、下に検討中・見積中・発注済・受取済の列が並び、案件のカードが入っている。">
+    </picture>
+  </div>
+</header>
+
+<main>
+
+<section class="front">
+  <div class="wrap">
+    <h2>フォルダの名前が、<wbr>そのまま記録になる</h2>
+    <p>請求書や領収書 1 枚につき、フォルダを 1 つ。名前に日付・件名・金額を書いておけば、アプリが読み取ります。名前はアプリが付けるので、書き方を覚えなくても始められます。</p>
+
+    <div class="name" role="img" aria-label="フォルダの名前 2026-12-22_Acme フィラメント 白 1kg_12800円 は、日付、件名、金額の 3 つに分けて読まれる">
+      <span class="part"><b>2026-12-22</b><i>日付</i></span><span class="bar">_</span><span class="part"><b>Acme フィラメント 白 1kg</b><i>件名</i></span><span class="bar">_</span><span class="part money"><b>12800円</b><i>金額</i></span>
+    </div>
+
+    <div class="reads">
+      <figure>
+        <figcaption>Finder では</figcaption>
+        <ul class="tree">
+          <li>科研費 基盤C_120万円
+            <ul>
+              <li class="paren">10_(検討中)</li>
+              <li>30_発注済
+                <ul><li class="this">2026-12-22_Acme フィラメント 白 1kg_12800円</li></ul>
+              </li>
+              <li>40_受取済</li>
+              <li>80_完了</li>
+            </ul>
+          </li>
+        </ul>
+      </figure>
+      <figure>
+        <figcaption>BudgetBridge では</figcaption>
+        <div class="stage">
+          <p class="col">発注済</p>
+          <div class="card"><p>Acme フィラメント 白 1kg</p><p><b>12,800円</b><time datetime="2026-12-22">2026-12-22</time></p></div>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>残額は</figcaption>
+        <dl class="sum">
+          <div><dt>予算</dt><dd>1,200,000円</dd></div>
+          <div><dt>発注済から先の案件</dt><dd>−809,810円</dd></div>
+          <div class="left"><dt>残り</dt><dd>390,190円</dd></div>
+        </dl>
+      </figure>
+    </div>
+
+    <p class="note">専用のデータベースはありません。アプリを開かない日も、使うのをやめた後も、Finder だけで同じ管理を続けられます。</p>
+  </div>
+</section>
+
+<section class="features" id="features">
+  <div class="wrap">
+    <div class="feature">
+      <div>
+        <h2>請求書を落とすと、<wbr>案件になる</h2>
+        <p>PDF から金額・日付・件名・請求書番号を読み取り、書類と並べて見せます。違っていれば、書類にあるほかの値から選び直せます。</p>
+        <p>確かめて「作る」を押すまで、フォルダは変わりません。押すと、名前の付いたフォルダができ、書類がその中へ移ります。</p>
+      </div>
+      <picture>
+        <source srcset="images/import-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="images/import-light.webp" width="1600" height="1097" loading="lazy" alt="左に見本の請求書、右に読み取った件名・日付・金額・請求書番号の入力欄が並び、下にできあがるフォルダ名が出ている画面。">
+      </picture>
+    </div>
+
+    <div class="feature flip">
+      <div>
+        <h2>年度末までに<wbr>使い切れるかが見える</h2>
+        <p>「すべての予算」を開くと、手続きの途中の案件が日付の古い順に並びます。止まっている手続きに気付けます。</p>
+        <p>予算ごとの棒には、使った額と検討中の額に、年度がどこまで過ぎたかの線を重ねます。期限が年度末と違う予算には、日付を決められます。</p>
+      </div>
+      <picture>
+        <source srcset="images/summary-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="images/summary-light.webp" width="1600" height="1117" loading="lazy" alt="手続きの途中の案件 14 件と、予算ごとの残りを棒で示したサマリーの画面。">
+      </picture>
+    </div>
+
+    <dl class="more">
+      <div><dt>すべての予算から探す</dt><dd>件名・金額・ラベルのほか、メモに書いた購入先や請求書番号でも見つかります。</dd></div>
+      <div><dt>手続きに合わせて段階を作る</dt><dd>見積、発注、受取、事務への提出。段階の名前と順番は予算ごとに決められ、途中で分かれる手続きも表せます。</dd></div>
+      <div><dt>まとめて動かす</dt><dd>いくつか選んで、次の段階や別の予算へドラッグします。間違えたら ⌘Z で戻せます。</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="start" id="start">
+  <div class="wrap">
+    <h2>始め方</h2>
+    <ol>
+      <li><h3>ダウンロードして開く</h3><p><code>BudgetBridge.zip</code> を開くと、アプリが出てきます。</p></li>
+      <li><h3>「アプリケーション」へ移す</h3><p>移してから開きます。初めて開くときは、macOS の確認で「開く」を押します。</p></li>
+      <li><h3>フォルダを選ぶ</h3><p>予算を入れるフォルダを選びます。空のフォルダで始められます。</p></li>
+      <li><h3>予算を作る</h3><p>予算の名前と金額を入れると、段階のフォルダまで一度にできます。</p></li>
+    </ol>
+    <p class="get">
+      <a class="button" href="https://github.com/shinyaoguri/budget-bridge/releases/latest/download/BudgetBridge.zip">ダウンロード</a>
+      <span>新しい版が出ると、アプリが知らせます。<br><a href="https://github.com/shinyaoguri/budget-bridge/blob/main/docs/usage.md">くわしい使い方</a></span>
+    </p>
+  </div>
+</section>
+
+<section class="faq" id="faq">
+  <div class="wrap">
+    <h2>使う前に気になること</h2>
+    <dl>
+      <div><dt>書類や金額は、外へ送られますか</dt><dd>送りません。書類の読み取りも、すべて Mac の中で行います。インターネットへつなぐのは、新しい版を GitHub で確かめてダウンロードするときだけです。</dd></div>
+      <div><dt>大事な書類が消えませんか</dt><dd>同じ名前のものがあれば、上書きせずに知らせます。案件に入れた書類の元はゴミ箱に残ります。予算を削除したときも、中身ごとゴミ箱へ移すだけです。ただし予算の削除は ⌘Z では戻せないので、Finder でゴミ箱から戻します。</dd></div>
+      <div><dt>読み取りは正確ですか</dt><dd>間違えることがあります。だから、読み取った値は入力欄に入れるところまでにし、書類と見比べてから作るようにしています。</dd></div>
+      <div><dt>Google ドライブに置けますか</dt><dd>置けます。2 台の Mac で同じ案件を同時に変えたときは、どちらが残るかを Google ドライブの同期が決めます。</dd></div>
+      <div><dt>研究費でなくても使えますか</dt><dd>使えます。予算と段階の名前は自由です。年度は 4 月から翌年 3 月として数え、違うときは期間を決められます。</dd></div>
+      <div><dt>Intel の Mac や Windows では</dt><dd>アプリは動きません。フォルダはそのまま開けるので、ほかの人が名前を読んだり、書類を取り出したりはできます。</dd></div>
+      <div><dt>お金はかかりますか</dt><dd>無料です。ソースコードも MIT ライセンスで公開しています。</dd></div>
+    </dl>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="brand"><img src="images/icon.png" alt="" width="36" height="36" loading="lazy">BudgetBridge</p>
+    <ul>
+      <li><a href="https://github.com/shinyaoguri/budget-bridge/blob/main/docs/usage.md">使い方</a></li>
+      <li><a href="https://github.com/shinyaoguri/budget-bridge/blob/main/docs/folder-format.md">フォルダの規則</a></li>
+      <li><a href="https://github.com/shinyaoguri/budget-bridge/releases">これまでの版</a></li>
+      <li><a href="https://github.com/shinyaoguri/budget-bridge/issues">不具合と要望</a></li>
+      <li><a href="https://github.com/shinyaoguri/budget-bridge">ソースコード</a></li>
+    </ul>
+    <p class="small">画面の予算と案件は、すべて見本です。</p>
+  </div>
+</footer>
+
+</body>
+</html>
