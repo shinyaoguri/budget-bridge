@@ -48,10 +48,7 @@ export class World {
         folder.put(typeof first === 'string' ? first : first.name, content ?? first.content);
       },
       put(fileName, content) {
-        folder.files.push({
-          name: fileName, content, isTrashed: () => false,
-          getBlob: () => ({ getDataAsString: () => content }),
-        });
+        folder.files.push({ name: fileName, content, isTrashed: () => false });
       },
       text: (it) => folder.files.find((file) => file.name === it)?.content,
       fileNames: () => folder.files.map((file) => file.name),
@@ -61,11 +58,9 @@ export class World {
   }
 
   /** `2026年度/科研費A_120万円/10_(受信)` のように、途中のフォルダごと作る */
-  stage(path, memo) {
-    const stage = path.split('/').reduce(
+  stage(path) {
+    return path.split('/').reduce(
       (parent, name) => parent.children().find((it) => it.name === name) ?? this.folder(name, parent), this.root);
-    if (memo !== undefined) stage.put('メモ.txt', memo);
-    return stage;
   }
 
   label(name) {
@@ -133,7 +128,6 @@ export class World {
       console: { log, warn: log, error: log },
       GmailApp: {
         getUserLabels: () => [...this.labels.values()],
-        getUserLabelByName: (name) => this.labels.get(name) ?? null,
         createLabel: (name) => this.label(name),
       },
       DriveApp: {
