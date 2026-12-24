@@ -17,12 +17,12 @@ enum MeasureDocuments {
         let ledger = Ledger.read(root: scan.root)
         guard !ledger.cards.isEmpty else { fail("案件が見つかりません") }
 
-        let results = await measure(ledger.cards, in: scan.urls) { done, total in
+        let (results, cases) = await measure(ledger.cards, in: scan.urls) { done, total in
             FileHandle.standardError.write(Data("\r書類 \(done)/\(total) 件".utf8))
         }
         FileHandle.standardError.write(Data("\n\n".utf8))
         guard !results.isEmpty else { fail("案件の中に PDF がありません") }
-        print(Report(results: results, isModelAvailable: TitleSuggester.isAvailable).text)
+        print(Report(results: results, cases: cases, isModelAvailable: TitleSuggester.isAvailable).text)
     }
 
     private static func fail(_ message: String) -> Never {
@@ -33,28 +33,32 @@ enum MeasureDocuments {
     static func measure(
         _ cards: [Board.Card], in urls: [FolderPath: URL], usesModel: Bool = TitleSuggester.isAvailable,
         progress: @Sendable (_ done: Int, _ total: Int) -> Void = { _, _ in }
-    ) async -> [Measured] {
+    ) async -> (documents: [Measured], cases: [MeasuredCase]) {
         let documents = cards.enumerated().flatMap { index, card in
             let files = urls[card.id].flatMap { try? FolderScanner.files(in: $0) } ?? []
             return files.filter { !$0.isFolder && $0.name.lowercased().hasSuffix(".pdf") }
                 .map { (item: index, name: card.item.name, file: $0) }
         }
         var results: [Measured] = []
+        var sources: [Int: [DocumentProposal.Source]] = [:]
         for (item, name, file) in documents {
-            results.append(await measure(file, item: item, answer: name, usesModel: usesModel))
+            let (result, source) = await measure(file, item: item, answer: name, usesModel: usesModel)
+            results.append(result)
+            if let source { sources[item, default: []].append(source) }
             progress(results.count, documents.count)
         }
-        return results
+        let cases = sources.map { MeasuredCase(DocumentProposal($0.value), answer: cards[$0.key].item.name) }
+        return (results, cases)
     }
 
     private static func measure(
         _ file: CaseFile, item: Int, answer: CaseName, usesModel: Bool
-    ) async -> Measured {
+    ) async -> (Measured, DocumentProposal.Source?) {
         let clock = ContinuousClock()
         let start = clock.now
         guard let data = try? Data(contentsOf: file.url), let text = try? await DocumentReader.text(of: data)
         else {
-            return Measured(item: item, source: .unreadable)
+            return (Measured(item: item, source: .unreadable), nil)
         }
         let facts = DocumentFacts(lines: text.lines)
         var result = Measured(item: item, source: text.source == .embedded ? .embedded : .recognized)
@@ -64,9 +68,12 @@ enum MeasureDocuments {
             result.amount = Measured.Outcome(facts.amounts, answer: amount.yen)
         }
         if let date = answer.date { result.date = Measured.Outcome(facts.dates, answer: date) }
-        if let kind = DocumentKind(in: file.name) { result.isKindRight = facts.kind == kind }
+        let kindInName = DocumentKind(in: file.name)
+        if let kindInName { result.isKindRight = facts.kind == kindInName }
+        // 種類はアプリと同じ決め方にする
+        let source = DocumentProposal.Source(kind: kindInName ?? facts.kind, facts: facts)
 
-        guard usesModel, !answer.title.isEmpty else { return result }
+        guard usesModel, !answer.title.isEmpty else { return (result, source) }
         let titleStart = clock.now
         if let title = try? await TitleSuggester.title(for: text), !title.isEmpty {
             result.titleSimilarity = similarity(title, answer.title)
@@ -74,6 +81,6 @@ enum MeasureDocuments {
         } else {
             result.didTitleFail = true
         }
-        return result
+        return (result, source)
     }
 }
