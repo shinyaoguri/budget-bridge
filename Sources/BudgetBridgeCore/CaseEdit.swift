@@ -12,7 +12,14 @@ public struct CaseEdit: Identifiable, Sendable {
     public private(set) var folderID: UInt64?
     public var draft: CaseDraft { didSet { filler.notice(draft) } }
     /// 案件の中の `メモ.txt`。一覧や残額とは別に、開いた後で読む
-    public var memo = MemoState.loading
+    public var memo = MemoState.loading {
+        didSet {
+            // 読み込みや保存を待っていた番号も、ここで入る
+            if let edit = memo.edit { numberFiller.notice(edit.draft.invoiceNumber) }
+            fillInvoiceNumber()
+        }
+    }
+    private var numberFiller = InvoiceNumberFiller()
     /// 保存を始めてから、結果を読み直すまで
     public private(set) var isSaving = false
     /// 中の書類から読んだ値
@@ -100,6 +107,12 @@ public struct CaseEdit: Identifiable, Sendable {
     /// メモも含めて、保存していない入力をすべて捨てる
     public mutating func discardAll() {
         discardDraft()
+        discardMemo()
+    }
+
+    /// メモの入力を捨てる。書類から読めた番号も、候補として並べるだけにする
+    public mutating func discardMemo() {
+        numberFiller.hold()
         memo.edit?.discardDraft()
     }
 }
@@ -107,7 +120,10 @@ public struct CaseEdit: Identifiable, Sendable {
 /// 中の書類から読めた値。空の欄にだけ入れ、値のある欄は人が選ぶまで変えない
 extension CaseEdit {
     /// 書類にある値のうち、今の名前と食い違うものと、今の名前に無いもの
-    public var offers: DocumentProposal { readings.proposal.differing(from: original) }
+    public var offers: DocumentProposal {
+        readings.proposal.differing(from: original)
+            .differing(fromInvoiceNumber: memo.edit?.savedInvoiceNumber ?? "")
+    }
 
     public var isMissingTitle: Bool { draft.title.allSatisfy(\.isWhitespace) }
 
@@ -118,6 +134,7 @@ extension CaseEdit {
         if startingOver { readings = DocumentReadings() }
         readings.start(names)
         filler.reopen(draft)
+        if memo.edit?.draft.invoiceNumber.allSatisfy(\.isWhitespace) != false { numberFiller.reopen() }
     }
 
     /// 読めた値を入れる。続きが読めたら、もう一度呼んでよい
@@ -137,12 +154,28 @@ extension CaseEdit {
     /// 書類にある値の 1 つに決める
     public mutating func choose(_ choice: DocumentProposal.Choice) {
         draft = filler.choosing(choice, in: draft)
+        if case .invoiceNumber(let number) = choice {
+            numberFiller.hold()
+            memo.edit?.setInvoiceNumber(number)
+        }
     }
 
     /// 保存の途中で入力を変えると、ほかで名前を変えられたように見えるので、終わるまで待つ
     private mutating func refill() {
+        fillInvoiceNumber()
         guard !isSaving, !isMissing, !isRenamedElsewhere else { return }
         draft = filler.filling(draft, with: readings.proposal)
+    }
+
+    /// ファイルに番号があるときと、ほかで書き換えられたメモをどうするか決めていないときは、何もしない
+    private mutating func fillInvoiceNumber() {
+        guard !isMissing, var edit = memo.edit, !edit.isSaving, edit.conflict == nil,
+            edit.savedInvoiceNumber.allSatisfy(\.isWhitespace),
+            let number = numberFiller.fill(with: readings.proposal.invoiceNumber),
+            number != edit.draft.invoiceNumber
+        else { return }
+        edit.setInvoiceNumber(number)
+        memo.edit = edit
     }
 }
 

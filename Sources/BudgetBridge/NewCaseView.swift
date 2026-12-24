@@ -69,6 +69,15 @@ struct NewCaseView: View {
         }
     }
 
+    /// フォルダ名ではなくメモに書くもの
+    @ViewBuilder private var invoiceNumber: some View {
+        TextField(Memo.invoiceNumberName, text: $new.invoiceNumber, prompt: Text("メモに書きます"))
+            .onSubmit(create)
+        CandidateButtons(
+            label: "書類にある値", candidates: documents?.proposal.invoiceNumbers ?? [], title: \.self,
+            isCurrent: { $0 == new.invoiceNumber }, choose: { new.choose(.invoiceNumber($0)) })
+    }
+
     private var form: some View {
         VStack(spacing: 0) {
             Form {
@@ -76,6 +85,7 @@ struct NewCaseView: View {
                     CaseDraftFields(
                         draft: $new.draft, proposal: documents?.proposal ?? DocumentProposal(),
                         choose: { new.choose($0) }, submit: create)
+                    invoiceNumber
                     readingNote.font(.callout)
                 }
                 Section {
@@ -153,7 +163,7 @@ struct NewCaseView: View {
         case .loading: Text("メモのひな形を確かめています…").foregroundStyle(.secondary)
         case .ready: Text("「\(Memo.templateFileName)」の内容をメモに入れます").foregroundStyle(.secondary)
         case .failed:
-            Label("メモのひな形を読めないので、メモなしで作ります", systemImage: "exclamationmark.triangle.fill")
+            Label("メモのひな形を読めないので、使わずに作ります", systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
         }
     }

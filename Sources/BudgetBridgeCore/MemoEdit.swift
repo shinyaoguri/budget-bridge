@@ -71,6 +71,28 @@ public struct MemoEdit: Sendable {
     /// 保存する文。まだ保存できなければ `nil`
     public var textToSave: String? { isDirty && !isSaving && conflict == nil ? draft.text : nil }
 
+    /// ファイルにある請求書番号
+    public var savedInvoiceNumber: String { Memo(text: base ?? "").invoiceNumber }
+
+    /// 請求書番号を変える。ファイルに無い項目を空にしたら、項目を足す前に戻す
+    public mutating func setInvoiceNumber(_ number: String) {
+        let name = Memo.invoiceNumberName
+        let saved = Memo(text: base ?? "")
+        guard number.isEmpty, !saved.lines.contains(where: { $0.name == name }) else {
+            draft.setValue(number, named: name)
+            return
+        }
+        guard let index = draft.lines.firstIndex(where: { $0.name == name }) else { return }
+        draft.removeItem(at: index)
+        // 項目を足すときに補った改行だけが残っていれば、それも戻す
+        var untouched = saved
+        untouched.setValue("", named: name)
+        if let index = untouched.lines.firstIndex(where: { $0.name == name }) {
+            untouched.removeItem(at: index)
+        }
+        if Self.isSame(draft.text, untouched.text) { draft = saved }
+    }
+
     /// 読み直した中身に合わせる
     public mutating func follow(_ found: String?) {
         if Self.isSame(found, base) {

@@ -119,6 +119,22 @@ import Testing
         #expect(store.edit?.isDirty == false)
     }
 
+    @Test("書類の請求書番号を、読み込んだメモの入力に入れる。保存するまでファイルは作らない")
+    func invoiceNumber() async throws {
+        let store = try await store()
+        store.selectedCase = Self.bulb
+        await store.addDocuments([try file("a.pdf", "請求書番号 0001\n合計 500円")], to: Self.bulb)
+        // メモの読み込みが、書類より後になることもある
+        await store.readMemo()
+        #expect(store.edit?.memo.edit?.draft.text == "請求書番号: 0001\n")
+        #expect(try names(Self.bulb) == ["a.pdf"])
+
+        await store.saveMemo()
+        #expect(store.problem == nil)
+        #expect(try names(Self.bulb) == ["a.pdf", "メモ.txt"])
+        #expect(store.edit?.hasUnsavedInput == false)
+    }
+
     @Test("ファイルを選ぶ画面で選んだ書類も、落としたときと同じように足す")
     func addChosen() async throws {
         let store = try await store()

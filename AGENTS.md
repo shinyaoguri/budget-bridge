@@ -25,14 +25,14 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 
 - 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリ。専用のデータベースは持たない ([ADR 0002](docs/decisions/0002-folders-as-the-only-record.md))
 - フォルダを変更する機能は、予算の作成、案件の作成 (書類を入れるものを含む)・移動、すでにある案件への書類の追加、内容の編集による改名、予算・段階・まとまりの名前と金額の変更 ([ADR 0073](docs/decisions/0073-editing-budgets-in-steps.md))、段階の追加・並べ替えと空の段階の削除 ([ADR 0074](docs/decisions/0074-editing-stages.md))、予算の削除 ([ADR 0107](docs/decisions/0107-deleting-budgets.md))、`メモ.txt` の保存、対象外の印 (名前の先頭の `_`) と、残額に入れない段階の印 (名前を囲むかっこ) の付け外し ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md))
-- 残額・段階・並び順に関わることは名前だけに書き、ほかの情報は `メモ.txt` に置く。設定から、ほかのフォルダを名前や場所で指さない ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md))
+- 残額・段階・並び順に関わることは名前だけに書き、ほかの情報は `メモ.txt` に置く (請求書番号もここ)。設定から、ほかのフォルダを名前や場所で指さない ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md))
 - 段階の番号は並び順だけを決める。番号の範囲に意味を持たせない ([ADR 0065](docs/decisions/0065-stage-number-is-only-order.md))。予算を作るときの番号はアプリが振り、番号の付け方は予算ごとに違ってよいので、別の予算の番号とは比べない ([ADR 0069](docs/decisions/0069-app-assigns-stage-numbers.md))
 - 段階の並びと次の段階は `StageOrder` だけで決める。番号の後ろの英字 (`30a_`) は枝で、段階の名前には含めない ([ADR 0070](docs/decisions/0070-branches-in-stage-names.md))
 - カンバンは予算を選んだときだけ出し、「すべての予算」では `SummaryView` を出す。残額から引く案件は `Budget.deductions` だけで選び、残額とラベルごとの額で共用する ([ADR 0082](docs/decisions/0082-summary-of-all-budgets.md))
 - 検索は、すべての予算の案件を名前と `メモ.txt` から探す。一致の規則と並びは `CaseSearch.swift` (`BudgetBridgeCore`) だけに置く。メモは検索中だけ読み、人が押すまでダウンロードを起こさず、読めなかった数を必ず出す ([ADR 0113](docs/decisions/0113-search-across-budgets.md))
 - 案件が「手続きの途中」か「検討中」かは、`StageOrder.progress(at:)` だけで決める。段階の並びと残額から引くかだけを見て、名前や番号では決めない ([ADR 0101](docs/decisions/0101-summary-for-next-actions.md))
 - アプリのコードは 3 つに分ける。`Sources/BudgetBridgeCore/` は名前とメモの解釈と計算で、画面とファイルシステムに触れるコードを置かない。`Sources/BudgetBridgeFiles/` は実際のフォルダの読み取りと変更。`Sources/BudgetBridge/` は画面
-- 書類から読めた値は、新しい案件と、すでにある案件の入力欄に入れるところまでにする。すでにある値は変えず、違う値を横に並べる ([ADR 0041](docs/decisions/0041-proposals-from-documents.md))。`Sources/BudgetBridgeDocuments/` が PDF の文字と件名の案。`BudgetBridgeCore` の `DocumentFacts` が金額・日付・種類を探す規則、`DocumentProposal` が欄に入れる値の選び方、`DocumentReadings` がすでにある案件の書類を読んだ結果。本当の正解率はまだ測っていない ([#27](https://github.com/shinyaoguri/budget-bridge/issues/27)。測るコマンドは `Sources/MeasureDocuments/`)
+- 書類から読めた値は、新しい案件と、すでにある案件の入力欄に入れるところまでにする。すでにある値は変えず、違う値を横に並べる ([ADR 0041](docs/decisions/0041-proposals-from-documents.md))。`Sources/BudgetBridgeDocuments/` が PDF の文字と件名の案。`BudgetBridgeCore` の `DocumentFacts` が金額・日付・種類・請求書番号 (`InvoiceNumbers`) を探す規則、`DocumentProposal` が欄に入れる値の選び方、`DocumentReadings` がすでにある案件の書類を読んだ結果。本当の正解率はまだ測っていない ([#27](https://github.com/shinyaoguri/budget-bridge/issues/27)。測るコマンドは `Sources/MeasureDocuments/`)
 - アプリは `./scripts/build-app.sh` で `build/BudgetBridge.app` に組み立てる ([ADR 0007](docs/decisions/0007-swiftpm-app-without-sandbox.md))。ダミーのフォルダで試すときは `open build/BudgetBridge.app --args -rootPath <フォルダ>` とすると、選んである場所を変えずに開ける
 - リリースは週 1 回 `release.yml` が行う。版はタグだけで持ち、次の版とノートは PR タイトルの型から決まる ([ADR 0032](docs/decisions/0032-weekly-release.md)、手順は [docs/releasing.md](docs/releasing.md))
 - アプリは Sparkle で自分を更新する ([ADR 0034](docs/decisions/0034-in-app-update.md))。Sparkle に触れるのは `Updater` だけで、画面とテストは `AppUpdate` を使う。版が `0.0.0` のアプリ (手元の組み立て) では動かない
