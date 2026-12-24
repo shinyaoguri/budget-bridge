@@ -20,7 +20,12 @@ public struct Memo: Hashable, Sendable {
         public fileprivate(set) var value: String
         fileprivate var ending: String
 
-        fileprivate var text: String { prefix + value + ending }
+        fileprivate var text: String { prefix + separator + value + ending }
+
+        /// `項目:` のすぐ後に `//` などが続くと、読み直したときに項目でなくなるので、空白を挟む
+        private var separator: String {
+            name == nil || Self(prefix + value, ending: "").name == name ? "" : " "
+        }
     }
 
     public private(set) var lines: [Line] = []
@@ -47,7 +52,13 @@ public struct Memo: Hashable, Sendable {
         }
     }
 
-    public var text: String { lines.map(\.text).joined() + gap + rest }
+    public var text: String {
+        (lines.map(\.text) + [gap, rest]).reduce(into: "") { text, next in
+            // 別々の改行だった CR と LF が並ぶと 1 つの改行になり、空行が消える
+            if text.utf8.last == 0x0D, next.utf8.first == 0x0A { text += "\r" }
+            text += next
+        }
+    }
 
     /// 項目の後の、自由な文章
     public var body: String {
