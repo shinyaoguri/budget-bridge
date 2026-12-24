@@ -200,7 +200,7 @@ import Testing
         try await check(name, "予算の変更", comparing: \.withExcludedNames) { store, expected in
             for index in expected.budgets.indices {
                 var budget = expected.budgets[index]
-                var edit = try #require(BudgetEdit(try self.budget(budget, in: store)))
+                var edit = BudgetEdit(try self.budget(budget, in: store))
                 budget.name += " 改"
                 edit.name = budget.name
                 if budget.amount != nil {
@@ -237,9 +237,14 @@ import Testing
         try await check(name, "残額に入れるかの変更", comparing: \.withExcludedNames) { store, expected in
             for (index, budget) in expected.budgets.enumerated() {
                 for stage in Set(budget.stages.map(\.name)).sorted() {
-                    let found = try self.budget(budget, in: store)
-                    let rule = try #require(found.stageRules.first { $0.label == stage })
-                    #expect(await store.setDeducts(!rule.deducts, for: rule, in: found))
+                    var edit = BudgetEdit(try self.budget(budget, in: store))
+                    for flow in edit.flows.indices {
+                        for index in edit.flows[flow].stages.indices
+                        where edit.flows[flow].stages[index].name == stage {
+                            edit.flows[flow].stages[index].deducts.toggle()
+                        }
+                    }
+                    #expect(await store.save(edit))
                     for item in budget.stages.indices where budget.stages[item].name == stage {
                         expected.budgets[index].stages[item].deducts.toggle()
                     }

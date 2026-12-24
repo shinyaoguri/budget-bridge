@@ -29,9 +29,19 @@ struct EditBudgetView: View {
             input: [edit.name, edit.amount, edit.flows.map(\.stages), edit.schedule],
             save: { await store.save(edit) }
         ) { save, scroller in
-            Section("予算") {
-                TextField("予算の名前", text: $edit.name, prompt: Text("例: 科研費A")).onSubmit(save)
-                TextField("金額", text: $edit.amount, prompt: Text("無ければ、残額は計算しません")).onSubmit(save)
+            Section {
+                Group {
+                    TextField("予算の名前", text: $edit.name, prompt: Text("例: 科研費A")).onSubmit(save)
+                    TextField("金額", text: $edit.amount, prompt: Text("無ければ、残額は計算しません")).onSubmit(save)
+                }
+                .disabled(!edit.canRename)
+            } header: {
+                Text("予算")
+            } footer: {
+                if !edit.canRename {
+                    Text("管理するフォルダ自身が予算なので、名前と金額はここでは変えられません")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             if let schedule = Binding($edit.schedule) {
                 ScheduleSection(draft: schedule, fiscalYear: edit.original.fiscalYear, submit: save)

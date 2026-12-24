@@ -40,7 +40,7 @@ import Testing
     /// 予算の名前と金額、2 つの段階の名前を変える入力
     private func edit(_ store: LedgerStore) throws -> BudgetEdit {
         let budget = try #require(store.ledger?.budgets.first)
-        var edit = try #require(BudgetEdit(budget))
+        var edit = BudgetEdit(budget)
         edit.name = "基盤"
         edit.amount = "20万円"
         edit.flows[0].stages[0].name = "相談中"
@@ -151,7 +151,7 @@ import Testing
         let store = try await store()
         let ledger = try #require(store.ledger)
         let budget = try #require(ledger.budgets.first { $0.path == Self.old })
-        var edit = try #require(BudgetEdit(budget))
+        var edit = BudgetEdit(budget)
         let candidates = StageCandidates(in: ledger, like: budget.path)
         let unused = candidates.unused(in: edit.flows[0].stages)
         #expect(unused.map(\.name) == ["未整理", "受取済"])
@@ -169,7 +169,7 @@ import Testing
         let store = try await store()
         try Data("x".utf8).write(to: root.appending(path: "2026年度/科研費A_10万円/80_完了/控え.txt"))
         let budget = try #require(store.ledger?.budgets.first)
-        var edit = try #require(BudgetEdit(budget))
+        var edit = BudgetEdit(budget)
         edit.flows[0].stages.removeLast()
         #expect(await !store.save(edit))
         #expect(store.problem == FolderWriteError.notEmpty.message(for: .editBudget))
@@ -183,7 +183,7 @@ import Testing
     func undoAfterUse() async throws {
         let store = try await store()
         let budget = try #require(store.ledger?.budgets.first)
-        var edit = try #require(BudgetEdit(budget))
+        var edit = BudgetEdit(budget)
         edit.flows[0].stages.append(NewStage(name: "精算済"))
         #expect(await store.save(edit))
         let added = root.appending(path: "2026年度/科研費A_10万円/40_精算済/電池_100円")
@@ -216,7 +216,7 @@ import Testing
         #expect(await !store.save(edit))
         #expect(store.problem == BudgetProblem.missingName.message)
         store.problem = nil
-        let unchanged = try #require(BudgetEdit(edit.original))
+        let unchanged = BudgetEdit(edit.original)
         #expect(await store.save(unchanged))
         #expect(!undoManager.canUndo)
     }
@@ -256,7 +256,7 @@ import Testing
     private func datedEdit(_ store: LedgerStore) throws -> BudgetEdit {
         let ledger = try #require(store.ledger)
         let budget = try #require(ledger.budgets.first)
-        return try #require(BudgetEdit(budget, memo: ledger.budgetMemos[budget.path]))
+        return BudgetEdit(budget, memo: ledger.budgetMemos[budget.path])
     }
 
     @Test("日付と名前を 1 回で変え、⌘Z 1 回で両方戻り、やり直せる。残額は変わらない")

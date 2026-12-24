@@ -18,7 +18,7 @@ import Testing
 
     private static func edit(_ ledger: Ledger) throws -> BudgetEdit {
         let budget = try #require(ledger.budgets.first { $0.path.name?.hasPrefix("科研費B") == false })
-        return try #require(BudgetEdit(budget))
+        return BudgetEdit(budget)
     }
 
     private static func names(_ plan: BudgetEdit.Plan) -> [String] {
@@ -311,10 +311,35 @@ import Testing
         #expect(Self.problem(edit, in: ledger) == .excluded)
     }
 
-    @Test("ルート自身が予算なら変えられない")
-    func root() throws {
-        let ledger = Ledger.read(root: .folder("科研費A_10万円", [.folder("10_検討中"), .folder("80_完了")]))
-        #expect(BudgetEdit(try #require(ledger.budgets.first)) == nil)
+    @Test("流れが違う同じ名前の段階も、流れごとに残額に入れるかを選べる。印のほかは変えない")
+    func deductsPerFlow() throws {
+        let ledger = Self.ledger(
+            stages: ["10_検討中", "３０＿発注済"], flows: ["出張": ["25b_発注済", "80_精算済"]])
+        var edit = try Self.edit(ledger)
+        let trip = try #require(edit.flows.firstIndex { $0.name == "出張" })
+        edit.flows[trip].stages[0].deducts = false
+        #expect(try Self.names(edit.plan(in: ledger, rootName: "研究費")) == ["25b_発注済 → 25b_(発注済)"])
+        edit.flows[1 - trip].stages[1].deducts = false
+        #expect(
+            try Set(Self.names(edit.plan(in: ledger, rootName: "研究費")))
+                == ["25b_発注済 → 25b_(発注済)", "３０＿発注済 → 30_(発注済)"])
+    }
+
+    @Test("ルート自身が予算なら、段階だけを変える。名前と金額は、入力が変わっていても変えない", arguments: ["科研費A_10万円", "科研費A"])
+    func root(name: String) throws {
+        let ledger = Ledger.read(root: .folder(name, [.folder("10_検討中"), .folder("80_完了")]))
+        var edit = BudgetEdit(try #require(ledger.budgets.first))
+        #expect(!edit.canRename)
+        #expect(try edit.plan(in: ledger, rootName: name).isEmpty)
+        edit.name = "基盤"
+        edit.amount = "20万円"
+        #expect(try edit.plan(in: ledger, rootName: name).isEmpty)
+        edit.flows[0].stages[0].deducts = false
+        edit.flows[0].stages.append(NewStage(name: "報告済"))
+        let plan = try edit.plan(in: ledger, rootName: name)
+        #expect(plan.budget == FolderPath())
+        #expect(plan.renames.map(\.to) == [["10_(検討中)"], ["20_完了"]].map { FolderPath($0) })
+        #expect(plan.created == [FolderPath(["30_報告済"])])
         #expect(PeriodRename(FolderPath()) == nil)
     }
 
@@ -352,7 +377,7 @@ import Testing
         let path = Self.year.appending("科研費A_10万円")
         ledger.budgetMemos[path] = .text("終了: 2027-01-31\n")
         let budget = try #require(ledger.budgets.first { $0.path == path })
-        var edit = try #require(BudgetEdit(budget, memo: ledger.budgetMemos[path]))
+        var edit = BudgetEdit(budget, memo: ledger.budgetMemos[path])
         edit.name = "基盤"
         #expect(try edit.plan(in: ledger, rootName: "研究費").memo == nil)
         edit.name = "科研費A"
@@ -374,7 +399,7 @@ import Testing
         let path = Self.year.appending("科研費A_10万円")
         ledger.budgetMemos[path] = .unread
         let budget = try #require(ledger.budgets.first { $0.path == path })
-        var edit = try #require(BudgetEdit(budget, memo: .unread))
+        var edit = BudgetEdit(budget, memo: .unread)
         #expect(edit.schedule == nil)
         edit.name = "基盤"
         #expect(try edit.plan(in: ledger, rootName: "研究費").memo == nil)

@@ -40,7 +40,6 @@ extension FolderChange.Operation {
         case .discardBudget: "予算の作成の取り消し"
         case .exclude: "対象外にする"
         case .include: "対象に戻す"
-        case .setRule: "残額から引く段階の変更"
         case .addDocument: "書類の追加"
         case .discardDocument: "書類の追加の取り消し"
         case .editBudget: "予算の変更"

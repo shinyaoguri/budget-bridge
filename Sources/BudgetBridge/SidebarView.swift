@@ -9,8 +9,6 @@ struct SidebarView: View {
     /// 書類を入れた新しい案件を、この予算に作る
     let importDocuments: ([URL], FolderPath) -> Void
     let editFolder: (FolderEdit) -> Void
-    /// 残額から引く段階を選んでいる予算
-    @State private var stageRulesBudget: FolderPath?
     /// ゴミ箱へ移すかを確かめている予算
     @State private var budgetToDelete: Budget?
 
@@ -26,7 +24,6 @@ struct SidebarView: View {
                                 budget: budget, balance: ledger.balance(of: budget),
                                 groups: BudgetCommand.groups(for: budget, among: period.budgets),
                                 isSelected: selection == .budget(budget.path),
-                                isChoosingStages: isChoosingStages(of: budget),
                                 perform: { perform($0, on: budget) }
                             )
                             .dropTarget(cornerRadius: Look.controlRadius) {
@@ -80,9 +77,7 @@ struct SidebarView: View {
     private func perform(_ command: BudgetCommand, on budget: Budget) {
         switch command {
         case .edit:
-            let memo = store.ledger?.budgetMemos[budget.path]
-            if let edit = BudgetEdit(budget, memo: memo) { editFolder(.budget(edit)) }
-        case .stageRules: stageRulesBudget = budget.path
+            editFolder(.budget(BudgetEdit(budget, memo: store.ledger?.budgetMemos[budget.path])))
         case .moveUp: store.shift(budget.path, by: -1)
         case .moveDown: store.shift(budget.path, by: 1)
         case .delete: budgetToDelete = budget
@@ -95,12 +90,6 @@ struct SidebarView: View {
 
     private var isConfirmingDeletion: Binding<Bool> {
         Binding(get: { budgetToDelete != nil }, set: { if !$0 { budgetToDelete = nil } })
-    }
-
-    private func isChoosingStages(of budget: Budget) -> Binding<Bool> {
-        Binding(
-            get: { stageRulesBudget == budget.path },
-            set: { stageRulesBudget = $0 ? budget.path : nil })
     }
 
     /// 段階はそのままで、予算だけを変える
@@ -173,7 +162,6 @@ private struct BudgetRow: View {
     let balance: Balance?
     let groups: [[BudgetCommand]]
     let isSelected: Bool
-    @Binding var isChoosingStages: Bool
     let perform: (BudgetCommand) -> Void
     @State private var isHovering = false
 
@@ -184,7 +172,7 @@ private struct BudgetRow: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(budget.name).lineLimit(2)
                     Spacer(minLength: 0)
-                    if !groups.isEmpty { menu }
+                    menu
                 }
                 BudgetRowFigures(balance: balance)
             }
@@ -204,10 +192,7 @@ private struct BudgetRow: View {
         .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
         .help("予算の操作")
         // 場所は空けておく。出入りで名前の折り返しが変わると、行の高さが動く
-        .opacity(isSelected || isHovering || isChoosingStages ? 1 : 0)
-        .popover(isPresented: $isChoosingStages, arrowEdge: .trailing) {
-            StageRulesView(budget: budget)
-        }
+        .opacity(isSelected || isHovering ? 1 : 0)
     }
 }
 
