@@ -137,7 +137,7 @@ import Testing
     func notSimilar() throws {
         let ledger = ledger(["A": ["10_検討中", "20_発注済み"], "B": ["10_検討中", "20_提出済"]])
         let budget = try #require(ledger.budgets.first { $0.name == "A" })
-        var stages = try #require(BudgetEdit(budget)).flows[0].stages
+        var stages = BudgetEdit(budget).flows[0].stages
         let candidates = StageCandidates(in: ledger, like: budget.path)
         #expect(candidates.similar(to: stages[1], in: stages) == nil)
         stages[1].name = "提出済み"

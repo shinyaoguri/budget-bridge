@@ -3,7 +3,7 @@ import Testing
 @testable import BudgetBridgeCore
 
 /// 残額に入れない段階を、名前の全体を囲むかっこで表す
-@Suite struct StageRuleTests {
+@Suite struct StageMarkTests {
     @Test(
         "名前の全体を囲むかっこだけを、残額に入れない印として読む",
         arguments: [
@@ -67,33 +67,11 @@ import Testing
         #expect(ledger.reviews == [Review(path: path, reason: .unclosedStageMark)])
         #expect(try balance(ledger).remaining == 100_000 - 11)
         #expect(try balance(ledger).uncounted == [path])
-        #expect(ledger.budgets[0].stageRules.map(\.isUnclear) == [true, false])
     }
 
     @Test("金額の決まらない案件は、引く段階にあるときだけ残額を不完全にする", arguments: [("10_(検討中)", 0), ("10_検討中", 1)])
     func missingYen(stage: String, uncounted: Int) throws {
         let root = FolderNode.folder("科研費A_10万円", [.folder(stage, [.folder("電球")]), .folder("80_完了")])
         #expect(try balance(Ledger.read(root: root)).uncounted.count == uncounted)
-    }
-
-    private func names(_ renames: [FolderRename]) -> [String] {
-        renames.map { "\($0.from.name ?? "") → \($0.to.name ?? "")" }
-    }
-
-    @Test("流れが違う同じ名前の段階は、1 つにまとめて一緒に変える")
-    func together() {
-        let rules = ledger(["10_検討中", "３０＿発注済"], flow: ["25b_発注済", "80_精算済"]).budgets[0].stageRules
-        #expect(rules.map(\.label) == ["検討中", "発注済", "精算済"])
-        #expect(
-            names(rules[1].renames(deducting: false)) == ["３０＿発注済 → 30_(発注済)", "25b_発注済 → 25b_(発注済)"])
-        #expect(rules[1].renames(deducting: true).isEmpty)
-    }
-
-    @Test("引くかどうかがそろっていなければ、フォルダごとに分けて選べる")
-    func mixed() {
-        let rules = ledger(["10_検討中", "30_発注済"], flow: ["25_(発注済)", "80_精算済"]).budgets[0].stageRules
-        #expect(rules.map(\.label) == ["検討中", "30_発注済", "出張/25_(発注済)", "精算済"])
-        #expect(rules.map(\.deducts) == [true, true, false, true])
-        #expect(names(rules[2].renames(deducting: true)) == ["25_(発注済) → 25_発注済"])
     }
 }

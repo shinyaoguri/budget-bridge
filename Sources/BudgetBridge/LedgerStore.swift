@@ -620,8 +620,6 @@ struct FolderChange: Sendable {
         case discardBudget
         /// 管理の対象から外す・対象に戻す。名前の先頭の印だけを変える
         case exclude, include
-        /// 段階を残額から引くかどうかを変える。元と先は予算のフォルダにする
-        case setRule
         /// すでにある案件に書類を 1 つ足す。元と先は案件のフォルダにする
         case addDocument
         /// 予算の名前・金額・段階を変える。元と先は予算のフォルダにする
@@ -635,7 +633,7 @@ struct FolderChange: Sendable {
 
         var reversed: Operation {
             switch self {
-            case .move, .rename, .setRule, .editBudget, .renamePeriod, .deleteBudget: self
+            case .move, .rename, .editBudget, .renamePeriod, .deleteBudget: self
             case .create: .uncreate
             case .uncreate: .create
             case .createBudget: .discardBudget
@@ -655,7 +653,6 @@ struct FolderChange: Sendable {
             case .create, .uncreate: "案件の作成"
             case .createBudget, .discardBudget: "予算の作成"
             case .exclude, .include: "対象外の変更"
-            case .setRule: "残額から引く段階の変更"
             case .addDocument, .discardDocument: "書類の追加"
             case .editBudget: "予算の変更"
             case .renamePeriod: "まとまりの名前の変更"
@@ -890,7 +887,9 @@ extension LedgerStore {
         return await run(
             FolderChange(
                 operation: .editBudget, source: folder,
-                destination: FolderWriter.renamed(folder, to: plan.budget.name ?? ""), from: budget,
+                // ルート自身が予算なら、名前は変わらない
+                destination: plan.budget == budget
+                    ? folder : FolderWriter.renamed(folder, to: plan.budget.name ?? ""), from: budget,
                 to: plan.budget, steps: steps + last, stepRenames: plan.renames))
     }
 
@@ -964,28 +963,6 @@ extension LedgerStore {
             FolderChange(
                 operation: operation, source: source, destination: FolderWriter.renamed(source, to: name),
                 from: item, to: new))
-    }
-
-    /// 段階を、残額から引くかどうかを変える
-    ///
-    /// - Returns: 変えられたか。変えられなければ `problem` に理由が残る
-    @discardableResult
-    func setDeducts(_ deducts: Bool, for rule: StageRule, in budget: Budget) async -> Bool {
-        let renames = rule.renames(deducting: deducts)
-        guard !renames.isEmpty else { return true }
-        let steps = renames.compactMap { rename in
-            urls[rename.from].map {
-                FolderStep.rename($0, to: FolderWriter.renamed($0, to: rename.to.name ?? ""))
-            }
-        }
-        guard let folder = urls[budget.path], steps.count == renames.count else {
-            problem = FolderWriteError.sourceMissing.message(for: .setRule)
-            return false
-        }
-        return await run(
-            FolderChange(
-                operation: .setRule, source: folder, destination: folder, from: budget.path, to: budget.path,
-                steps: steps, stepRenames: renames))
     }
 
     /// 変更を行い、できたら取り消せるようにする。できなければ `problem` に理由を残す
@@ -1075,7 +1052,7 @@ extension LedgerStore {
             switch change.operation {
             case .move, .rename, .renamePeriod, .exclude, .include:
                 try moveFolder(change.source, change.destination)
-            case .editBudget, .setRule:
+            case .editBudget:
                 try FolderWriter.perform(change.steps, move: moveFolder, trash: trash)
             case .create:
                 change.documents = try FolderWriter.create(

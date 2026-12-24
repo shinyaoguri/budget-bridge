@@ -162,7 +162,9 @@ import Testing
         let original = try names("2026年度/科研費A_10万円")
         let budget = try #require(store.ledger?.budgets.first { $0.path == Self.a })
         undoManager.beginUndoGrouping()
-        #expect(await store.setDeducts(false, for: budget.stageRules[2], in: budget))
+        var edit = BudgetEdit(budget)
+        edit.flows[0].stages[2].deducts = false
+        #expect(await store.save(edit))
         undoManager.endUndoGrouping()
         #expect(try names("2026年度/科研費A_10万円") == ["10_(未整理)", "20_(検討中)", "30_(発注済)", "40_完了"])
 
