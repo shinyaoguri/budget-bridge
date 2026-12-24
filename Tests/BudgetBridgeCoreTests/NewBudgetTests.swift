@@ -36,13 +36,28 @@ import Testing
         #expect(plan.budget == FolderPath(["2026年度", "科研費A_120万円"]))
         #expect(
             plan.stages.map(\.name) == [
-                "10_(検討中)", "20_(見積中)", "30_発注済", "40_受取済", "50_印刷済", "60_カード処理待", "70_事務提出済",
-                "80a_財務システム確認済", "80b_(見送り)",
+                "10_(未整理)", "20_(検討中)", "30_(見積中)", "40_発注済", "50_受取済", "60_印刷済", "70_カード処理待",
+                "80_事務提出済", "90a_財務システム確認済", "90b_(見送り)",
             ])
         let ledger = Ledger.read(
             root: .folder("研究費", [.folder("2026年度", [.folder("科研費A_120万円", plan.stages)])]))
         #expect(ledger.reviews.isEmpty)
         #expect(ledger.balance(of: ledger.budgets[0])?.remaining == 1_200_000)
+    }
+
+    @Test("標準の段階では、場所を決めない案件が「未整理」に入り、金額が無くても残額は不完全にならない")
+    func unsorted() throws {
+        let plan = try new("科研費A").plan(in: Ledger(), rootName: "研究費")
+        func ledger(_ cases: [FolderNode]) -> Ledger {
+            let stages = plan.stages.map { $0.name == "10_(未整理)" ? .folder($0.name, cases) : $0 }
+            return Ledger.read(root: .folder("研究費", [.folder("科研費A_120万円", stages)]))
+        }
+        let stage = try #require(NewCase(in: ledger([])).stage)
+        #expect(stage == FolderPath(["科研費A_120万円", "10_(未整理)"]))
+        let filled = ledger([.folder("何かの書類")])
+        let balance = try #require(filled.balance(of: filled.budgets[0]))
+        #expect(balance.remaining == 1_200_000)
+        #expect(!balance.isIncomplete)
     }
 
     @Test(
@@ -143,10 +158,12 @@ import Testing
     func standardIgnored() {
         // 段階が 1 つでは、まねられない
         var new = like(ledger("20_(発注済)"))
-        #expect(ignored(new) == ["検討中", "見積中", "見送り"])
+        #expect(ignored(new) == ["未整理", "検討中", "見積中", "見送り"])
         new.stages.append(NewStage(name: "相談中"))
-        #expect(ignored(new) == ["検討中", "見積中", "見送り"])
+        #expect(ignored(new) == ["未整理", "検討中", "見積中", "見送り"])
         #expect(ignored(like(ledger("10_検討中", "15_見積中"))).isEmpty)
+        // まねるときは、標準の段階を足さない
+        #expect(like(ledger("10_検討中", "15_見積中")).stages.map(\.name) == ["検討中", "見積中"])
     }
 
     @Test(
