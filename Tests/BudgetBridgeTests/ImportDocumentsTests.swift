@@ -29,12 +29,14 @@ import Testing
 
     deinit { try? FileManager.default.removeItem(at: base) }
 
-    private func store() async throws -> LedgerStore {
+    /// - Parameter stuck: ゴミ箱へ移せないファイルの名前
+    private func store(stuck: String? = nil) async throws -> LedgerStore {
         let defaults = try #require(UserDefaults(suiteName: "ImportDocumentsTests-\(UUID().uuidString)"))
         let bin = bin
         let store = LedgerStore(
             defaults: defaults,
             trash: {
+                if $0.lastPathComponent == stuck { throw CocoaError(.featureUnsupported) }
                 try FileManager.default.moveItem(at: $0, to: bin.appending(path: UUID().uuidString))
             })
         store.undoManager = undoManager
@@ -124,7 +126,7 @@ import Testing
 
     // MARK: 作る
 
-    @Test("書類の入った案件ができて、詳細が開く。⌘Z で消え、やり直すとまたできる")
+    @Test("書類を移した案件ができて、詳細が開く。⌘Z で書類が元の場所へ戻り、やり直すとまたできる")
     func createAndUndo() async throws {
         let store = try await store()
         let source = try file("請求書.pdf")
@@ -133,18 +135,41 @@ import Testing
         #expect(await store.create(try newCase(store), documents: try #require(documents.documents)))
         try await wait { store.selectedCase == Self.desk }
         #expect(try names("科研費A_10万円/10_検討中/机_700円") == ["請求書.pdf"])
-        #expect(FileManager.default.fileExists(atPath: source.path))
+        #expect(!FileManager.default.fileExists(atPath: source.path))
         #expect(undoManager.undoActionName == "案件の作成")
 
         undoManager.undo()
         try await wait { store.ledger?.cards.isEmpty == true }
         #expect(try names("科研費A_10万円/10_検討中").isEmpty)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: bin.path).count == 1)
+        #expect(try Data(contentsOf: source) == Data("中身".utf8))
         #expect(store.problem == nil)
 
         undoManager.redo()
         try await wait { store.ledger?.cards.count == 1 }
         #expect(try names("科研費A_10万円/10_検討中/机_700円") == ["請求書.pdf"])
+        #expect(!FileManager.default.fileExists(atPath: source.path))
+    }
+
+    @Test("元の場所から片付けられなくても案件はできて、両方に残っていることを知らせる")
+    func leftBehind() async throws {
+        let store = try await store(stuck: "a.pdf")
+        let source = try file("a.pdf")
+        let documents = DocumentImport([source])
+        await documents.load()
+        #expect(await store.create(try newCase(store), documents: try #require(documents.documents)))
+        #expect(store.problem == "「a.pdf」は案件に入れましたが、元の場所から片付けられず、両方に残っています")
+        #expect(FileManager.default.fileExists(atPath: source.path))
+    }
+
+    @Test("作る前に、元の書類がどうなるかを、移すものと写すものに分けて伝える")
+    func importNote() throws {
+        let moving = try SourceDocument.read(try file("a.pdf")).document
+        let kept = try SourceDocument.read(try file("b.pdf"), keepsOriginal: true).document
+        #expect(SourceDocument.importNote(for: [moving]) == "書類 1 件を案件へ移します。元の場所からは無くなります")
+        #expect(SourceDocument.importNote(for: [kept]) == "書類 1 件の写しを入れます。元の書類は変わりません")
+        #expect(
+            SourceDocument.importNote(for: [moving, kept])
+                == "書類 1 件を案件へ移し、1 件は写しを入れます。元の書類は変わりません")
     }
 
     @Test("作った後に書類が加わっていれば、取り消さずに残して知らせる")
@@ -265,6 +290,19 @@ import Testing
         }
         #expect(try Data(contentsOf: url) == text)
         #expect(url.pathExtension == "pdf")
+
+        // 元の場所が無いので、案件に入れても片付けず、残っているとも知らせない。やり直しで使う
+        let store = try await store()
+        let documents = DocumentImport([url])
+        await documents.load()
+        #expect(documents.documents?.map(\.isMovable) == [false])
+        #expect(await store.create(try newCase(store)))
+        await store.addDocuments([url], to: Self.desk)
+        #expect(try names("科研費A_10万円/10_検討中/机_700円") == [url.lastPathComponent])
+        #expect(store.problem == nil)
+        #expect(FileManager.default.fileExists(atPath: url.path))
+
+        // 受け取ったものをまとめて消すので、受け取りを使うテストはここに置く。分けると並行して動き、互いに消し合う
         ReceivedFiles.removeAll()
         #expect(!FileManager.default.fileExists(atPath: url.path))
     }

@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-23、[#36](https://github.com/shinyaoguri/budget-bridge/issues/36))
+採用 (2026-12-23、[#36](https://github.com/shinyaoguri/budget-bridge/issues/36))。元の書類を動かさない決定は、[0089](0089-move-documents-into-cases.md) が置き換えた。人が確かめてから入れることは変わらない
 
 ## 文脈
 

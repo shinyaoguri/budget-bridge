@@ -13,36 +13,73 @@ public enum DocumentProblem: Error, Hashable, Sendable {
     case other(String)
 }
 
-/// 案件に写しを入れる書類
+/// 案件に入れる書類
 public struct SourceDocument: Hashable, Sendable {
-    /// 元の書類。読むだけで、変えない
+    /// 元の書類
     public let source: URL
-    /// 確かめたときの中身。写すときと取り消すときに、同じ中身かを見分ける
+    /// 確かめたときの中身。入れるときと取り消すときに、同じ中身かを見分ける
     public let digest: SHA256Digest
     /// 案件の中での、ディスク上の名前
     public var name: String
+    /// 案件に入れたら、元の書類を片付けるか。`false` なら写しを入れるだけで、元に触れない
+    public let isMovable: Bool
+    /// 元の書類を片付けたか。取り消すときは、元の場所へ戻す
+    public internal(set) var isMoved = false
+
+    /// 移すつもりだったが、元の場所にも残っている
+    public var isLeftBehind: Bool { isMovable && !isMoved }
 
     /// 書類を読む。手元に無ければ、取得を待って長く止まることがある
-    public static func read(_ url: URL) throws(DocumentProblem) -> (document: SourceDocument, data: Data) {
+    ///
+    /// - Parameter keepsOriginal: 元の書類に触れない。リンクの先と、ほかのアプリが管理しているものは、常に触れない
+    public static func read(
+        _ url: URL, keepsOriginal: Bool = false
+    ) throws(DocumentProblem) -> (document: SourceDocument, data: Data) {
         do {
-            // エイリアスやリンクを写しても、中身は入らない
+            // エイリアスやリンクのままでは、中身が入らない
             let source = try URL(resolvingAliasFileAt: url, options: [.withoutUI, .withoutMounting])
             let data = try contents(of: source)
+            // 人が落としたのはリンクで、指している先を動かすとは思っていない
+            let isLink = try url.resourceValues(forKeys: [.isAliasFileKey]).isAliasFile ?? false
             let document = SourceDocument(
-                source: source, digest: SHA256.hash(data: data), name: source.lastPathComponent)
+                source: source, digest: SHA256.hash(data: data), name: source.lastPathComponent,
+                isMovable: !keepsOriginal && !isLink && !isManagedByApp(source))
             return (document, data)
         } catch { throw problem(for: error) }
     }
 
+    /// ほかのアプリが自分のために置いているファイルか
+    ///
+    /// メッセージの添付や写真ライブラリの中身は、元の場所を渡されることがある。片付けると、そのアプリから消える。
+    static func isManagedByApp(_ file: URL, library: URL = .libraryDirectory) -> Bool {
+        let folders = sequence(first: file.resolvingSymlinksInPath().deletingLastPathComponent()) {
+            $0.path == "/" ? nil : $0.deletingLastPathComponent()
+        }
+        let library = library.resolvingSymlinksInPath().path
+        for folder in folders {
+            // Google Drive や iCloud Drive は `ライブラリ` の中にあるが、人が置いたもの
+            if folder.deletingLastPathComponent().path == library {
+                return !["CloudStorage", "Mobile Documents"].contains(folder.lastPathComponent)
+            }
+            if folder.path == library { return true }
+            if (try? folder.resourceValues(forKeys: [.isPackageKey]))?.isPackage == true { return true }
+        }
+        return false
+    }
+
     /// 確かめたときと同じ中身なら、フォルダの中に写す
     func copy(into folder: URL) throws(DocumentProblem) {
+        try copy(source, to: folder.appending(component: name, directoryHint: .notDirectory))
+    }
+
+    /// 確かめたときと同じ中身なら写す。元の場所へ戻すときは、案件の中のものから写す
+    func copy(_ file: URL, to copy: URL) throws(DocumentProblem) {
         do {
-            let data = try Self.contents(of: source)
+            let data = try Self.contents(of: file)
             guard SHA256.hash(data: data) == digest else { throw DocumentProblem.changed }
-            let copy = folder.appending(component: name, directoryHint: .notDirectory)
             try data.write(to: copy, options: .withoutOverwriting)
-            keepQuarantine(on: copy)
-            let modified = try? FileManager.default.attributesOfItem(atPath: source.path)[.modificationDate]
+            Self.keepQuarantine(of: file, on: copy)
+            let modified = try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate]
             if let modified {
                 try? FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: copy.path)
             }
@@ -52,10 +89,10 @@ public struct SourceDocument: Hashable, Sendable {
     /// ダウンロードしたものだという印を引き継ぐ。落とすと、開くときの macOS の確認が出なくなる。
     ///
     /// ほかの属性は写さない。Google Drive が項目を見分ける印まで写ると、元と混同されるおそれがある
-    private func keepQuarantine(on copy: URL) {
+    private static func keepQuarantine(of file: URL, on copy: URL) {
         let key = "com.apple.quarantine"
         var value = [UInt8](repeating: 0, count: 1024)
-        let length = getxattr(source.path, key, &value, value.count, 0, 0)
+        let length = getxattr(file.path, key, &value, value.count, 0, 0)
         if length > 0 { setxattr(copy.path, key, value, length, 0, 0) }
     }
 

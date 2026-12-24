@@ -17,6 +17,10 @@ public enum FolderWriteError: Error, Hashable, Sendable {
     case notEmpty
     /// 書類を写せないか、写しを確かめられない
     case document(name: String, DocumentProblem)
+    /// 書類を戻す場所に、同じ名前のものがある
+    case originalPlaceTaken(name: String)
+    /// 書類を戻す場所のフォルダが見つからない
+    case originalPlaceMissing(name: String)
     /// 同じ中身の書類がすでに入っている。名前はどちらもディスク上のもの
     case alreadyInside(name: String, existing: String)
     /// いくつかの変更の途中でできなくなり、済んだものを元にも戻せなかった
@@ -43,10 +47,13 @@ public enum FolderWriter {
     ///
     /// - Parameters:
     ///   - memo: `メモ.txt` の中身。`nil` なら入れない
-    ///   - documents: 写しを入れる書類。1 つでも写せなければ、フォルダごと作らない
+    ///   - documents: 入れる書類。1 つでも写せなければ、フォルダごと作らない。元の書類は、作り終えてから片付ける
+    /// - Returns: 入れた書類。元を片付けたかは、実際に行ったとおり
+    @discardableResult
     public static func create(
-        _ folder: URL, memo: Data? = nil, documents: [SourceDocument] = []
-    ) throws(FolderWriteError) {
+        _ folder: URL, memo: Data? = nil, documents: [SourceDocument] = [],
+        trash: (URL) throws -> Void = moveToTrash
+    ) throws(FolderWriteError) -> [SourceDocument] {
         try coordinate(folder, options: []) { folder in
             if memo == nil, documents.isEmpty {
                 // 途中の階層は作らない。段階のフォルダが無ければ失敗させる
@@ -71,6 +78,7 @@ public enum FolderWriter {
                 return nil
             } catch { return reason(for: error) }
         }
+        return documents.map { clearingOriginal(of: $0, trash: trash) }
     }
 
     /// 作ったフォルダを、空のときだけ取り除く。

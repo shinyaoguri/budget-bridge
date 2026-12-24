@@ -19,9 +19,9 @@ extension LedgerStore {
         }
     }
 
-    /// 書類の写しを足して詳細を開き、読めた値を編集の欄に出す
+    /// 書類を案件へ移して詳細を開き、読めた値を編集の欄に出す
     ///
-    /// ほかの案件に入力の途中なら、その詳細は開いたままにして、写しだけを足す。
+    /// ほかの案件に入力の途中なら、その詳細は開いたままにして、書類だけを足す。
     func addDocuments(_ sources: [URL], to item: FolderPath) async {
         guard let root, !sources.isEmpty else { return }
         if edit?.hasUnsavedInput != true { selectedCase = item }
@@ -49,6 +49,7 @@ extension LedgerStore {
         }
         guard root == self.root else { return }
         report(failures, of: found.count + unreadable.count, kept: "足しませんでした")
+        reportLeftBehind(in: added)
         guard let id, edit?.id == id else {
             // 詳細を開いていないので、足せたことを言葉で伝える
             if !added.isEmpty { notice = "「\(path.name ?? "")」に書類を \(added.count) 件足しました" }
@@ -92,7 +93,7 @@ extension LedgerStore {
     ) async -> (found: [(document: SourceDocument, data: Data)], failures: [ChangeFailure]) {
         var seen: Set<URL> = []
         let sources = sources.filter { seen.insert($0.standardizedFileURL).inserted }
-        let tasks = sources.map { url in Task { await onOwnThread { try SourceDocument.read(url) } } }
+        let tasks = sources.map { url in Task { await onOwnThread { try ReceivedFiles.read(url) } } }
         var found: [(document: SourceDocument, data: Data)] = []
         var failures: [ChangeFailure] = []
         for (url, task) in zip(sources, tasks) {
