@@ -61,10 +61,12 @@ public struct BudgetEdit: Identifiable, Sendable {
     /// 消してよい段階か。中に案件などがあれば消せない
     ///
     /// ここで分かるのは、読み取ったものだけ。ほかのファイルがあるかは、消す直前に確かめる。
-    public func canRemove(_ stage: NewStage, in ledger: Ledger, excluded: [FolderPath] = []) -> Bool {
+    public func canRemove(_ stage: NewStage, in ledger: Ledger) -> Bool {
         guard let path = stage.folder?.path else { return true }
-        let known = ledger.budgets.flatMap(\.cases).map(\.path) + ledger.reviews.map(\.path) + ledger.unread
-        return !(known + excluded).contains { $0.isInside(path) }
+        let known =
+            ledger.budgets.flatMap(\.cases).map(\.path) + ledger.reviews.map(\.path) + ledger.excluded
+            + ledger.unread
+        return !known.contains { $0.isInside(path) }
     }
 
     /// 変えるフォルダと、一緒に直すファイルの内容
@@ -90,9 +92,7 @@ public struct BudgetEdit: Identifiable, Sendable {
     /// 変えるフォルダを決める。読み直して、入力したとおりの予算にならないものは変えない。
     ///
     /// - Parameter rootName: ルートの名前。金額が付いていると、中の予算の読まれ方が変わる
-    public func plan(
-        in ledger: Ledger, rootName: String, excluded: [FolderPath] = []
-    ) throws(BudgetProblem) -> Plan {
+    public func plan(in ledger: Ledger, rootName: String) throws(BudgetProblem) -> Plan {
         // 開いている間にほかで変わったものを、古い内容に戻さない
         guard let current = ledger.budgets.first(where: { $0.path == original.path }),
             Set(current.stages) == Set(original.stages)
@@ -108,7 +108,7 @@ public struct BudgetEdit: Identifiable, Sendable {
         if budget != original.path { renames.append(FolderRename(from: original.path, to: budget)) }
         let kept = Set(stages.compactMap(\.row.folder))
         let removed = original.stages.filter { !kept.contains($0) }
-        for stage in removed where !canRemove(NewStage(stage), in: ledger, excluded: excluded) {
+        for stage in removed where !canRemove(NewStage(stage), in: ledger) {
             throw .stageNotEmpty(stage.stage.name)
         }
 
@@ -116,14 +116,12 @@ public struct BudgetEdit: Identifiable, Sendable {
         {
             throw .nameTaken(taken.path)
         }
-        let excluded = excluded.map { $0.relocated(by: renames) }
         var expected = Budget(path: budget, name: name.normalized, amount: try readAmount())
         expected.stages = stages.map { _, new in
             StageFolder(
                 path: FolderPath(budget.components + new.path.components.dropFirst(budget.components.count)),
                 stage: new.stage, flow: new.flow)
         }
-        guard !expected.isExcluded(by: excluded) else { throw .excluded }
         // 金額があれば 1 つでも読めるが、作るときと同じく 2 つ以上にする。元から 1 つなら、そのままでよい
         let isShort = flows.contains { flow in
             stages.count { $0.new.flow == flow.name } < min(2, original.stages(inFlow: flow.name).count)
@@ -131,7 +129,7 @@ public struct BudgetEdit: Identifiable, Sendable {
         guard !isShort else { throw .tooFewStages }
         let created = stages.filter { $0.row.folder == nil }.map(\.new.path)
         if !removed.isEmpty || !renames.isEmpty || !created.isEmpty {
-            guard Ledger.reads([expected], rootName: rootName, excluded: excluded) else {
+            guard Ledger.reads([expected], rootName: rootName) else {
                 // 段階が 1 つのままで、金額だけを消したとき
                 throw stages.count < 2 ? .tooFewStages : .misread
             }
@@ -254,9 +252,7 @@ public struct PeriodRename: Identifiable, Sendable {
     }
 
     /// - Returns: 変えるフォルダ。名前が変わらなければ `nil`
-    public func plan(
-        in ledger: Ledger, rootName: String, excluded: [FolderPath] = []
-    ) throws(BudgetProblem) -> FolderRename? {
+    public func plan(in ledger: Ledger, rootName: String) throws(BudgetProblem) -> FolderRename? {
         let budgets = ledger.budgets.filter { $0.path != path && $0.path.isInside(path) }
         guard !budgets.isEmpty else { throw .changedElsewhere }
         let name = name.normalized
@@ -267,7 +263,6 @@ public struct PeriodRename: Identifiable, Sendable {
         let others = ledger.budgets.filter { !$0.path.isInside(path) }
         if others.contains(where: { $0.path.key.starts(with: new.key) }) { throw .nameTaken(new) }
         let rename = FolderRename(from: path, to: new)
-        let excluded = excluded.map { $0.relocated(by: [rename]) }
         let expected = budgets.map { budget in
             var moved = Budget(
                 path: budget.path.relocated(by: [rename]), name: budget.name, amount: budget.amount)
@@ -276,15 +271,8 @@ public struct PeriodRename: Identifiable, Sendable {
             }
             return moved
         }
-        guard !expected.contains(where: { $0.isExcluded(by: excluded) }) else { throw .excluded }
-        guard Ledger.reads(expected, rootName: rootName, excluded: excluded) else { throw .misread }
+        guard Ledger.reads(expected, rootName: rootName) else { throw .misread }
         return rename
-    }
-}
-
-extension Budget {
-    fileprivate func isExcluded(by excluded: [FolderPath]) -> Bool {
-        excluded.contains { path in stages.contains { $0.path.isInside(path) } }
     }
 }
 

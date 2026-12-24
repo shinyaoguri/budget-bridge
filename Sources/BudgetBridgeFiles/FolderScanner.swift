@@ -8,8 +8,6 @@ public struct FolderScan: Sendable {
     public let urls: [FolderPath: URL]
     /// ディスク上での番号。名前や場所が変わっても同じなので、ほかで改名されたフォルダを追える
     public let identifiers: [FolderPath: UInt64]
-    /// 管理の対象にしないフォルダ。一覧のファイルがあるのに読めなければ `nil`
-    public let exclusions: [FolderPath]?
     /// 段階の外にある `残額の計算.txt`。置いてあるフォルダの位置から引く
     public let rules: [FolderPath: BalanceRules]
     /// `残額の計算.txt` があるのに読めなかったフォルダ
@@ -17,13 +15,12 @@ public struct FolderScan: Sendable {
 
     public init(
         root: FolderNode, urls: [FolderPath: URL], identifiers: [FolderPath: UInt64] = [:],
-        exclusions: [FolderPath]? = [], rules: [FolderPath: BalanceRules] = [:],
+        rules: [FolderPath: BalanceRules] = [:],
         unreadRules: Set<FolderPath> = []
     ) {
         self.root = root
         self.urls = urls
         self.identifiers = identifiers
-        self.exclusions = exclusions
         self.rules = rules
         self.unreadRules = unreadRules
     }
@@ -57,7 +54,6 @@ public enum FolderScanner {
                 root: .folder(displayName(of: root), children),
                 urls: reader.urls.merging([FolderPath(): root]) { found, _ in found },
                 identifiers: reader.identifiers,
-                exclusions: exclusions(in: root),
                 rules: reader.rules,
                 unreadRules: reader.unreadRules)
         }
@@ -158,6 +154,8 @@ private struct TreeReader {
         for entry: FolderScanner.Entry, at path: FolderPath, inStage: Bool
     ) -> FolderNode {
         if entry.kind == .file { return .file(entry.name) }
+        // 対象外のものは中を使わない。まだ手元に無いものを取得しに行かない
+        if ExclusionMark.isMarked(entry.name) { return .folder(entry.name) }
         // 段階の中にあるのは案件。名前だけを使うので、中は読まない
         if inStage { return .unreadFolder(entry.name) }
         let isStage = Stage(folderName: entry.name) != nil

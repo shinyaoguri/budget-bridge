@@ -9,7 +9,6 @@ import Testing
     private let root: URL
     private var budget: URL { root.appending(path: "科研費A_10万円") }
     private static let rules = "検討中: 引かない\r\n\r\n控え"
-    private static let exclusions = "管理の対象にしないフォルダ\n科研費A_10万円 > 10_検討中 > 写真\n"
 
     init() throws {
         root = FileManager.default.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
@@ -18,7 +17,6 @@ import Testing
                 at: root.appending(path: "科研費A_10万円/\(path)"), withIntermediateDirectories: true)
         }
         try Data(Self.rules.utf8).write(to: budget.appending(path: "残額の計算.txt"))
-        try Data(Self.exclusions.utf8).write(to: root.appending(path: ExclusionList.fileName))
     }
 
     deinit { try? FileManager.default.removeItem(at: root) }
@@ -36,26 +34,20 @@ import Testing
     }
 
     private var steps: [FolderStep] {
-        let stage = FolderRename(
-            from: FolderPath(["科研費A_10万円", "10_検討中"]), to: FolderPath(["科研費A_10万円", "10_相談中"]))
-        let whole = FolderRename(from: FolderPath(["科研費A_10万円"]), to: FolderPath(["基盤_20万円"]))
-        return [
+        [
             .rename(budget.appending(path: "10_検討中"), to: budget.appending(path: "10_相談中")),
             .renameStages(in: budget, [StageRename(from: "検討中", to: "相談中")]),
-            .renameExclusions(in: root, [stage, whole]),
             .rename(budget, to: root.appending(path: "基盤_20万円")),
         ]
     }
 
-    @Test("フォルダと 2 つのファイルをまとめて変え、逆の順に行うと完全に元へ戻る")
+    @Test("フォルダと設定のファイルをまとめて変え、逆の順に行うと完全に元へ戻る")
     func performAndReverse() throws {
         let before = try snapshot()
         try FolderWriter.perform(steps)
         let after = try snapshot()
         #expect(after["基盤_20万円/10_相談中/机_3000円"] != nil)
         #expect(after["基盤_20万円/残額の計算.txt"] == Data("相談中: 引かない\r\n\r\n控え".utf8))
-        #expect(
-            after[ExclusionList.fileName] == Data("管理の対象にしないフォルダ\n基盤_20万円 > 10_相談中 > 写真\n".utf8))
         #expect(after.keys.allSatisfy { !$0.contains("科研費A") && !$0.contains("検討中") })
 
         try FolderWriter.perform(steps.reversed().map(\.reversed))
@@ -71,28 +63,12 @@ import Testing
         #expect(try snapshot() == before)
     }
 
-    @Test("ファイルを書き換えられなければ、フォルダの名前も元に戻す", arguments: [true, false])
-    func unreadableFile(isRules: Bool) throws {
-        let file =
-            isRules ? budget.appending(path: "残額の計算.txt") : root.appending(path: ExclusionList.fileName)
+    @Test("ファイルを書き換えられなければ、フォルダの名前も元に戻す")
+    func unreadableFile() throws {
+        let file = budget.appending(path: "残額の計算.txt")
         try #require("検討中: 引かない\n".data(using: .shiftJIS)).write(to: file)
         let before = try snapshot()
         #expect(throws: FolderWriteError.self) { try FolderWriter.perform(self.steps) }
-        #expect(try snapshot() == before)
-    }
-
-    @Test("対象外の一覧に書けない名前なら、元に戻して知らせる")
-    func unwritableExclusion() throws {
-        let before = try snapshot()
-        let new = root.appending(path: "基盤>_20万円")
-        #expect(throws: FolderWriter.unwritableExclusion) {
-            try FolderWriter.perform([
-                .rename(self.budget, to: new),
-                .renameExclusions(
-                    in: self.root,
-                    [FolderRename(from: FolderPath(["科研費A_10万円"]), to: FolderPath(["基盤>_20万円"]))]),
-            ])
-        }
         #expect(try snapshot() == before)
     }
 
@@ -110,13 +86,11 @@ import Testing
         let after = try snapshot()
         #expect(after["科研費A_10万円/10_相談中/机_3000円"] != nil)
         #expect(after["科研費A_10万円/残額の計算.txt"] == Data(Self.rules.utf8))
-        #expect(after[ExclusionList.fileName] == Data(Self.exclusions.utf8))
     }
 
-    @Test("どちらのファイルも無ければ、作らない")
+    @Test("設定のファイルが無ければ、作らない")
     func withoutFiles() throws {
         try FileManager.default.removeItem(at: budget.appending(path: "残額の計算.txt"))
-        try FileManager.default.removeItem(at: root.appending(path: ExclusionList.fileName))
         try FolderWriter.perform(steps)
         #expect(try snapshot().keys.allSatisfy { !$0.hasSuffix(".txt") })
     }

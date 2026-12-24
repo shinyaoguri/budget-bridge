@@ -17,10 +17,10 @@ import Testing
     }
 
     private func problem(
-        _ new: NewBudget, in ledger: Ledger = Ledger(), rootName: String = "研究費", excluded: [FolderPath] = []
+        _ new: NewBudget, in ledger: Ledger = Ledger(), rootName: String = "研究費"
     ) -> BudgetProblem? {
         do throws(BudgetProblem) {
-            _ = try new.plan(in: ledger, rootName: rootName, excluded: excluded)
+            _ = try new.plan(in: ledger, rootName: rootName)
             return nil
         } catch { return error }
     }
@@ -276,7 +276,7 @@ import Testing
         #expect(problem(new) == .tooManyStages)
     }
 
-    @Test("すでにある予算と、対象外の場所には作らない")
+    @Test("すでにある予算と、対象外の印になる名前では作らない")
     func occupied() {
         let ledger = Ledger.read(
             root: .folder(
@@ -285,7 +285,8 @@ import Testing
         let taken = FolderPath(["2026年度", "acme_120万円"])
         #expect(problem(new("Acme"), in: ledger) == .nameTaken(taken))
         #expect(problem(new("Acme", period: "2027年度"), in: ledger) == nil)
-        #expect(problem(new("科研費A"), excluded: [FolderPath(["2026年度"])]) == .excluded)
-        #expect(problem(new("科研費A"), excluded: [taken]) == nil)
+        #expect(problem(new("_科研費A")) == .excluded)
+        #expect(problem(new("科研費A", period: "＿2026年度")) == .excluded)
+        #expect(problem(new("科研費_A")) == nil)
     }
 }

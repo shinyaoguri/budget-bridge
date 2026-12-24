@@ -7,14 +7,14 @@ import Testing
 
     private static func ledger(
         _ budget: String = "科研費A_10万円", stages: [String] = ["10_検討中", "３０＿発注済", "50b_完了"],
-        flows: [String: [String]] = [:], rules: String = "", excluded: [FolderPath] = []
+        flows: [String: [String]] = [:], rules: String = ""
     ) -> Ledger {
         let own = stages.map { FolderNode.folder($0) }
         let nested = flows.map { FolderNode.folder($0.key, $0.value.map { .folder($0) }) }
         let other = FolderNode.folder("科研費B_5万円", [.folder("10_検討中"), .folder("80_完了")])
         return Ledger.read(
             root: .folder("研究費", [.folder("2026年度", [.folder(budget, own + nested), other])]),
-            excluded: Set(excluded), rules: [year.appending(budget): BalanceRules(text: rules)])
+            rules: [year.appending(budget): BalanceRules(text: rules)])
     }
 
     private static func edit(_ ledger: Ledger) throws -> BudgetEdit {
@@ -27,19 +27,15 @@ import Testing
         rules.rename(names)
     }
 
-    private static func rename(_ list: inout ExclusionList, _ renames: [FolderRename]) -> Bool {
-        list.rename(renames)
-    }
-
     private static func names(_ plan: BudgetEdit.Plan) -> [String] {
         plan.renames.map { "\($0.from.name ?? "") → \($0.to.name ?? "")" }
     }
 
     private static func problem(
-        _ edit: BudgetEdit, in ledger: Ledger, rootName: String = "研究費", excluded: [FolderPath] = []
+        _ edit: BudgetEdit, in ledger: Ledger, rootName: String = "研究費"
     ) -> BudgetProblem? {
         do throws(BudgetProblem) {
-            _ = try edit.plan(in: ledger, rootName: rootName, excluded: excluded)
+            _ = try edit.plan(in: ledger, rootName: rootName)
             return nil
         } catch { return error }
     }
@@ -215,10 +211,8 @@ import Testing
         #expect(Self.problem(edit, in: ledger) == .tooFewStages)
     }
 
-    @Test("案件・確認が必要なもの・対象外のものがある段階は消せない", arguments: ["電球_500円", "請求書.pdf", "写真"])
+    @Test("案件・確認が必要なもの・対象外のものがある段階は消せない", arguments: ["電球_500円", "請求書.pdf", "_写真", "_控え.pdf"])
     func removeFilled(name: String) throws {
-        let budget = Self.year.appending("科研費A_10万円")
-        let excluded = name == "写真" ? [budget.appending("30_発注済").appending(name)] : []
         let ledger = Ledger.read(
             root: .folder(
                 "研究費",
@@ -234,13 +228,13 @@ import Testing
                                     .folder("50_完了"),
                                 ])
                         ])
-                ]), excluded: Set(excluded))
+                ]))
         var edit = try Self.edit(ledger)
         let stages = edit.flows[0].stages
-        #expect(stages.map { edit.canRemove($0, in: ledger, excluded: excluded) } == [true, false, true])
-        #expect(edit.canRemove(NewStage(name: "発注済"), in: ledger, excluded: excluded))
+        #expect(stages.map { edit.canRemove($0, in: ledger) } == [true, false, true])
+        #expect(edit.canRemove(NewStage(name: "発注済"), in: ledger))
         edit.flows[0].stages.remove(at: 1)
-        #expect(Self.problem(edit, in: ledger, excluded: excluded) == .stageNotEmpty("発注済"))
+        #expect(Self.problem(edit, in: ledger) == .stageNotEmpty("発注済"))
     }
 
     @Test("残額から引くかどうかだけを変えられる。引くなら行を残さない")
@@ -342,14 +336,16 @@ import Testing
         #expect(Self.problem(edit, in: Ledger()) == .changedElsewhere)
     }
 
-    @Test("対象外の場所と同じ名前には変えない。中にある対象外は一緒に動くので妨げない")
+    @Test("対象外の印になる名前には変えない。中にある対象外は一緒に動くので妨げない")
     func excluded() throws {
-        let inside = FolderPath(["2026年度", "科研費A_10万円", "10_検討中", "写真"])
-        let ledger = Self.ledger(excluded: [inside])
+        let ledger = Self.ledger(flows: ["_控え": ["10_検討中", "80_完了"]])
         var edit = try Self.edit(ledger)
         edit.name = "基盤"
-        #expect(Self.problem(edit, in: ledger, excluded: [inside]) == nil)
-        #expect(Self.problem(edit, in: ledger, excluded: [Self.year.appending("基盤_10万円")]) == .excluded)
+        #expect(Self.problem(edit, in: ledger) == nil)
+        edit.name = "_基盤"
+        #expect(Self.problem(edit, in: ledger) == .excluded)
+        edit.name = "＿基盤"
+        #expect(Self.problem(edit, in: ledger) == .excluded)
     }
 
     @Test("ルート自身が予算なら変えられない")
@@ -363,7 +359,7 @@ import Testing
         "まとまりの名前を変える。中の予算の読まれ方が変わる名前は断る",
         arguments: [
             ("R8", nil), ("", .missingPeriodName), ("2026年度_300万円", .misread), ("10_昔", .misread),
-            (".隠す", .hiddenName), ("2025年度", .nameTaken(FolderPath(["2025年度"]))),
+            (".隠す", .hiddenName), ("_昔", .excluded), ("2025年度", .nameTaken(FolderPath(["2025年度"]))),
         ] as [(String, BudgetProblem?)])
     func period(name: String, expected: BudgetProblem?) throws {
         let ledger = Ledger.read(
@@ -425,22 +421,5 @@ import Testing
         #expect(Self.rename(&rules, split.map(\.reversed)) == nil)
         #expect(rules["A"] == false)
         #expect(rules.problems(in: ["A"]).isEmpty)
-    }
-
-    @Test("対象外の一覧は、場所の変わった行だけを、飾りを残して変える")
-    func exclusions() {
-        let renames = [
-            FolderRename(from: FolderPath(["年度", "A", "10_x"]), to: FolderPath(["年度", "A", "10_y"])),
-            FolderRename(from: FolderPath(["年度", "A"]), to: FolderPath(["年度", "B"])),
-        ]
-        let text = "説明 年度 > A\n\n■ 管理の対象にしないフォルダ\n - 年度 > A > 10_x > 写真\n・年度>A2\n年度 > A"
-        var list = ExclusionList(text: text)
-        #expect(Self.rename(&list, renames))
-        #expect(
-            list.text
-                == "説明 年度 > A\n\n■ 管理の対象にしないフォルダ\n - 年度 > B > 10_y > 写真\n・年度>A2\n年度 > B")
-        #expect(Self.rename(&list, renames.reversedRenames))
-        #expect(list.text == text)
-        #expect(!Self.rename(&list, [FolderRename(from: FolderPath(["年度"]), to: FolderPath(["2026>7"]))]))
     }
 }

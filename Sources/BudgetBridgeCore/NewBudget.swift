@@ -77,9 +77,7 @@ public struct NewBudget: Identifiable, Sendable {
     /// 読み直して同じ予算にならないものは作らない。
     ///
     /// - Parameter rootName: ルートの名前。金額が付いていると、中の予算の読まれ方が変わる
-    public func plan(
-        in ledger: Ledger, rootName: String, excluded: [FolderPath] = []
-    ) throws(BudgetProblem) -> Plan {
+    public func plan(in ledger: Ledger, rootName: String) throws(BudgetProblem) -> Plan {
         let period = period.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw .missingName }
@@ -93,7 +91,6 @@ public struct NewBudget: Identifiable, Sendable {
         if let taken = ledger.budgets.first(where: { $0.path.key == path.key }) {
             throw .nameTaken(taken.path)
         }
-        guard !excluded.contains(where: path.isInside) else { throw .excluded }
 
         var rules = BalanceRules()
         for (stage, folderName) in zip(named, stages) where !deducts(stage, in: ledger) {
@@ -104,7 +101,7 @@ public struct NewBudget: Identifiable, Sendable {
         let plan = Plan(budget: path, stages: stages.map { .folder($0) }, rules: rules)
         var node = FolderNode.folder(folderName, plan.stages)
         if !period.isEmpty { node = .folder(period, [node]) }
-        let reading = Ledger.read(root: .folder(rootName, [node]), excluded: Set(excluded))
+        let reading = Ledger.read(root: .folder(rootName, [node]))
         guard reading.reviews.isEmpty, reading.budgets.count == 1, let budget = reading.budgets.first,
             budget.name == name.precomposedStringWithCanonicalMapping,
             budget.amount == amount, budget.stages.count == stages.count
@@ -123,9 +120,10 @@ public struct NewBudget: Identifiable, Sendable {
         name + (amount.map { "_" + text(of: $0) } ?? "")
     }
 
-    /// 隠れたり、作れなかったりするフォルダ名を断る
+    /// 隠れたり、対象外になったり、作れなかったりするフォルダ名を断る
     static func check(_ folderName: String) throws(BudgetProblem) {
         guard !folderName.hasPrefix(".") else { throw .hiddenName }
+        guard !ExclusionMark.isMarked(folderName) else { throw .excluded }
         guard !NameText.hasUnusableCharacter(folderName) else { throw .unusableCharacter }
     }
 
@@ -208,7 +206,7 @@ public enum BudgetProblem: Error, Hashable, Sendable {
     case hiddenName
     case unusableCharacter
     case nameTaken(FolderPath)
-    /// 管理の対象にしない場所なので、作っても出てこない
+    /// `_` で始まり、管理の対象から外れる
     case excluded
     /// 入力したとおりの予算として読まれない
     case misread

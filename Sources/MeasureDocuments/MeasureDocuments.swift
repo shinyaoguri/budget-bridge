@@ -14,7 +14,7 @@ enum MeasureDocuments {
         }
         let root = URL(filePath: CommandLine.arguments[1], directoryHint: .isDirectory)
         guard let scan = try? FolderScanner.scan(root, fetching: true) else { fail("フォルダを読めません") }
-        let ledger = Ledger.read(root: scan.root, excluded: Set(scan.exclusions ?? []))
+        let ledger = Ledger.read(root: scan.root)
         guard !ledger.cards.isEmpty else { fail("案件が見つかりません") }
 
         let results = await measure(ledger.cards, in: scan.urls) { done, total in

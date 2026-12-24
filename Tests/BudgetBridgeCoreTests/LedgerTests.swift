@@ -181,18 +181,47 @@ import Testing
         #expect(ledger.reviews.isEmpty)
     }
 
-    @Test("対象外にしたフォルダは、案件にも確認にも出ない")
+    @Test("先頭に _ の付いたものは、案件にも確認にも出さず、対象外として残す")
     func excluded() {
         let root = budget([
-            .folder("20_発注済", [.folder("カタログ集"), .folder("Acme 電球_500円")]), .folder("80_完了"),
-            .folder("Acme 工具_800円"),
+            .folder(
+                "20_発注済",
+                [.folder("_カタログ集"), .folder("Acme 電球_500円"), .file("_控え.pdf"), .file("_控え.txt")]),
+            .folder("80_完了"), .folder("＿Acme 工具_800円"), .folder("_90_見送り", [.folder("机_900円")]),
         ])
+        let ledger = Ledger.read(root: root)
         let base = ["2026年度", "科研費A_10万円"]
-        let ledger = Ledger.read(
-            root: root,
-            excluded: [FolderPath(base + ["20_発注済", "カタログ集"]), FolderPath(base + ["Acme 工具_800円"])])
         #expect(ledger.budgets[0].cases.map(\.name.title) == ["Acme 電球"])
+        #expect(ledger.budgets[0].stages.map(\.stage.name) == ["発注済", "完了"])
         #expect(ledger.reviews.isEmpty)
+        #expect(ledger.others.isEmpty)
         #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == false)
+        #expect(
+            Set(ledger.excluded)
+                == Set(
+                    [
+                        ["20_発注済", "_カタログ集"], ["20_発注済", "_控え.pdf"], ["＿Acme 工具_800円"], ["_90_見送り"],
+                    ].map { FolderPath(base + $0) }))
+    }
+
+    @Test("予算がすべて対象外でも、対象に戻せるように残す")
+    func excludedBudget() {
+        let stages = [FolderNode.folder("10_検討中"), .folder("80_完了")]
+        let ledger = Ledger.read(
+            root: .folder("_研究費", [.folder("2026年度", [.folder("_科研費A_10万円", stages)]), .folder("_控え")]))
+        #expect(ledger.budgets.isEmpty)
+        #expect(ledger.excluded == [path("_控え"), path("2026年度", "_科研費A_10万円")])
+    }
+
+    @Test(
+        "印を付け外しする。外すと名前が無くなるか隠れるものと、変わらないものは nil",
+        arguments: [
+            ("写真", true, "_写真"), ("_写真", true, nil), ("_写真", false, "写真"), ("＿_写真", false, "写真"),
+            ("写真", false, nil), ("_", false, nil), ("__ ", false, nil), ("_.git", false, nil),
+        ] as [(String, Bool, String?)])
+    func mark(name: String, isExcluded: Bool, expected: String?) {
+        let new = FolderPath(["2026年度", name]).marked(asExcluded: isExcluded)
+        #expect(new == expected.map { FolderPath(["2026年度", $0]) })
+        #expect(FolderPath().marked(asExcluded: isExcluded) == nil)
     }
 }

@@ -49,9 +49,9 @@ extension Ledger {
     /// 改名した後のフォルダが、これらの予算としてそのまま読まれるか。中の案件は見ない
     ///
     /// - Parameter rootName: ルートの名前。金額が付いていると、中の予算の読まれ方が変わる
-    static func reads(_ budgets: [Budget], rootName: String, excluded: [FolderPath]) -> Bool {
+    static func reads(_ budgets: [Budget], rootName: String) -> Bool {
         let root = node(rootName, at: 0, holding: budgets.flatMap { $0.stages.map(\.path.components) })
-        let reading = read(root: root, excluded: Set(excluded))
+        let reading = read(root: root)
         let found = Dictionary(reading.budgets.map { ($0.path, $0) }) { first, _ in first }
         return reading.reviews.isEmpty && reading.budgets.count == budgets.count
             && budgets.allSatisfy { budget in
