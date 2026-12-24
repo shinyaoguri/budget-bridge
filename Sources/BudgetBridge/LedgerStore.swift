@@ -662,15 +662,17 @@ extension LedgerStore {
         }
         var path = plan.budget
         var contents = plan.stages.map { NewFolder($0.name) }
+        var memo = plan.memo.map { Data($0.utf8) }
         if urls[path.parent] == nil {
-            contents = [NewFolder(path.name ?? "", contents)]
+            contents = [NewFolder(path.name ?? "", contents, memo: memo)]
+            memo = nil
             path = path.parent
         }
         let folder = FolderWriter.child(of: urls[path.parent] ?? root, named: path.name ?? "")
         let isDone = await run(
             FolderChange(
                 operation: .createBudget, source: folder, destination: folder, from: path, to: path,
-                contents: contents, guideRoot: ledger.budgets.isEmpty ? root : nil))
+                memo: memo, contents: contents, guideRoot: ledger.budgets.isEmpty ? root : nil))
         return isDone ? plan.budget : nil
     }
 
@@ -692,14 +694,14 @@ extension LedgerStore {
         try period.plan(in: ledger, rootName: root?.lastPathComponent ?? "")
     }
 
-    /// 予算の名前・金額・段階を変える
+    /// 予算の名前・金額・段階と、期間と日付を変える
     ///
     /// - Returns: 変えられたか、変えるところが無かったか。変えられなければ `problem` に理由が残る
     func save(_ edit: BudgetEdit) async -> Bool {
         guard let ledger else { return refuse() }
         do {
             let plan = try plan(for: edit, in: ledger)
-            return await change(plan, of: edit.original.path)
+            return await change(plan, of: edit.original.path, replacing: edit.schedule?.base)
         } catch {
             problem = error.message
             return false
@@ -754,8 +756,12 @@ extension LedgerStore {
         return true
     }
 
-    /// 段階を先に変え、予算のフォルダは最後に変える
-    private func change(_ plan: BudgetEdit.Plan, of budget: FolderPath) async -> Bool {
+    /// メモと段階を先に変え、予算のフォルダは最後に変える
+    ///
+    /// - Parameter memo: 編集を始めたときのメモ
+    private func change(
+        _ plan: BudgetEdit.Plan, of budget: FolderPath, replacing memo: String?
+    ) async -> Bool {
         guard !plan.isEmpty else { return true }
         guard let folder = urls[budget] else {
             problem = FolderWriteError.sourceMissing.message(for: .editBudget)
@@ -763,6 +769,7 @@ extension LedgerStore {
         }
         var steps: [FolderStep] = []
         var last: [FolderStep] = []
+        if let new = plan.memo { steps.append(.writeMemo(in: folder, from: memo, to: new)) }
         for path in plan.removed {
             guard let stage = urls[path] else {
                 problem = FolderWriteError.sourceMissing.message(for: .editBudget)
@@ -984,13 +991,15 @@ extension LedgerStore {
                 try FolderWriter.discard(
                     change.source, memo: change.memo, documents: change.documents, trash: trash)
             case .createBudget:
-                try FolderWriter.create(change.destination, containing: change.contents)
+                try FolderWriter.create(
+                    change.destination, containing: change.contents, memo: change.memo)
                 // 無くても 1 とみなすので、置けなくても予算の作成は止めない
                 if let root = change.guideRoot, (try? FolderWriter.addGuide(to: root)) != true {
                     change.guideRoot = nil
                 }
             case .discardBudget:
-                try FolderWriter.discard(change.source, containing: change.contents, trash: trash)
+                try FolderWriter.discard(
+                    change.source, containing: change.contents, memo: change.memo, trash: trash)
                 if let root = change.guideRoot { try? FolderWriter.discardGuide(from: root, trash: trash) }
             case .deleteBudget:
                 try FolderWriter.discardWithContents(change.source, trash: trash)

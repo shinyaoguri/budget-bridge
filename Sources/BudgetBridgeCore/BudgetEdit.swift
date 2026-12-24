@@ -18,12 +18,20 @@ public struct BudgetEdit: Identifiable, Sendable {
     /// 空なら、残額を計算しない予算にする
     public var amount: String
     public var flows: [Flow]
+    /// 期間とラベル付きの日付。メモを書き換えてよいと分からなければ `nil`
+    public var schedule: ScheduleDraft?
+    /// 編集を始めたときの、予算のメモ
+    public let originalMemo: BudgetMemo?
     /// 編集を始めたときの内容
     public let original: Budget
 
     /// ルート自身が予算なら `nil`。名前を変えると、管理するフォルダを見失う
-    public init?(_ budget: Budget) {
+    ///
+    /// - Parameter memo: 予算のフォルダのメモ。置いていなければ `nil`
+    public init?(_ budget: Budget, memo: BudgetMemo? = nil) {
         guard !budget.path.components.isEmpty else { return nil }
+        originalMemo = memo
+        schedule = ScheduleDraft(memo: memo)
         original = budget
         name = budget.name
         amount = budget.amount.map(NewBudget.text(of:)) ?? ""
@@ -56,8 +64,10 @@ public struct BudgetEdit: Identifiable, Sendable {
         public let renames: [FolderRename]
         /// 新しく作る段階。段階の改名の後、予算の改名の前に行う
         public let created: [FolderPath]
+        /// 変えた後の、予算のメモ。変えなければ `nil`
+        public let memo: String?
         public var isEmpty: Bool {
-            removed.isEmpty && renames.isEmpty && created.isEmpty
+            removed.isEmpty && renames.isEmpty && created.isEmpty && memo == nil
         }
     }
 
@@ -106,7 +116,12 @@ public struct BudgetEdit: Identifiable, Sendable {
                 throw stages.count < 2 ? .tooFewStages : .misread
             }
         }
-        return Plan(budget: budget, removed: removed.map(\.path), renames: renames, created: created)
+        let memo = try schedule?.newText(fiscalYear: original.fiscalYear)
+        // 読み直せていないだけなら、書く直前に確かめる
+        let found = ledger.budgetMemos[original.path]
+        guard memo == nil || found == originalMemo || found == .unread else { throw .changedElsewhere }
+        return Plan(
+            budget: budget, removed: removed.map(\.path), renames: renames, created: created, memo: memo)
     }
 
     /// 並べた順の、変えた後の段階のフォルダ。予算の名前は変える前のままにする。

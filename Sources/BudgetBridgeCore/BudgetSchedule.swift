@@ -127,7 +127,7 @@ extension BudgetSchedule {
             start = bound(startName, in: memo)
             end = bound(endName, in: memo)
             for line in memo.lines {
-                guard let label = line.name, ![startName, endName].contains(NameText.canonical(label))
+                guard let label = line.name, !isBound(label)
                 else { continue }
                 switch CalendarDate.read(line.value) {
                 case .date(let date): marks.append(Entry(kind: .mark, label: label, date: date))

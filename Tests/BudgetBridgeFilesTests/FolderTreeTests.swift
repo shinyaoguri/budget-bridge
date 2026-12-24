@@ -113,4 +113,26 @@ import Testing
         }
         #expect(try contents(of: root).count == 4)
     }
+
+    @Test("メモも一緒に置く。書き換えられていれば、ゴミ箱へ移さない")
+    func memo() throws {
+        let memo = Data("終了: 2027-01-31\n".utf8)
+        let file = budget.appending(path: "メモ.txt")
+        try FolderWriter.create(budget, containing: stages, memo: memo)
+        #expect(try Data(contentsOf: file) == memo)
+        // メモを入れずに作ったとみなせば、余分なファイルになる
+        #expect(throws: FolderWriteError.notEmpty) { try discard(stages) }
+        try Data("終了: 2027-02-28\n".utf8).write(to: file)
+        #expect(throws: FolderWriteError.notEmpty) {
+            try FolderWriter.discard(budget, containing: stages, memo: memo, trash: trash)
+        }
+        try memo.write(to: file)
+        try FolderWriter.discard(budget, containing: stages, memo: memo, trash: trash)
+        #expect(try contents(of: root).isEmpty)
+
+        let period = root.appending(path: "2026年度")
+        try FolderWriter.create(period, containing: [NewFolder("科研費A_10万円", stages, memo: memo)])
+        #expect(try Data(contentsOf: period.appending(path: "科研費A_10万円/メモ.txt")) == memo)
+        #expect(try !contents(of: root).contains("2026年度/メモ.txt"))
+    }
 }

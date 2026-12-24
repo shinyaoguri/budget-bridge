@@ -7,10 +7,13 @@ public struct NewFolder: Hashable, Sendable {
     /// 画面に出るもの
     let name: String
     let children: [NewFolder]
+    /// `メモ.txt` の中身。`nil` なら入れない
+    let memo: Data?
 
-    public init(_ name: String, _ children: [NewFolder] = []) {
+    public init(_ name: String, _ children: [NewFolder] = [], memo: Data? = nil) {
         self.name = name
         self.children = children
+        self.memo = memo
     }
 }
 
@@ -19,12 +22,14 @@ extension FolderWriter {
     /// 中に入れるフォルダごと作る。同じ名前があれば、何も変えずに失敗する
     ///
     /// 別の場所で組み立て、改名 1 回で置く。途中で失敗しても、一部だけができて残ることはない。
-    public static func create(_ folder: URL, containing children: [NewFolder]) throws(FolderWriteError) {
+    public static func create(
+        _ folder: URL, containing children: [NewFolder], memo: Data? = nil
+    ) throws(FolderWriteError) {
         try coordinate(folder, options: []) { folder in
             do {
                 try withTemporaryFolder(near: folder.deletingLastPathComponent()) { temporary in
                     let new = temporary.appending(component: "新規", directoryHint: .isDirectory)
-                    try build(children, in: new)
+                    try build(children, memo: memo, in: new)
                     guard renamex_np(new.path, folder.path, UInt32(RENAME_EXCL)) != 0 else { return }
                     throw error(for: errno, source: new)
                 }
@@ -35,10 +40,10 @@ extension FolderWriter {
 
     /// 作ったフォルダを、中身が作ったときのままなら、ゴミ箱へ移す
     public static func discard(
-        _ folder: URL, containing children: [NewFolder],
+        _ folder: URL, containing children: [NewFolder], memo: Data? = nil,
         trash: (URL) throws -> Void = moveToTrash
     ) throws(FolderWriteError) {
-        try discard(folder, trash: trash) { try holds($0, exactly: children) }
+        try discard(folder, trash: trash) { try holds($0, exactly: children, memo: memo) }
     }
 
     /// 中身ごとゴミ箱へ移す。人が中身を確かめて頼んだときだけ使う (docs/decisions/0107)
@@ -89,19 +94,24 @@ extension FolderWriter {
         try FileManager.default.trashItem(at: url, resultingItemURL: nil)
     }
 
-    private static func build(_ children: [NewFolder], in folder: URL) throws {
+    private static func build(_ children: [NewFolder], memo: Data?, in folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        try memo?.write(to: folder.appending(component: Memo.fileName))
         for child in children {
-            try build(child.children, in: FolderWriter.child(of: folder, named: child.name))
+            try build(child.children, memo: child.memo, in: FolderWriter.child(of: folder, named: child.name))
         }
     }
 
-    /// 決まったフォルダだけがあり、ほかに何も無いか
-    private static func holds(_ folder: URL, exactly children: [NewFolder]) throws -> Bool {
-        guard try count(in: folder) == children.count else { return false }
+    /// 決まったフォルダとメモだけがあり、ほかに何も無いか
+    private static func holds(_ folder: URL, exactly children: [NewFolder], memo: Data?) throws -> Bool {
+        guard try count(in: folder) == children.count + (memo == nil ? 0 : 1) else { return false }
+        if let memo {
+            let file = folder.appending(component: Memo.fileName, directoryHint: .notDirectory)
+            guard type(of: file) == S_IFREG, try Data(contentsOf: file) == memo else { return false }
+        }
         return try children.allSatisfy { child in
             let url = FolderWriter.child(of: folder, named: child.name)
-            return try type(of: url) == S_IFDIR && holds(url, exactly: child.children)
+            return try type(of: url) == S_IFDIR && holds(url, exactly: child.children, memo: child.memo)
         }
     }
 

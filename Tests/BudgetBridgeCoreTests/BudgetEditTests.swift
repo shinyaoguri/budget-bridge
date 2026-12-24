@@ -345,4 +345,38 @@ import Testing
             #expect(rename == FolderRename(from: Self.year, to: FolderPath([name])))
         } catch { #expect(error == expected) }
     }
+
+    @Test("日付だけを変えると、名前は変えずにメモだけを書く。名前だけなら、メモに触れない")
+    func dates() throws {
+        var ledger = Self.ledger()
+        let path = Self.year.appending("科研費A_10万円")
+        ledger.budgetMemos[path] = .text("終了: 2027-01-31\n")
+        let budget = try #require(ledger.budgets.first { $0.path == path })
+        var edit = try #require(BudgetEdit(budget, memo: ledger.budgetMemos[path]))
+        edit.name = "基盤"
+        #expect(try edit.plan(in: ledger, rootName: "研究費").memo == nil)
+        edit.name = "科研費A"
+        edit.schedule?.end = "2027-02-28"
+        let plan = try edit.plan(in: ledger, rootName: "研究費")
+        #expect(plan.memo == "終了: 2027-02-28\n")
+        #expect(plan.renames.isEmpty)
+        #expect(!plan.isEmpty)
+        // 取得を待っているだけなら、書く直前の確認に任せる
+        ledger.budgetMemos[path] = .unread
+        #expect(Self.problem(edit, in: ledger) == nil)
+        ledger.budgetMemos[path] = .text("終了: 2027-03-01\n")
+        #expect(Self.problem(edit, in: ledger) == .changedElsewhere)
+    }
+
+    @Test("メモを読めていなければ、日付のほかは変えられる")
+    func unreadMemo() throws {
+        var ledger = Self.ledger()
+        let path = Self.year.appending("科研費A_10万円")
+        ledger.budgetMemos[path] = .unread
+        let budget = try #require(ledger.budgets.first { $0.path == path })
+        var edit = try #require(BudgetEdit(budget, memo: .unread))
+        #expect(edit.schedule == nil)
+        edit.name = "基盤"
+        #expect(try edit.plan(in: ledger, rootName: "研究費").memo == nil)
+    }
 }
