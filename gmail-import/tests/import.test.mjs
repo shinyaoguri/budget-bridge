@@ -84,6 +84,20 @@ test('作りかけを捨てられていたら、作り直す', () => {
   assert.deepEqual(stage.children().filter((it) => !it.trashed).map((it) => it.name), ['領収書']);
 });
 
+test('入れた案件がゴミ箱にあれば、付け直したときにもう一度入れる', () => {
+  const { world, stage } = worldWithStage();
+  const thread = world.thread([LABEL], [world.message()]);
+  world.run('importMail');
+  const [first] = stage.children();
+  first.trashed = true;
+  thread.labelNames.add(LABEL);
+  world.run('importMail');
+  const kept = stage.children().filter((it) => !it.trashed);
+  assert.deepEqual(kept.map((it) => it.name), ['領収書']);
+  assert.deepEqual(kept[0].fileNames(), ['領収書.pdf', 'メモ.txt']);
+  assert.deepEqual(thread.labels(), [DONE]);
+});
+
 test('続けて失敗したら要確認にし、それ以上は試さない', () => {
   const { world } = worldWithStage();
   const thread = world.thread([LABEL], [world.message()]);
@@ -200,17 +214,43 @@ test('全角と半角だけが違うラベルを、2 つ作らない', () => {
   assert.ok(!world.labels.has('BudgetBridge/科研費（直接）'));
 });
 
-test('メールが無くても、1 時間ごとに新しい予算のラベルを作る', () => {
+test('メールが無くても、15 分ごとに新しい予算のラベルを作る', () => {
   const { world } = worldWithStage();
   world.run('importMail');
   assert.ok(world.labels.has(LABEL));
   world.stage('2026年度/科研費B_10万円/10_(受信)');
   world.run('importMail');
   assert.ok(!world.labels.has('BudgetBridge/科研費B'));
-  world.properties.set('syncedAt', String(Date.now() - 60 * 60 * 1000));
+  world.properties.set('syncedAt', String(Date.now() - 15 * 60 * 1000));
   world.run('importMail');
   assert.ok(world.labels.has('BudgetBridge/科研費B'));
 });
+
+test('メールを処理するときは、間隔を待たずにラベルを作る', () => {
+  const { world } = worldWithStage();
+  world.run('setup');
+  world.stage('2026年度/科研費B_10万円/10_(受信)');
+  world.thread([PARENT], [world.message()]);
+  world.run('importMail');
+  assert.ok(world.labels.has('BudgetBridge/科研費B'));
+});
+
+for (const name of ['preview', 'setup']) {
+  test(`${name} は、調べたフォルダと対応を出す`, () => {
+    const { world } = worldWithStage();
+    world.run(name);
+    assert.ok(world.logs.includes('調べたフォルダ: 研究費'));
+    assert.ok(world.logs.some((it) => it.startsWith(`対応: ${LABEL} → 科研費A_120万円/10_(受信)`)));
+  });
+
+  test(`${name} は、受信の段階が無ければ知らせる`, () => {
+    const world = new World();
+    world.stage('2026年度/科研費A_120万円/10_検討中');
+    world.run(name);
+    assert.ok(world.logs.includes('調べたフォルダ: 研究費'));
+    assert.ok(world.logs.some((it) => it.startsWith('「受信」の段階がある予算がありません')));
+  });
+}
 
 test('添付の名前を重ねず、メモとも取り違えない', () => {
   const world = new World();
@@ -268,5 +308,12 @@ test('ルートを指定していなければ、理由を示して止まる', ()
   const world = new World();
   world.properties.delete('ROOT_FOLDER');
   assert.throws(() => world.run('setup'), /ROOT_FOLDER/);
+  assert.deepEqual(world.triggers, []);
+});
+
+test('ルートがゴミ箱にあれば、理由を示して止まる', () => {
+  const { world } = worldWithStage();
+  world.root.trashed = true;
+  for (const name of ['preview', 'setup', 'importMail']) assert.throws(() => world.run(name), /ゴミ箱/, name);
   assert.deepEqual(world.triggers, []);
 });
