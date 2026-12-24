@@ -76,12 +76,20 @@ struct NewBudgetView: View {
                 }
             } header: {
                 HStack {
-                    Text("段階")
+                    Text("段階").font(.headline).foregroundStyle(.primary)
                     Spacer()
-                    Text("残額から引く").font(.caption).foregroundStyle(.secondary)
+                    Text("枝").help("途中で手続きが分かれるときに選ぶ")
+                    Text("残額から引く").padding(.leading, 8)
                 }
+                .font(.caption).foregroundStyle(.secondary)
             } footer: {
-                missingRules
+                VStack(alignment: .leading, spacing: 4) {
+                    if new.stages.contains(where: { $0.branch != nil }) {
+                        Text("枝の違う段階は、どれか 1 つの枝だけを通ります。次の「―」の段階で合流します")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    missingRules
+                }
             }
         }
         .formStyle(.grouped)
@@ -192,12 +200,14 @@ private struct StageList: View {
                 .help("ドラッグして並べ替える")
                 .accessibilityHidden(true)
             StageNameField(name: stage.name, id: stage.wrappedValue.id, added: $added)
+            BranchMenu(name: name, branch: stage.branch, used: Set(stages.compactMap(\.branch)))
             Button("\(name)を消す", systemImage: "minus.circle") { remove(stage.wrappedValue) }
                 .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
                 .help("この段階を消す")
             Toggle("\(name)を残額から引く", isOn: isDeducted(stage)).labelsHidden().toggleStyle(.checkbox)
                 .help("この段階の案件を、残額から引く")
         }
+        .listRowBackground(stage.wrappedValue.branch.map { BranchMark.color(of: $0).opacity(0.12) })
         .contextMenu {
             Button("上へ") { shift(stage.wrappedValue, by: -1) }.disabled(
                 stages.first?.id == stage.wrappedValue.id)
@@ -224,6 +234,35 @@ private struct StageList: View {
             stages.indices.contains(index + offset)
         else { return }
         stages.swapAt(index, index + offset)
+    }
+}
+
+/// 段階の枝を選ぶメニュー
+private struct BranchMenu: View {
+    let name: String
+    @Binding var branch: Character?
+    /// ほかの段階も含めて、すでに使っている枝
+    let used: Set<Character>
+
+    var body: some View {
+        Menu {
+            Picker("枝", selection: $branch) {
+                Text("― (どの案件も通る)").tag(Character?.none)
+                ForEach(used.union("abcd").sorted(), id: \.self) { letter in
+                    Label(BranchMark.name(of: letter), systemImage: BranchMark.symbol(of: letter))
+                        .tag(Optional(letter))
+                }
+            }
+            .pickerStyle(.inline).labelsHidden()
+        } label: {
+            if let branch { BranchMark(branch: branch) } else { Text("―").foregroundStyle(.tertiary) }
+        }
+        // borderless では、印の色が消える
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+        .frame(width: 24)
+        .help("手続きが分かれるときに、どの枝の段階かを選ぶ")
+        .accessibilityLabel("\(name)の枝")
+        .accessibilityValue(branch.map(BranchMark.name) ?? "どの案件も通る")
     }
 }
 

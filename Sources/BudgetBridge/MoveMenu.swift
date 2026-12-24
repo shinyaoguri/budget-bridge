@@ -7,10 +7,19 @@ struct MoveMenu: View {
     let card: Board.Card
 
     var body: some View {
+        ForEach(own?.stages(after: card.item) ?? [], id: \.path) { folder in
+            Button {
+                move(to: folder)
+            } label: {
+                StageLabel(name: "次へ: \(folder.stage.name)", branch: folder.stage.branch)
+            }
+        }
         Menu("段階を変える") {
-            ForEach(stages, id: \.path) { folder in
-                Button(folder.stage.name) {
-                    Task { await store.apply(Move(item: card.id, stage: folder.path)) }
+            ForEach(own?.stages(inFlow: card.item.flow) ?? [], id: \.path) { folder in
+                Button {
+                    move(to: folder)
+                } label: {
+                    StageLabel(name: folder.stage.name, branch: folder.stage.branch)
                 }
                 .disabled(folder.path == card.id.parent)
             }
@@ -29,11 +38,10 @@ struct MoveMenu: View {
 
     private var budgets: [Budget] { store.ledger?.budgets ?? [] }
 
-    /// 同じ予算の、同じ流れの段階
-    private var stages: [StageFolder] {
-        let own = budgets.first { $0.path == card.budgetPath }?.stages ?? []
-        return own.filter { $0.flow == card.item.flow }
-            .sorted { ($0.stage.number, $0.stage.name) < ($1.stage.number, $1.stage.name) }
+    private var own: Budget? { budgets.first { $0.path == card.budgetPath } }
+
+    private func move(to folder: StageFolder) {
+        Task { await store.apply(Move(item: card.id, stage: folder.path)) }
     }
 }
 
@@ -45,8 +53,12 @@ struct MoveManyMenu: View {
     var body: some View {
         Menu("段階を変える") {
             ForEach(columns) { column in
-                Button(column.name) { move(to: column.id) }
-                    .disabled(cards.allSatisfy { Board.Column.ID($0.item.stage) == column.id })
+                Button {
+                    move(to: column.id)
+                } label: {
+                    StageLabel(name: column.name, branch: column.branch)
+                }
+                .disabled(cards.allSatisfy { Board.Column.ID($0.item.stage) == column.id })
             }
         }
         Menu("予算を変える") {

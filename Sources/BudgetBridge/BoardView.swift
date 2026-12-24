@@ -104,7 +104,7 @@ private struct FoldedColumn: View {
         Button(action: open) {
             VStack(spacing: 6) {
                 Image(systemName: "chevron.right")
-                Text(column.name).font(.headline)
+                StageLabel(name: column.name, branch: column.branch).font(.headline)
                 Text("\(column.cards.count) 件").foregroundStyle(.secondary)
                 SubtotalView(subtotal: column.subtotal, alignment: .center)
             }
@@ -148,7 +148,7 @@ private struct ColumnView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(column.name).font(.headline)
+                StageLabel(name: column.name, branch: column.branch).font(.headline)
                 Text("\(column.cards.count)").foregroundStyle(.secondary)
                 Spacer()
                 Button("\(column.name)に新しい案件を作る", systemImage: "plus", action: create)

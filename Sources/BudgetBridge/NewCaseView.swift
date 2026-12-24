@@ -185,14 +185,11 @@ struct NewCaseView: View {
         }
     }
 
-    /// 選んだ予算の段階。番号の順
+    /// 選んだ予算の段階。流れごとに、段階の順
     private var stages: [StageFolder] {
-        (ledger.budgets.first { $0.path == new.budget }?.stages ?? [])
-            .sorted {
-                ($0.flow ?? "", $0.stage.number, $0.stage.name) < (
-                    $1.flow ?? "", $1.stage.number, $1.stage.name
-                )
-            }
+        guard let budget = ledger.budgets.first(where: { $0.path == new.budget }) else { return [] }
+        return Set(budget.stages.map(\.flow)).sorted { ($0 ?? "") < ($1 ?? "") }
+            .flatMap { budget.stages(inFlow: $0) }
     }
 
     private var budget: Binding<FolderPath?> {

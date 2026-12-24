@@ -99,10 +99,10 @@ public struct StageRule: Hashable, Sendable, Identifiable {
 }
 
 extension Budget {
-    /// 番号の順
+    /// 段階の順
     public var stageRules: [StageRule] {
         var seen: Set<String> = []
-        return stages.map(\.stage).sorted { ($0.number, $0.name) < ($1.number, $1.name) }
+        return StageOrder(stages.map(\.stage)).stages
             .filter { seen.insert($0.name).inserted }
             .map { StageRule(name: $0.name, deducts: rules.deducts($0)) }
     }

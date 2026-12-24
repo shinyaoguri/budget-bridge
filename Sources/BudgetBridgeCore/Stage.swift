@@ -3,8 +3,12 @@ import Foundation
 /// 手続きの段階。`30_発注済` のような、2 桁の番号で始まるフォルダ。
 ///
 /// 番号は並び順だけを決める。残額から引くかどうかは、予算ごとに名前で決める (`BalanceRules`)。
+/// 手続きが分かれるときは、`30a_発注済` のように番号の後ろの英字で枝を表す (`StageOrder`)。
 public struct Stage: Hashable, Sendable {
     public let number: Int
+    /// どの枝の段階か。`a`〜`z`。どの案件も通る共通の段階なら `nil`
+    public let branch: Character?
+    /// 枝の英字を含まない名前
     public let name: String
 
     /// 段階のフォルダ名として読めなければ `nil`。
@@ -18,7 +22,14 @@ public struct Stage: Hashable, Sendable {
         guard digits.count == 2, let number = Int(digits), number >= 10
         else { return nil }
 
-        let rest = normalized.dropFirst(2)
+        var rest = normalized.dropFirst(2)
+        // 名前の始まりの英字と取り違えないように、すぐ後ろに `_` があるときだけ枝とみなす
+        if let letter = rest.first, Self.branches.contains(letter), rest.dropFirst().first == "_" {
+            branch = letter
+            rest = rest.dropFirst()
+        } else {
+            branch = nil
+        }
         guard let next = rest.first else { return nil }
         let name: Substring
         switch next {
@@ -38,16 +49,40 @@ public struct Stage: Hashable, Sendable {
         self.name = trimmed
     }
 
-    /// 名前を並べた順に番号を付けた、段階のフォルダ名。
+    /// 並べた順に番号を付けた、段階のフォルダ名。
     ///
-    /// Finder で間に足せるように、9 個までは 10 ずつ空ける。それより多ければ、2 桁に収まるように詰める。
+    /// 枝は、どれも分岐の始まりの番号から数える。合流する段階は、いちばん長い枝の次にする。
+    /// Finder で間に足せるように、9 つまでは 10 ずつ空ける。それより多ければ、2 桁に収まるように詰める。
     ///
     /// - Returns: 2 桁に収まらない数なら `nil`
-    public static func folderNames(for names: [String]) -> [String]? {
-        guard names.count <= 90 else { return nil }
-        let step = names.count <= 9 ? 10 : 89 / (names.count - 1)
-        return names.enumerated().map { index, name in "\(10 + index * step)_\(name)" }
+    public static func folderNames(for stages: [(name: String, branch: Character?)]) -> [String]? {
+        var positions: [Int] = []
+        // 次の共通の段階の位置と、今の分岐の中で、枝ごとに次に来る位置
+        var end = 0
+        var start = 0
+        var ends: [Character: Int] = [:]
+        for stage in stages {
+            if let branch = stage.branch {
+                if ends.isEmpty { start = end }
+                let position = ends[branch] ?? start
+                positions.append(position)
+                ends[branch] = position + 1
+                end = max(end, position + 1)
+            } else {
+                ends = [:]
+                positions.append(end)
+                end += 1
+            }
+        }
+        guard end <= 90 else { return nil }
+        let step = end <= 9 ? 10 : 89 / (end - 1)
+        return zip(stages, positions).map { stage, position in
+            "\(10 + position * step)\(stage.branch.map(String.init) ?? "")_\(stage.name)"
+        }
     }
+
+    /// 枝に使える文字
+    private static let branches: ClosedRange<Character> = "a"..."z"
 
     /// 番号の直後にあれば、段階ではなく日付や数量とみなす文字
     private static let counters: Set<Character> = ["年", "月", "日", "円", "万", "個", "枚", "回", "本", "件", "%"]

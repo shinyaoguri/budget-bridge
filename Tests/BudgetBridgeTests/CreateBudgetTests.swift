@@ -13,7 +13,7 @@ import Testing
     private let undoManager = UndoManager()
     private static let standardFolders: Set = [
         "10_検討中", "20_見積中", "30_発注済", "40_受取済", "50_印刷済", "60_カード処理待", "70_事務提出済",
-        "80_財務システム確認済", "90_見送り", "残額の計算.txt",
+        "80a_財務システム確認済", "80b_見送り", "残額の計算.txt",
     ]
     private static let a = FolderPath(["2026年度", "科研費A_10万円"])
 

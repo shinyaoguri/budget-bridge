@@ -58,6 +58,27 @@ import Testing
         #expect(columns(["15_確認済", "90_見送り"], ["20_発注済", "80_確認済"]) == ["発注済", "確認済", "見送り"])
     }
 
+    @Test("同じ枝の列は続けて並べ、合流する段階をその後に置く")
+    func branches() {
+        let fork = ["10_見積中", "20b_発注済", "30b_請求書待ち", "20a_カード", "30a_明細待ち", "40_提出済"]
+        let expected = ["見積中", "カード", "明細待ち", "発注済", "請求書待ち", "提出済"]
+        #expect(columns(fork) == expected)
+        #expect(columns(["15_見積中", "70_提出済"], fork) == expected)
+    }
+
+    @Test("どの予算でも枝が同じ列だけが、枝を持つ")
+    func branchOfColumn() {
+        let folders = [
+            ["10_検討中", "20a_発注済", "20b_見送り"], ["10_検討中", "20_発注済", "30b_見送り"],
+            ["10_検討中", "20a_発注済"],
+        ].enumerated().map { index, stages in
+            FolderNode.folder("予算\(index)_10万円", stages.map { .folder($0) })
+        }
+        let columns = Board(budgets: ledger(folders).budgets).columns
+        #expect(columns.map(\.name) == ["検討中", "発注済", "見送り"])
+        #expect(columns.map(\.branch) == [nil, nil, "b"])
+    }
+
     @Test("どちらが先とも決まらない列は、番号の順に並べる")
     func unrelatedStages() {
         #expect(columns(["20_発注済", "80_完了"], ["10_申請済", "30_精算済"]) == ["申請済", "発注済", "精算済", "完了"])
