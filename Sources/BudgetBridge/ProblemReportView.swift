@@ -1,3 +1,4 @@
+import AppKit
 import BudgetBridgeCore
 import SwiftUI
 
@@ -11,7 +12,6 @@ extension ProblemReport: Identifiable {
 struct ProblemReportView: View {
     let report: ProblemReport
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     @State private var hasFailed = false
 
     var body: some View {
@@ -55,13 +55,11 @@ struct ProblemReportView: View {
     }
 
     private func open() {
-        guard let url = report.url else {
+        // `openURL` は、結果を画面のスレッドの外から知らせるので使わない。受け取る処理がアプリごと落ちる
+        if let url = report.url, NSWorkspace.shared.open(url) {
+            dismiss()
+        } else {
             hasFailed = true
-            return
-        }
-        openURL(url) { isOpened in
-            hasFailed = !isOpened
-            if isOpened { dismiss() }
         }
     }
 }
