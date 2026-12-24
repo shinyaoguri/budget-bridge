@@ -25,6 +25,20 @@ import Testing
         func add() { count += 1 }
     }
 
+    /// 件名の案を頼まれた書類の 1 行目と、同時に頼まれた数
+    private actor Suggestions {
+        private(set) var asked: [String] = []
+        private(set) var peak = 0
+        private var running = 0
+
+        func start(_ title: String) {
+            asked.append(title)
+            running += 1
+            peak = max(peak, running)
+        }
+        func finish() { running -= 1 }
+    }
+
     init() throws {
         base = FileManager.default.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
         root = base.appending(path: "研究費")
@@ -44,8 +58,9 @@ import Testing
     /// - Parameters:
     ///   - gates: 開くまで、これを含む書類の読み取りを止める
     ///   - stuck: ゴミ箱へ移せないファイルの名前
+    ///   - extracted: 文字を取り出し始めた書類の数
     private func store(
-        gates: [String: AsyncStream<Void>] = [:], stuck: String? = nil,
+        gates: [String: AsyncStream<Void>] = [:], stuck: String? = nil, extracted: Asked? = nil,
         suggest: @escaping DocumentImport.Suggest = { _ in "" }
     ) async throws -> LedgerStore {
         let defaults = TemporaryDefaults()
@@ -58,6 +73,7 @@ import Testing
             },
             extract: { data in
                 let text = String(decoding: data, as: UTF8.self)
+                await extracted?.add()
                 for (word, gate) in gates where text.contains(word) { for await _ in gate { break } }
                 guard text.contains("円") else { throw Unreadable() }
                 return DocumentText(
@@ -336,6 +352,120 @@ import Testing
         await store.addDocuments([try file("b.pdf")], to: FolderPath(Self.desk.parent.components + ["900円"]))
         #expect(store.edit?.draft.title == "椅子")
         #expect(await asked.count == 1)
+    }
+
+    /// 件名の無い案件を作る
+    private func untitled() throws -> FolderPath {
+        let path = FolderPath(Self.desk.parent.components + ["900円"])
+        try FileManager.default.createDirectory(
+            at: path.components.reduce(root) { $0.appending(path: $1) }, withIntermediateDirectories: false)
+        return path
+    }
+
+    @Test("先に読めた見積書から件名の案が入っても、後から読めた領収書の案に替える")
+    func preferredTitle() async throws {
+        let item = try untitled()
+        let gate = AsyncStream<Void>.makeStream()
+        let store = try await store(gates: ["領収書": gate.stream]) { $0.lines[0] + "の件名" }
+        let sources = [try file("a.pdf", "見積書\n見積金額 1,000円"), try file("b.pdf")]
+        let adding = Task { await store.addDocuments(sources, to: item) }
+        defer { gate.continuation.finish() }
+        try await wait { store.edit?.draft.title == "見積書の件名" }
+        #expect(store.edit?.readings.isReading == true)
+        gate.continuation.finish()
+        await adding.value
+        #expect(store.edit?.draft.title == "領収書の件名")
+        #expect(store.edit?.readings.isReading == false)
+    }
+
+    @Test("後から足した書類も合わせて優先し、優先の低い書類には頼まない")
+    func preferredTitleAcrossAdditions() async throws {
+        let item = try untitled()
+        let suggestions = Suggestions()
+        let store = try await store { text in
+            await suggestions.start(text.lines[0])
+            await suggestions.finish()
+            return text.lines[0] + "の件名"
+        }
+        await store.addDocuments([try file("a.pdf", "請求書\nご請求金額 1,000円")], to: item)
+        #expect(store.edit?.draft.title == "請求書の件名")
+        await store.addDocuments([try file("b.pdf", "見積書\n見積金額 1,000円")], to: item)
+        #expect(store.edit?.draft.title == "請求書の件名")
+        await store.addDocuments([try file("c.pdf")], to: item)
+        #expect(store.edit?.draft.title == "領収書の件名")
+        #expect(await suggestions.asked == ["請求書", "領収書"])
+    }
+
+    @Test("件名の案は 1 つずつ頼む。使えなければ次に優先する書類で試し、使えれば残りには頼まない")
+    func suggestsOneByOne() async throws {
+        let item = try untitled()
+        let suggestions = Suggestions()
+        let store = try await store { text in
+            await suggestions.start(text.lines[0])
+            // ほかの書類が読める時間を空ける
+            try? await Task.sleep(for: .milliseconds(200))
+            await suggestions.finish()
+            // 金額と読まれるので、件名には使えない
+            return text.lines[0] == "領収書" ? "500円" : text.lines[0] + "の件名"
+        }
+        let sources = [
+            try file("a.pdf", "見積書\n見積金額 1,000円"), try file("b.pdf", "納品書\n合計 1,000円"),
+            try file("c.pdf", "請求書\nご請求金額 1,000円"), try file("d.pdf"),
+        ]
+        await store.addDocuments(sources, to: item)
+        #expect(store.edit?.draft.title == "請求書の件名")
+        #expect(store.edit?.readings.isReading == false)
+        #expect(await suggestions.peak == 1)
+        // 最初の 1 つは、先に読めたもの
+        let rest = await suggestions.asked.dropFirst()
+        #expect(!rest.contains("見積書") && !rest.contains("納品書"))
+    }
+
+    @Test("件名の案を待つ間に人が打った件名は変えず、続けて頼みもしない")
+    func typedWhileSuggesting() async throws {
+        let item = try untitled()
+        let gate = AsyncStream<Void>.makeStream()
+        let suggestions = Suggestions()
+        let store = try await store { text in
+            await suggestions.start(text.lines[0])
+            for await _ in gate.stream { break }
+            return "500円"
+        }
+        let sources = [try file("a.pdf"), try file("b.pdf", "請求書\nご請求金額 1,000円")]
+        let adding = Task { await store.addDocuments(sources, to: item) }
+        defer { gate.continuation.finish() }
+        try await wait { store.edit?.offers.amounts.count == 2 }
+        #expect(store.edit?.readings.isReading == true)
+        store.updateEdit(try #require(store.edit).id) { $0.draft.title = "椅子" }
+        gate.continuation.finish()
+        await adding.value
+        #expect(store.edit?.draft.title == "椅子")
+        #expect(store.edit?.readings.isReading == false)
+        #expect(await suggestions.asked.count == 1)
+    }
+
+    @Test("詳細を閉じたら、まだ読んでいない書類は読まない")
+    func stopsAfterClosing() async throws {
+        let extracted = Asked()
+        let gates = (1...4).map { _ in AsyncStream<Void>.makeStream() }
+        let words = (1...8).map { "書類\($0)番" }
+        let store = try await store(
+            gates: Dictionary(uniqueKeysWithValues: zip(words, gates.map(\.stream))), extracted: extracted)
+        let sources = try words.map { try file("\($0).pdf", "\($0) 1円") }
+        let adding = Task { await store.addDocuments(sources, to: Self.desk) }
+        defer { for gate in gates { gate.continuation.finish() } }
+        // 同時に読むのは 4 つまでなので、そこで止まる
+        let deadline = ContinuousClock.now + .seconds(30)
+        while await extracted.count < 4 {
+            try #require(ContinuousClock.now < deadline)
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        store.selectedCase = nil
+        #expect(store.edit == nil)
+        for gate in gates { gate.continuation.finish() }
+        await adding.value
+        #expect(await extracted.count == 4)
+        #expect(try names(Self.desk).count == 8)
     }
 
     @Test("案件が見つからなければ、足さずに知らせる")
