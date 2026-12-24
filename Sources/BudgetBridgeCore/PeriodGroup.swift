@@ -20,7 +20,10 @@ extension Balance {
             budget: balances.reduce(0) { $0 + $1.budget },
             deducted: balances.reduce(0) { $0 + $1.deducted },
             notDeducted: balances.reduce(0) { $0 + $1.notDeducted },
-            uncounted: balances.flatMap(\.uncounted))
+            considering: balances.reduce(0) { $0 + $1.considering },
+            consideringUncounted: balances.reduce(0) { $0 + $1.consideringUncounted },
+            uncounted: balances.flatMap(\.uncounted),
+            isFormatKnown: balances.allSatisfy(\.isFormatKnown))
     }
 }
 

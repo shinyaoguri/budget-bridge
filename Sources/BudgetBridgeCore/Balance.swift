@@ -6,12 +6,20 @@ public struct Balance: Hashable, Sendable {
     public let deducted: Int
     /// 残額に入れない段階にある案件の合計
     public let notDeducted: Int
+    /// そのうち、これから買うかもしれない案件の合計。見送りのように、この先で引かないものは含まない
+    public let considering: Int
+    /// これから買うかもしれないのに、金額が無いか決めきれず、`considering` に足していない案件の数
+    public let consideringUncounted: Int
     /// 残額に関わるのに、計算に入れられなかったもの。空でなければ、残額は「不完全」
     public let uncounted: [FolderPath]
+    /// 形式の番号を読めているか。読めていなければ、知らない規則で書かれているかもしれないので「不完全」
+    public var isFormatKnown = true
 
     /// 使える残り
     public var remaining: Int { budget - deducted }
-    public var isIncomplete: Bool { !uncounted.isEmpty }
+    /// 検討中のものもすべて買ったときの残り
+    public var remainingAfterConsidering: Int { remaining - considering }
+    public var isIncomplete: Bool { !uncounted.isEmpty || !isFormatKnown }
     /// 予算のうち引いた割合。超えていれば 1 より大きい。0 円の予算なら `nil`
     public var usedRatio: Double? { budget > 0 ? Double(deducted) / Double(budget) : nil }
 }
@@ -19,14 +27,15 @@ public struct Balance: Hashable, Sendable {
 extension Budget {
     /// 残額から引く 1 件
     struct Deduction: Hashable {
-        let date: CalendarDate?
         let yen: Int
+        /// 同じラベルが 2 回書かれていても 1 つにする
+        let labels: Set<String>
     }
 
-    /// 残額から引く案件。金額を決めきれないものは含まない。残額と推移が食い違わないよう、ここだけで選ぶ
+    /// 残額から引く案件。金額を決めきれないものは含まない。残額とラベルごとの額が食い違わないよう、ここだけで選ぶ
     var deductions: [Deduction] {
         cases.filter(\.stage.deducts).compactMap { item in
-            item.countableAmount.map { Deduction(date: item.name.date, yen: $0.yen) }
+            item.countableAmount.map { Deduction(yen: $0.yen, labels: Set(item.name.labels)) }
         }
     }
 }
@@ -49,11 +58,16 @@ extension Ledger {
         uncounted += unread.filter { $0.isInside(budget.path) }
         uncounted += reviews.filter { $0.reason.affectsBalance && $0.path.isInside(budget.path) }.map(\.path)
 
+        let considering = Board.Subtotal(of: budget.considering)
+
         return Balance(
             budget: amount.yen,
             deducted: budget.deductions.reduce(0) { $0 + $1.yen },
             notDeducted: notDeducted,
-            uncounted: uncounted)
+            considering: considering.yen,
+            consideringUncounted: considering.uncounted,
+            uncounted: uncounted,
+            isFormatKnown: format == .supported)
     }
 }
 

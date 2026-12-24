@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 予算のうち引いた割合を、輪の塗りと % で表す。割合の出せない予算では何も出さない
 ///
-/// 色の意味は `BudgetBar` と同じ。
+/// 色の意味は `BudgetBar` と同じで、`ChartStyle` にまとめてある。
 struct UsageRing: View {
     /// 1 周を予算としたときの、それぞれの弧の長さ
     struct Arcs: Equatable {
@@ -25,12 +25,12 @@ struct UsageRing: View {
         if let ratio = balance.usedRatio, let percent = balance.usedPercent, let text = balance.usedText {
             let arcs = Arcs(ratio: ratio)
             let isSelected = prominence == .increased
-            let color = isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
+            let color = isSelected ? AnyShapeStyle(.primary) : ChartStyle.used
             ZStack {
                 // 左の一覧では重ねた色が混ざって濁るので、弧どうしを重ねない
-                arc(from: 0, to: arcs.over, .red)
+                arc(from: 0, to: arcs.over, ChartStyle.over)
                 arc(from: arcs.over, to: arcs.used, color)
-                arc(from: arcs.used, to: 1, color.opacity(0.22))
+                arc(from: arcs.used, to: 1, color.opacity(ChartStyle.remainingOpacity))
                 Text(percent)
                     .font(.system(size: 10, weight: .medium)).monospacedDigit()
                     .foregroundStyle(ratio > 1 && !isSelected ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))

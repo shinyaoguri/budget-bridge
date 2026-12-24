@@ -72,11 +72,25 @@ import Testing
         #expect(store.ledger?.budgets.count == 1)
     }
 
-    @Test("番号を読み取れなければ、残額は出すが、名前もメモも変えない")
+    /// 予算の行、まとまりの見出し、横棒の説明に出る断り
+    private func notes(_ store: LedgerStore) throws -> [String?] {
+        let ledger = try #require(store.ledger)
+        let balance = try #require(ledger.balance(of: ledger.budgets[0]))
+        let group = try #require(ledger.periodGroups.first)
+        #expect(balance.isIncomplete == (balance.incompleteNote != nil))
+        #expect(group.needsAttention == balance.isIncomplete)
+        return [
+            balance.incompleteNote, group.totalNotes.first, balance.breakdown.contains("不完全") ? "説明" : nil,
+        ]
+    }
+
+    private static let unknownFormat = "不完全: 形式の番号を読めていない"
+
+    @Test("番号を読み取れなければ、残額は不完全にして出すが、名前もメモも変えない")
     func unreadable() async throws {
         try write("形式: いち\n")
         let store = try await store()
-        #expect(store.ledger?.budgets.count == 1)
+        #expect(try notes(store) == [Self.unknownFormat, Self.unknownFormat, "説明"])
         await store.move(Self.item, to: Board.Column.ID(name: "発注済"))
         #expect(store.problem == LedgerFormat.unreadable.message)
         #expect(exists("科研費A_10万円/10_検討中/電球_500円"))
@@ -90,6 +104,24 @@ import Testing
         await store.saveMemo()
         #expect(store.problem == LedgerFormat.unreadable.message)
         #expect(!exists("科研費A_10万円/10_検討中/電球_500円/メモ.txt"))
+
+        try write("形式: 1\n")
+        await store.refresh()
+        #expect(try notes(store) == [nil, nil, nil])
+    }
+
+    @Test("番号のファイルが無ければ、形式 1 とみなし、不完全にしない")
+    func missing() async throws {
+        #expect(try notes(try await store()) == [nil, nil, nil])
+    }
+
+    @Test("番号を読めず、数えていないものもあれば、両方を示す")
+    func bothReasons() async throws {
+        try write("形式: いち\n")
+        try FileManager.default.createDirectory(
+            at: root.appending(path: "科研費A_10万円/20_発注済/机"), withIntermediateDirectories: true)
+        let note = Self.unknownFormat + "、数えていないもの 1 件"
+        #expect(try notes(try await store()) == [note, note, "説明"])
     }
 
     @Test("まだ読めていなければ取得しに行き、読めるまでは変えない。一度読めたら、その番号を使う")
@@ -103,16 +135,18 @@ import Testing
                 root: found.root, urls: found.urls, identifiers: found.identifiers,
                 format: isRead ? found.format : .unread)
         }
-        #expect(store.ledger?.budgets.count == 1)
+        #expect(try notes(store).first == Self.unknownFormat)
         await store.setExcluded(true, Self.item)
         #expect(store.problem == LedgerFormat.unread.message)
 
         canFetch.withLock { $0 = true }
         await store.refresh()
         #expect(store.format == .supported)
+        #expect(try notes(store) == [nil, nil, nil])
         canFetch.withLock { $0 = false }
         await store.refresh()
         #expect(store.format == .supported)
+        #expect(try notes(store) == [nil, nil, nil])
         await store.setExcluded(true, Self.item)
         #expect(store.problem == nil)
         #expect(exists("科研費A_10万円/10_検討中/_電球_500円"))

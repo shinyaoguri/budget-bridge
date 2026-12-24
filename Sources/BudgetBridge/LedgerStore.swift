@@ -204,7 +204,7 @@ final class LedgerStore {
         if case .success(let found) = local {
             var hasUnread = found.format == .unread
             if follow(found.format) {
-                let ledger = Ledger.read(root: found.root)
+                let ledger = read(found)
                 hasUnread = hasUnread || !ledger.unread.isEmpty
                 // 前に見えていた場所が一瞬「未取得」に戻らないよう、取得を待てるときは待つ
                 let known = Set(self.ledger?.unread ?? [])
@@ -227,7 +227,7 @@ final class LedgerStore {
         case .success(let found):
             if localReads == startedAt, changesBefore == changes {
                 guard follow(found.format) else { return }
-                show(Ledger.read(root: found.root), of: found)
+                show(read(found), of: found)
             } else {
                 // 待っている間に新しい状態を読んでいるので、古い結果で上書きしない
                 await refresh()
@@ -250,6 +250,13 @@ final class LedgerStore {
         urls = [:]
         selection.clear()
         return false
+    }
+
+    /// `follow` で決めた番号を添えて読む
+    private func read(_ found: FolderScan) -> Ledger {
+        var ledger = Ledger.read(root: found.root)
+        ledger.format = format
+        return ledger
     }
 
     private func show(_ ledger: Ledger, of scan: FolderScan) {
@@ -417,6 +424,14 @@ extension LedgerStore {
                 open(newValue)
             }
         }
+    }
+
+    /// 案件のある予算へ移り、詳細を開く
+    func show(_ card: Board.Card) {
+        budgetSelection = .budget(card.budgetPath)
+        // 開いたのにカードが無いと、違うところへ来たように見える
+        if !labelFilter.matches(card.item.name) { labelFilter = LabelFilter() }
+        selectedCase = card.id
     }
 
     private func open(_ item: FolderPath?) {
