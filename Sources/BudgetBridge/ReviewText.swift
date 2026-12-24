@@ -100,9 +100,11 @@ extension PeriodGroup {
 
 extension Balance {
     /// 引いた割合。残りがあるのに 100%、超えたのに 100% とは書かないよう、100% から離れる側へ丸める
-    var usedText: String? {
-        usedRatio.map { "\(Int(($0 * 100).rounded($0 > 1 ? .up : .down)))% を引いた" }
+    var usedPercent: String? {
+        usedRatio.map { "\(Int(($0 * 100).rounded($0 > 1 ? .up : .down)))%" }
     }
+
+    var usedText: String? { usedPercent.map { "\($0) を引いた" } }
 
     var breakdown: String {
         var lines = ["予算 \(budget.yenText)", "引いた額 \(deducted.yenText)", "残り \(remaining.yenText)"]
@@ -127,11 +129,6 @@ extension UnderwayCase {
     /// 今の段階と、次に進む段階。分かれるなら、どれも書く
     var stageText: String {
         "\(card.item.stage.name) → \(next.map(\.name).joined(separator: " / "))"
-    }
-
-    /// 足し算の内訳は書かない。決めきれなければ、その旨を書く
-    var amountText: String {
-        card.item.countableAmount.map { ($0.isApproximate ? "約" : "") + $0.yen.yenText } ?? "金額が未定"
     }
 }
 
