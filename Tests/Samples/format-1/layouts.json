@@ -1,0 +1,75 @@
+{
+  "note": "番号を書いていないフォルダ。まとまりの省略・流れ・金額の無い予算・1 つだけの段階と、段階と金額のほかの書き方",
+  "folders": [
+    "助成金_80万円/10_検討中",
+    "助成金_80万円/80_完了/Acme 電球_1000円",
+    "助成金_80万円/出張/20_申請済/学会 札幌_50000円",
+    "助成金_80万円/出張/80_精算済",
+    "2027年度/寄付金 1234567円/１０＿（相談中）/Acme 本棚_5000円",
+    "2027年度/寄付金 1234567円/20 発注済/Acme 机_3000円",
+    "2027年度/寄付金 1234567円/30受取済/Acme 椅子_4000円",
+    "2027年度/寄付金 1234567円/40-印刷済",
+    "2027年度/寄付金 1234567円/50.発注済(カード)",
+    "2027年度/小さな予算_3万円/10_支払済/切手_840円",
+    "2027年度/金額の無い予算/10_検討中/Acme 工具",
+    "2027年度/金額の無い予算/80_完了"
+  ],
+  "meaning": {
+    "budgets": [
+      {
+        "name": "助成金",
+        "amount": "800000円",
+        "balance": { "deducted": 51000, "notDeducted": 0, "remaining": 749000 },
+        "stages": [
+          { "name": "検討中", "deducts": true, "next": ["完了"] },
+          { "name": "完了", "deducts": true, "next": [] },
+          { "flow": "出張", "name": "申請済", "deducts": true, "next": ["精算済"] },
+          { "flow": "出張", "name": "精算済", "deducts": true, "next": [] }
+        ],
+        "cases": [
+          { "stage": "完了", "folder": "Acme 電球_1000円", "title": "Acme 電球", "amount": "1000円", "labels": [] },
+          {
+            "flow": "出張", "stage": "申請済", "folder": "学会 札幌_50000円",
+            "title": "学会 札幌", "amount": "50000円", "labels": []
+          }
+        ]
+      },
+      {
+        "period": "2027年度",
+        "name": "寄付金",
+        "amount": "1234567円",
+        "balance": { "deducted": 7000, "notDeducted": 5000, "remaining": 1227567 },
+        "stages": [
+          { "name": "相談中", "deducts": false, "next": ["発注済"] },
+          { "name": "発注済", "deducts": true, "next": ["受取済"] },
+          { "name": "受取済", "deducts": true, "next": ["印刷済"] },
+          { "name": "印刷済", "deducts": true, "next": ["発注済(カード)"] },
+          { "name": "発注済(カード)", "deducts": true, "next": [] }
+        ],
+        "cases": [
+          { "stage": "相談中", "folder": "Acme 本棚_5000円", "title": "Acme 本棚", "amount": "5000円", "labels": [] },
+          { "stage": "発注済", "folder": "Acme 机_3000円", "title": "Acme 机", "amount": "3000円", "labels": [] },
+          { "stage": "受取済", "folder": "Acme 椅子_4000円", "title": "Acme 椅子", "amount": "4000円", "labels": [] }
+        ]
+      },
+      {
+        "period": "2027年度",
+        "name": "小さな予算",
+        "amount": "30000円",
+        "balance": { "deducted": 840, "notDeducted": 0, "remaining": 29160 },
+        "stages": [{ "name": "支払済", "deducts": true, "next": [] }],
+        "cases": [{ "stage": "支払済", "folder": "切手_840円", "title": "切手", "amount": "840円", "labels": [] }]
+      },
+      {
+        "period": "2027年度",
+        "name": "金額の無い予算",
+        "stages": [
+          { "name": "検討中", "deducts": true, "next": ["完了"] },
+          { "name": "完了", "deducts": true, "next": [] }
+        ],
+        "cases": [{ "stage": "検討中", "folder": "Acme 工具", "title": "Acme 工具", "labels": [] }]
+      }
+    ],
+    "excluded": []
+  }
+}

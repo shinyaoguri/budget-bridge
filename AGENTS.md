@@ -34,7 +34,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - アプリは `./scripts/build-app.sh` で `build/BudgetBridge.app` に組み立てる ([ADR 0007](docs/decisions/0007-swiftpm-app-without-sandbox.md))。ダミーのフォルダで試すときは `open build/BudgetBridge.app --args -rootPath <フォルダ>` とすると、選んである場所を変えずに開ける
 - リリースは週 1 回 `release.yml` が行う。版はタグだけで持ち、次の版とノートは PR タイトルの型から決まる ([ADR 0032](docs/decisions/0032-weekly-release.md)、手順は [docs/releasing.md](docs/releasing.md))
 - アプリは Sparkle で自分を更新する ([ADR 0034](docs/decisions/0034-in-app-update.md))。Sparkle に触れるのは `Updater` だけで、画面とテストは `AppUpdate` を使う。版が `0.0.0` のアプリ (手元の組み立て) では動かない
-- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト・リリースのスクリプトのテスト)。CI の `swift` は、これと `./scripts/build-app.sh`、`./scripts/check-launch.sh` (起動するか) を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
+- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト・リリースのスクリプトのテスト・リリースした見本の検査)。CI の `swift` は、これと `./scripts/build-app.sh`、`./scripts/check-launch.sh` (起動するか) を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
 - 機能を足す・変える PR には、その振る舞いのテストを含める。失敗する場合か境界の値を 1 つ以上入れ、実装を一時的に壊してテストが落ちることを確かめる。画面の部品 (View) は自動ではほとんどテストしていないので、処理は `LedgerStore` か `BudgetBridgeCore` に置いてテストし、画面で確かめたことと確かめていないことを PR の「確認方法」に書く
 
 ## 非自明な注意
@@ -48,6 +48,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - `メモ.txt` などの保存に `Data` の `.atomic` を使わない。Google Drive で別のファイルとして扱われるおそれがある ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
 - 書類は、案件に写しを置き終えてから元をゴミ箱へ移す。逆にしない。リンクの先や、ほかのアプリが管理しているファイルは片付けない ([ADR 0089](docs/decisions/0089-move-documents-into-cases.md))
 - 名前の読み方を変えて、前の版のアプリが残額を違って出すか、書き込んで壊すようになるときは、`LedgerFormat.current` を上げる。メモの項目を足すだけなら上げない。上げても、前の番号のフォルダはその番号の規則のまま読み書きできるようにし、黙って移行しない ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md) の「互換性」)
+- `Tests/Samples/` は前の版のフォルダと設定の見本。`CompatibilityTests` が落ちたら、見本ではなくアプリを直す。読み方を足したら、見本も新しいファイルで足す。リリースに入った見本を変えると `./scripts/check-samples.sh` が落とす ([ADR 0098](docs/decisions/0098-frozen-samples.md))
 - フォルダの変更は `LedgerStore.finish` を通す。知らない形式のフォルダを変えないための確認が、ここにある。メモの保存は別の道なので、同じ確認を `saveMemo` にも置いている
 - 案件の名前は `CaseName.standardFolderName` だけで作る。別の意味に読まれる形や隠しフォルダになる形を、ここで断っている
 - フォルダの読み取りと変更は、Google Drive の取得を待って長く止まることがある。画面のスレッドからも、Swift の並行処理のスレッドからも直接呼ばない
