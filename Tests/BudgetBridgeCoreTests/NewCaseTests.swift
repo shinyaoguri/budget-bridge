@@ -51,12 +51,19 @@ import Testing
         return new
     }
 
-    @Test("件名だけで、選んでいる予算のいちばん小さい検討中の段階に作れる")
+    @Test("件名だけで、選んでいる予算のいちばん小さい番号の段階に作れる")
     func titleOnly() throws {
         let new = newCase("机")
         #expect(
             try new.destination(in: ledger)
                 == FolderPath(["2026年度", "科研費A_10万円", "10_検討中", "机"]))
+    }
+
+    @Test("10 番台が無くても、いちばん小さい番号の段階に作る")
+    func smallestNumber() throws {
+        #expect(
+            try newCase("机", in: Self.c).destination(in: ledger)
+                == FolderPath(["2026年度", "科研費C_10万円", "20_発注済", "机"]))
     }
 
     @Test("選んだ列の段階に作る")
@@ -86,8 +93,6 @@ import Testing
     func undecidedStage() throws {
         // 流れごとに検討中がある
         #expect(newCase("机", in: Self.b).problem(in: ledger) == .noStage)
-        // 検討中が無い
-        #expect(newCase("机", in: Self.c).problem(in: ledger) == .noStage)
         // 選んだ列が、その予算に無い
         #expect(
             newCase("机", in: Self.c, column: try column("12_見積中")).problem(in: ledger) == .noStage)

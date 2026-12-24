@@ -84,11 +84,10 @@ import Testing
         }
     }
 
-    @Test("名前が同じでも、残額への効き方が違う段階へは移さない")
-    func otherPhase() throws {
-        #expect(throws: MoveProblem.noStage(budget: "科研費A", stage: "完了")) {
-            try ledger.move(Self.bulb, to: column("70_完了"), inBudget: Self.a)
-        }
+    @Test("番号が違っても、名前が同じ段階へ移す")
+    func otherNumber() throws {
+        let bulb = try #require(try ledger.move(Self.bulb, to: column("15_完了"), inBudget: Self.a))
+        #expect(bulb.stage == FolderPath(["科研費A_10万円", "80_完了"]))
     }
 
     @Test("案件や予算が見つからなければ知らせる")
@@ -100,27 +99,5 @@ import Testing
         #expect(throws: MoveProblem.notFound) {
             try ledger.move(Self.bulb, to: column("20_発注済"), inBudget: FolderPath(["無い"]))
         }
-    }
-}
-
-@Suite struct MissingDateTests {
-    private func reviews(_ stage: String, _ name: String) -> [Review.Reason] {
-        Ledger.read(root: .folder("科研費A_10万円", [.folder(stage, [.folder(name)]), .folder("89_完了")]))
-            .reviews.map(\.reason)
-    }
-
-    @Test("30 番台から完了までの、日付の無い案件に印を付ける", arguments: ["30_受取済", "79_提出済", "80_確認済"])
-    func flagged(stage: String) { #expect(reviews(stage, "電球_500円") == [.missingDate]) }
-
-    @Test("発注済まで・見送り・日付があるものには付けない")
-    func notFlagged() {
-        #expect(reviews("29_発注済", "電球_500円").isEmpty)
-        #expect(reviews("90_見送り", "電球_500円").isEmpty)
-        #expect(reviews("30_受取済", "2026-12-22_電球_500円").isEmpty)
-    }
-
-    @Test("暦に無い日付は、そのことだけを知らせる")
-    func impossibleDate() {
-        #expect(reviews("30_受取済", "2026-02-30_電球_500円") == [.name(.impossibleDate("2026-02-30"))])
     }
 }

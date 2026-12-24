@@ -24,7 +24,7 @@ import Testing
 
     private func scan() throws -> FolderScan { try FolderScanner.scan(root, fetching: true) }
 
-    @Test("無ければ作り、既定に戻すと行だけが消える")
+    @Test("無ければ作り、引くことに戻すと行だけが消える")
     func setAndReset() throws {
         #expect(try scan().rules.isEmpty)
         try FolderWriter.setRule(false, for: "発注済", in: budget)
@@ -35,7 +35,7 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: budget.appending(path: "20_発注済/電球_500円").path))
     }
 
-    @Test("無い設定を既定に戻しても、ファイルを作らない")
+    @Test("無い行を消しても、ファイルを作らない")
     func resetMissing() throws {
         try FolderWriter.setRule(nil, for: "発注済", in: budget)
         #expect(!FileManager.default.fileExists(atPath: file.path))
@@ -56,7 +56,7 @@ import Testing
         let ledger = Ledger.read(root: scan.root, rules: scan.rules, unreadRules: scan.unreadRules)
         let balance = try #require(ledger.balance(of: ledger.budgets[0]))
         #expect(balance.remaining == 120_000)
-        #expect(balance.withheld == 500)
+        #expect(balance.notDeducted == 500)
     }
 
     @Test("UTF-8 で読めなければ、決めていないとはみなさず、書き換えもしない")

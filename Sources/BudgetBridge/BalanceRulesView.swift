@@ -16,13 +16,7 @@ struct BalanceRulesView: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(budget.stageRules) { rule in
-                    HStack(alignment: .firstTextBaseline) {
-                        Toggle(rule.name, isOn: deducts(rule))
-                        Spacer(minLength: 16)
-                        if rule.isChanged {
-                            Text("既定から変更").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
+                    Toggle(rule.name, isOn: deducts(rule))
                 }
             }
             .disabled(isUnread)
@@ -43,16 +37,14 @@ struct BalanceRulesView: View {
                 Label("設定をまだ読めていないので、変えられません", systemImage: "icloud.and.arrow.down")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            Text("この予算だけの設定です。予算のフォルダの「\(BalanceRules.fileName)」に保存します。")
+            Text("チェックを外した段階は、残額に入れません。この予算だけの設定で、予算のフォルダの「\(BalanceRules.fileName)」に保存します。")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("既定に戻す") { Task { await store.resetRules(of: budget) } }
-                .disabled(isUnread || budget.writtenRules.isEmpty)
         }
         // 開く元のサイドバーから、1 行に縮める設定が引き継がれる
         .lineLimit(nil)
         .padding(16)
-        // 標準の段階のいちばん長い名前と「既定から変更」が、1 行に収まる幅。英語の環境では字体が変わり、少し広く要る
+        // 標準の段階のいちばん長い名前が、1 行に収まる幅
         .frame(width: 250)
         .onChange(of: budget.rules) { pending = [:] }
     }

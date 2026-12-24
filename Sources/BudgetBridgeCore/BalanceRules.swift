@@ -2,7 +2,7 @@ import Foundation
 
 /// 予算ごとに決めた、残額から引く段階。予算のフォルダの `残額の計算.txt` の内容。
 ///
-/// 番号の既定と違う段階だけを、`見積中: 引く` のように 1 行に 1 つ書く。ほかの行は 1 文字も変えない。
+/// 残額に入れない段階だけを、`見積中: 引かない` のように 1 行に 1 つ書く。書かれていない段階は引く。ほかの行は 1 文字も変えない。
 public struct BalanceRules: Hashable, Sendable {
     public static let fileName = "残額の計算.txt"
 
@@ -32,11 +32,12 @@ public struct BalanceRules: Hashable, Sendable {
         return values.count == 1 ? values.first ?? nil : nil
     }
 
-    public func deducts(_ stage: Stage) -> Bool { self[stage.name] ?? stage.phase.deductsByDefault }
+    /// 決めきれなければ引く。残額を多く見せない
+    public func deducts(_ stage: Stage) -> Bool { self[stage.name] ?? true }
 
     /// 段階を引くかどうかを決める。
     ///
-    /// - Parameter deducts: `nil` なら行を消し、番号の既定に戻す
+    /// - Parameter deducts: `nil` なら行を消す。行の無い段階は引く
     /// - Returns: 書いても読み直せない名前なので、書けなければ `false`
     public mutating func set(_ deducts: Bool?, for stage: String) -> Bool {
         let isNew = text.isEmpty
@@ -60,9 +61,9 @@ public struct BalanceRules: Hashable, Sendable {
         return entries.compactMap { entry in
             guard seen.insert(entry.stage).inserted else { return nil }
             if stages.contains(entry.stage) { return self[entry.stage] == nil ? .unclear(entry.stage) : nil }
-            // 「担当: …」のような、段階と関わりの無い行かもしれない
-            let isRule = entries.contains { $0.stage == entry.stage && $0.deducts != nil }
-            return isRule ? .missingStage(entry.stage) : nil
+            // 「担当: …」のような段階と関わりの無い行かもしれない。「引く」は、無くても残額が変わらない
+            let isIgnored = entries.contains { $0.stage == entry.stage && $0.deducts == false }
+            return isIgnored ? .missingStage(entry.stage) : nil
         }
     }
 
@@ -85,26 +86,14 @@ public struct BalanceRules: Hashable, Sendable {
     private static let no = "引かない"
     /// 項目が無くなると最初の行から読み直されるので、項目と読まれるコロンを使わない
     private static let introduction =
-        "この予算の残額から引く段階を、BudgetBridge の既定から変えるためのファイルです。\n"
-        + "いちばん上に、段階の名前、半角のコロン、「引く」か「引かない」を 1 行に 1 つ書きます。空行の後は、自由に書けます。\n"
-}
-
-extension Stage.Phase {
-    /// 人が決めていないときに、残額から引くか
-    var deductsByDefault: Bool {
-        switch self {
-        case .inProgress, .completed: true
-        case .considering, .dismissed: false
-        }
-    }
+        "この予算の残額に入れない段階を、BudgetBridge に伝えるファイルです。書かれていない段階は、すべて残額から引きます。\n"
+        + "いちばん上に、段階の名前、半角のコロン、「引かない」を 1 行に 1 つ書きます。空行の後は、自由に書けます。\n"
 }
 
 /// 残額から引くかどうかを選ぶ 1 行。流れが違っても、同じ名前の段階は 1 つにまとめる
 public struct StageRule: Hashable, Sendable, Identifiable {
     public let name: String
     public let deducts: Bool
-    /// 番号の既定と違う
-    public let isChanged: Bool
 
     public var id: String { name }
 }
@@ -115,36 +104,6 @@ extension Budget {
         var seen: Set<String> = []
         return stages.map(\.stage).sorted { ($0.number, $0.name) < ($1.number, $1.name) }
             .filter { seen.insert($0.name).inserted }
-            .map { stage in
-                let same = stages.map(\.stage).filter { $0.name == stage.name }
-                return StageRule(
-                    name: stage.name, deducts: same.allSatisfy(rules.deducts),
-                    isChanged: same.contains { rules.deducts($0) != $0.phase.deductsByDefault })
-            }
+            .map { StageRule(name: $0.name, deducts: rules.deducts($0)) }
     }
-
-    /// ファイルに書く値。番号の既定と同じなら、書かないので `nil`
-    public func ruleToWrite(_ deducts: Bool, for stage: String) -> Bool? {
-        stages.map(\.stage).ruleToWrite(deducts, for: stage)
-    }
-
-    /// 既定に戻すときに消す行の、段階の名前。見つからない段階も含む
-    public var writtenRules: [String] {
-        let names = Set(stages.map(\.stage.name))
-        let missing = rules.problems(in: names).compactMap { problem -> String? in
-            if case .missingStage(let name) = problem { name } else { nil }
-        }
-        return stageRules.map(\.name).filter(rules.mentions) + missing
-    }
-}
-
-extension [Stage] {
-    /// 番号の既定と同じなら `nil`
-    func ruleToWrite(_ deducts: Bool, for name: String) -> Bool? {
-        filter { $0.name == name }.allSatisfy { $0.phase.deductsByDefault == deducts } ? nil : deducts
-    }
-}
-
-extension BalanceRules {
-    fileprivate func mentions(_ stage: String) -> Bool { entries.contains { $0.stage == stage } }
 }

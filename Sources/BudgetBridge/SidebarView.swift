@@ -103,18 +103,10 @@ private struct BudgetRow: View {
                 }
                 Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 1) {
                     row("予算", balance.budget)
-                    row("確定", balance.settled)
-                    row("未確定", balance.pending)
-                    if balance.withheld > 0 { row("引いていない", balance.withheld) }
-                    if balance.considering > 0 {
-                        row("検討中", balance.considering)
-                        row("すべて買うと", balance.remainingIfPurchased)
-                    }
+                    row("引いた額", balance.deducted)
+                    if balance.notDeducted > 0 { row("引いていない", balance.notDeducted) }
                 }
                 .font(.caption).foregroundStyle(.secondary)
-                if budget.stageRules.contains(where: \.isChanged) {
-                    Text("引く段階を既定から変えています").font(.caption).foregroundStyle(.secondary)
-                }
             } else {
                 Text("金額が無いので、残額は計算しません").font(.caption).foregroundStyle(.secondary)
             }

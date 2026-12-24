@@ -10,7 +10,7 @@ public struct NewCase: Identifiable, Sendable {
     public private(set) var budget: FolderPath?
     /// 作る先の段階のフォルダ
     public private(set) var stage: FolderPath?
-    /// 作りたい列。`nil` なら、いちばん小さい検討中の段階
+    /// 作りたい列。`nil` なら、いちばん小さい番号の段階
     private var column: Board.Column.ID?
 
     /// - Parameters:
@@ -45,9 +45,8 @@ public struct NewCase: Identifiable, Sendable {
         if let column {
             candidates = stages.filter { Board.Column.ID($0.stage) == column }
         } else {
-            let considering = stages.filter { $0.stage.phase == .considering }
-            let first = considering.map(\.stage.number).min()
-            candidates = considering.filter { $0.stage.number == first }
+            let first = stages.map(\.stage.number).min()
+            candidates = stages.filter { $0.stage.number == first }
         }
         stage = candidates.count == 1 ? candidates[0].path : nil
     }

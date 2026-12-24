@@ -67,7 +67,7 @@ import Testing
         #expect(store.ledger?.budgets.isEmpty == true)
         #expect(await store.create(try newBudget(store)) == Self.a)
         try await wait { budgets(store) == [Self.a] }
-        #expect(try names("2026年度/科研費A_10万円") == Set(NewBudget.standardStages))
+        #expect(try names("2026年度/科研費A_10万円") == Set(NewBudget.standardStages + ["残額の計算.txt"]))
         #expect(store.ledger?.reviews.isEmpty == true)
         #expect(NewCase(in: try #require(store.ledger)).stage?.name == "10_検討中")
         #expect(undoManager.undoActionName == "予算の作成")
@@ -79,7 +79,7 @@ import Testing
 
         undoManager.redo()
         try await wait { budgets(store) == [Self.a] }
-        #expect(try names("2026年度/科研費A_10万円") == Set(NewBudget.standardStages))
+        #expect(try names("2026年度/科研費A_10万円") == Set(NewBudget.standardStages + ["残額の計算.txt"]))
     }
 
     @Test("まとまりがあれば、その中に作り、取り消してもほかの予算に触れない")
@@ -106,7 +106,7 @@ import Testing
             try FileManager.default.createDirectory(
                 at: model.appending(path: stage), withIntermediateDirectories: true)
         }
-        try Data("見積中: 引く\n\n去年の控え".utf8).write(to: model.appending(path: "残額の計算.txt"))
+        try Data("見積中: 引かない\n\n去年の控え".utf8).write(to: model.appending(path: "残額の計算.txt"))
     }
 
     @Test("まねた予算の設定も一緒に入り、1 回で取り消せて、やり直せる", arguments: ["2025年度", "2026年度"])
@@ -118,7 +118,7 @@ import Testing
         let expected: Set = ["15_見積中", "80_完了", "残額の計算.txt"]
         #expect(try names("2026年度/科研費A_10万円") == expected)
         let budget = try #require(store.ledger?.budgets.first { $0.path == Self.a })
-        #expect(budget.stageRules.filter(\.isChanged).map(\.summary) == ["見積中は引く"])
+        #expect(budget.stageRules.filter { !$0.deducts }.map(\.name) == ["見積中"])
         #expect(store.ledger?.reviews.isEmpty == true)
 
         undoManager.undo()
@@ -135,7 +135,7 @@ import Testing
         try makeModel(in: "2025年度")
         let store = try await store()
         var new = try newBudget(store)
-        new.inheritsRules = false
+        new.ignoresStages = false
         #expect(await store.create(new) == Self.a)
         #expect(try names("2026年度/科研費A_10万円") == ["15_見積中", "80_完了"])
     }

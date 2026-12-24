@@ -3,15 +3,12 @@ import Foundation
 /// 段階ごとの列に案件を並べたもの。予算と流れをまたいで、同じ段階を 1 列に合わせる。
 public struct Board: Hashable, Sendable {
     public struct Column: Hashable, Sendable, Identifiable {
-        /// 名前が同じでも、残額への効き方が違えば別の列にする
+        /// 番号が違っても、名前が同じなら同じ列にする
         public struct ID: Hashable, Sendable {
             public let name: String
-            public let phase: Stage.Phase
 
-            public init(_ stage: Stage) {
-                name = stage.name
-                phase = stage.phase
-            }
+            public init(name: String) { self.name = name }
+            public init(_ stage: Stage) { self.init(name: stage.name) }
         }
 
         public let id: ID
@@ -20,7 +17,6 @@ public struct Board: Hashable, Sendable {
         public fileprivate(set) var cards: [Card] = []
 
         public var name: String { id.name }
-        public var phase: Stage.Phase { id.phase }
     }
 
     public struct Card: Hashable, Sendable, Identifiable {

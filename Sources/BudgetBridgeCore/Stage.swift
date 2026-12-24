@@ -1,32 +1,11 @@
 import Foundation
 
 /// 手続きの段階。`30_発注済` のような、2 桁の番号で始まるフォルダ。
+///
+/// 番号は並び順だけを決める。残額から引くかどうかは、予算ごとに名前で決める (`BalanceRules`)。
 public struct Stage: Hashable, Sendable {
-    /// 番号が決める意味。残額から引くかどうかは、予算ごとに変えられる (`BalanceRules`)。
-    public enum Phase: Hashable, Sendable, CaseIterable {
-        /// 10 番台。検討中。決めていなければ、残額から引かない
-        case considering
-        /// 20〜70 番台。手続き中。未確定分として引く
-        case inProgress
-        /// 80 番台。完了。確定分として引く
-        case completed
-        /// 90 番台。見送り・中止。決めていなければ、残額から引かない
-        case dismissed
-
-        init?(number: Int) {
-            switch number {
-            case 10...19: self = .considering
-            case 20...79: self = .inProgress
-            case 80...89: self = .completed
-            case 90...99: self = .dismissed
-            default: return nil
-            }
-        }
-    }
-
     public let number: Int
     public let name: String
-    public let phase: Phase
 
     /// 段階のフォルダ名として読めなければ `nil`。
     ///
@@ -36,7 +15,7 @@ public struct Stage: Hashable, Sendable {
         let normalized = folderName.precomposedStringWithCompatibilityMapping
             .trimmingCharacters(in: .whitespaces)
         let digits = normalized.prefix(while: \.isDigit)
-        guard digits.count == 2, let number = Int(digits), let phase = Phase(number: number)
+        guard digits.count == 2, let number = Int(digits), number >= 10
         else { return nil }
 
         let rest = normalized.dropFirst(2)
@@ -57,7 +36,6 @@ public struct Stage: Hashable, Sendable {
         guard !trimmed.isEmpty else { return nil }
         self.number = number
         self.name = trimmed
-        self.phase = phase
     }
 
     /// 番号の直後にあれば、段階ではなく日付や数量とみなす文字

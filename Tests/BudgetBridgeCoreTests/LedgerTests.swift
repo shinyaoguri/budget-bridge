@@ -37,7 +37,9 @@ import Testing
 
     @Test("設計の例から、予算ごとの残額が出る")
     func sampleBalance() throws {
-        let ledger = Ledger.read(root: Self.sample)
+        let path = path("2026年度", "科研費A_120万円")
+        let ledger = Ledger.read(
+            root: Self.sample, rules: [path: BalanceRules(text: "検討中: 引かない\n見送り: 引かない\n")])
         #expect(ledger.reviews.isEmpty)
         #expect(ledger.others.isEmpty)
         #expect(ledger.budgets.map(\.name) == ["科研費A", "予算未定"])
@@ -45,11 +47,9 @@ import Testing
 
         let balance = try #require(ledger.balance(of: ledger.budgets[0]))
         #expect(balance.budget == 1_200_000)
-        #expect(balance.settled == 1_200)
-        #expect(balance.pending == 31_300)
-        #expect(balance.considering == 40_000)
+        #expect(balance.deducted == 32_500)
+        #expect(balance.notDeducted == 70_000)
         #expect(balance.remaining == 1_167_500)
-        #expect(balance.remainingIfPurchased == 1_127_500)
         #expect(!balance.isIncomplete)
 
         #expect(ledger.balance(of: ledger.budgets[1]) == nil)
@@ -85,16 +85,6 @@ import Testing
         #expect(balance.uncounted == [path("2026年度", "科研費A_10万円", "20_発注済", name)])
     }
 
-    @Test("検討中と見送りの金額が無くても、残額は完全なまま")
-    func irrelevantMissingYen() throws {
-        let ledger = Ledger.read(
-            root: budget([
-                .folder("10_検討中", [.folder("Acme 電球")]), .folder("80_完了"),
-                .folder("90_見送り", [.folder("Acme 椅子")]),
-            ]))
-        #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == false)
-    }
-
     @Test("複製らしい案件は数えず、知らせる")
     func copiedCase() throws {
         let ledger = Ledger.read(
@@ -104,7 +94,7 @@ import Testing
             ]))
         #expect(ledger.reviews.map(\.reason) == [.name(.possibleCopy)])
         let balance = try #require(ledger.balance(of: ledger.budgets[0]))
-        #expect(balance.pending == 500)
+        #expect(balance.deducted == 500)
         #expect(balance.isIncomplete)
     }
 
@@ -147,29 +137,21 @@ import Testing
         #expect(ledger.balance(of: ledger.budgets[0])?.uncounted.count == 3)
     }
 
-    @Test("完了の段階が無い・段階が 1 つしか無いことを知らせる")
-    func incompleteStages() {
-        let noCompleted = Ledger.read(root: budget([.folder("10_検討中"), .folder("20_発注済")]))
-        #expect(noCompleted.reviews.map(\.reason) == [.noCompletedStage])
-        #expect(noCompleted.budgets.count == 1)
+    @Test("番号の範囲に関わる確認はせず、段階が 1 つしか無いことだけを知らせる")
+    func stageReviews() {
+        // 80 番台が無く、日付も予算の金額も無い
+        let stages: [FolderNode] = [
+            .folder("10_検討中"), .folder("30_受取済", [.folder("Acme 電球_500円")]),
+        ]
+        for name in ["科研費A_10万円", "予算未定"] {
+            let ledger = Ledger.read(root: budget(stages, name: name))
+            #expect(ledger.reviews.isEmpty)
+            #expect(ledger.budgets.count == 1)
+        }
 
         let single = Ledger.read(root: budget([.folder("10_資料")], name: "写真"))
         #expect(single.reviews.map(\.reason) == [.singleStage])
         #expect(single.budgets.isEmpty)
-    }
-
-    @Test("金額の無い予算のまま手続きが進むと知らせる")
-    func noBudgetAmount() {
-        let ledger = Ledger.read(
-            root: budget(
-                [
-                    .folder("10_検討中", [.folder("Acme 工具")]), .folder("20_発注済", [.folder("Acme 電球_500円")]),
-                    .folder("80_完了"),
-                ], name: "予算未定"))
-        #expect(
-            ledger.reviews == [
-                Review(path: path("2026年度", "予算未定", "20_発注済", "Acme 電球_500円"), reason: .noBudgetAmount)
-            ])
     }
 
     @Test("同じまとまりの同名の案件だけを重複として知らせる")

@@ -6,7 +6,7 @@ import Testing
     private static let path = FolderPath(["科研費A_10万円"])
     private static let file = FolderPath(["科研費A_10万円", "残額の計算.txt"])
 
-    /// 4 つの区分に、桁の違う金額を 1 件ずつ置く
+    /// 4 つの段階に、桁の違う金額を 1 件ずつ置く
     private func ledger(_ text: String?, extra: [FolderNode] = [], unread: Set<FolderPath> = []) -> Ledger {
         let stages: [FolderNode] = [
             .folder("10_検討中", [.folder("電球_1円")]), .folder("20_発注済", [.folder("工具_10円")]),
@@ -26,34 +26,47 @@ import Testing
         rules.set(deducts, for: stage)
     }
 
-    @Test("決めていなければ、番号の既定で計算する", arguments: [nil, "", "この予算の注意\n担当: 山田\n"])
+    @Test("書かれていなければ、どの番号の段階も引く", arguments: [nil, "", "この予算の注意\n担当: 山田\n"])
     func defaults(text: String?) throws {
         let ledger = ledger(text)
         let balance = try balance(ledger)
-        #expect(
-            [balance.settled, balance.pending, balance.considering, balance.withheld] == [100, 10, 1, 0])
-        #expect(balance.remaining == 99_890)
+        #expect([balance.deducted, balance.notDeducted, balance.remaining] == [1_111, 0, 98_889])
         #expect(!balance.isIncomplete)
         #expect(ledger.reviews.isEmpty)
-        #expect(ledger.budgets[0].stageRules.map(\.deducts) == [false, true, true, false])
-        #expect(ledger.budgets[0].stageRules.allSatisfy { !$0.isChanged })
+        #expect(ledger.budgets[0].stageRules.map(\.deducts) == [true, true, true, true])
     }
 
     @Test(
-        "引く段階を変えると、残額と内訳が変わる",
+        "「引かない」と書かれた段階だけを、残額に入れない",
         arguments: [
-            ("検討中: 引く", [100, 11, 0, 0]), ("発注済: 引かない", [100, 0, 1, 10]),
-            ("完了: 引かない", [0, 10, 1, 100]), ("見送り: 引く", [100, 1010, 1, 0]),
-            // 既定と同じことを書いても、変わらない
-            ("発注済: 引く", [100, 10, 1, 0]), ("見送り: 引かない", [100, 10, 1, 0]),
+            ("検討中: 引かない", 1), ("発注済: 引かない", 10), ("完了: 引かない", 100), ("見送り: 引かない", 1_000),
+            ("検討中: 引かない\n見送り: 引かない", 1_001),
+            // 前の版が書いた「引く」の行は、無いのと同じ
+            ("検討中: 引く", 0), ("見積中: 引く", 0),
         ])
-    func changed(text: String, expected: [Int]) throws {
+    func ignored(text: String, expected: Int) throws {
         let ledger = ledger(text)
         let balance = try balance(ledger)
-        #expect([balance.settled, balance.pending, balance.considering, balance.withheld] == expected)
-        #expect(balance.remaining == 100_000 - expected[0] - expected[1])
-        #expect(balance.remainingIfPurchased == balance.remaining - expected[2])
+        #expect([balance.deducted, balance.notDeducted] == [1_111 - expected, expected])
+        #expect(balance.remaining == 100_000 - 1_111 + expected)
+        #expect(!balance.isIncomplete)
         #expect(ledger.reviews.isEmpty)
+    }
+
+    @Test("番号を変えても、残額は変わらない", arguments: ["", "検討中: 引かない\n"])
+    func renumbered(text: String) throws {
+        func remaining(_ numbers: [Int]) throws -> Int {
+            let stages = zip(numbers, ["検討中", "発注済", "完了"]).map { number, name in
+                FolderNode.folder("\(number)_\(name)", [.folder("電球_\(name.count)00円")])
+            }
+            let ledger = Ledger.read(
+                root: .folder("研究費", [.folder("科研費A_10万円", stages)]),
+                rules: [Self.path: BalanceRules(text: text)])
+            return try balance(ledger).remaining
+        }
+        let expected = try remaining([10, 20, 80])
+        #expect(try remaining([90, 85, 11]) == expected)
+        #expect(try remaining([30, 10, 95]) == expected)
     }
 
     @Test("全角のコロンと文字、前後の空白があっても読める")
@@ -76,13 +89,13 @@ import Testing
                         .folder("80_完了"),
                     ])
             ])
-        let rules = [Self.path: BalanceRules(text: "検討中: 引く\n発注済: 引かない\n")]
+        let rules = [Self.path: BalanceRules(text: "発注済: 引かない\n")]
         let ledger = Ledger.read(root: root, rules: rules)
         #expect(try balance(ledger).uncounted == [FolderPath(["科研費A_10万円", "10_検討中", "電球"])])
     }
 
     @Test(
-        "書かれたとおりに計算できなければ、既定で計算して不完全にする",
+        "書かれたとおりに計算できなければ、引いて不完全にする",
         arguments: [
             ("見積中: 引かない", BalanceRules.Problem.missingStage("見積中")),
             ("発注済: いいえ", .unclear("発注済")), ("発注済: 引く\n発注済: 引かない", .unclear("発注済")),
@@ -92,7 +105,7 @@ import Testing
         let ledger = ledger(text)
         #expect(ledger.reviews == [Review(path: Self.file, reason: .balanceRules([expected]))])
         let balance = try balance(ledger)
-        #expect(balance.remaining == 99_890)
+        #expect(balance.remaining == 98_889)
         #expect(balance.uncounted == [Self.file])
     }
 
@@ -115,37 +128,22 @@ import Testing
         let trip = FolderNode.folder(
             "出張", [.folder("25_発注済", [.folder("宿_5円")]), .folder("80_精算済")])
         let ledger = ledger("発注済: 引かない", extra: [trip])
-        #expect(try balance(ledger).withheld == 15)
+        #expect(try balance(ledger).notDeducted == 15)
         let rules = ledger.budgets[0].stageRules
         #expect(rules.map(\.name) == ["検討中", "発注済", "完了", "精算済", "見送り"])
-        #expect(rules.filter(\.isChanged).map(\.name) == ["発注済"])
+        #expect(rules.filter { !$0.deducts }.map(\.name) == ["発注済"])
     }
 
-    @Test("既定と違うときだけ書く")
-    func ruleToWrite() {
-        let budget = ledger(nil).budgets[0]
-        #expect(budget.ruleToWrite(false, for: "発注済") == false)
-        #expect(budget.ruleToWrite(true, for: "発注済") == nil)
-        #expect(budget.ruleToWrite(true, for: "見送り") == true)
-        #expect(budget.ruleToWrite(false, for: "見送り") == nil)
-    }
-
-    @Test("書いてある段階を、見つからないものも含めて挙げる。関わりの無い行は含めない")
-    func writtenRules() {
-        let budget = ledger("担当: 山田\n見積中: 引く\n発注済: いいえ\n").budgets[0]
-        #expect(budget.writtenRules == ["発注済", "見積中"])
-    }
-
-    @Test("初めて書くと説明が付き、既定に戻すと行だけが消える")
+    @Test("初めて書くと説明が付き、引くことにすると行だけが消える")
     func firstRule() {
         var rules = BalanceRules()
-        #expect(set(true, for: "見積中", in: &rules))
-        #expect(rules.text.hasPrefix("見積中: 引く\n\nこの予算の残額"))
+        #expect(set(false, for: "見積中", in: &rules))
+        #expect(rules.text.hasPrefix("見積中: 引かない\n\nこの予算の残額"))
         let text = rules.text
         #expect(set(nil, for: "見積中", in: &rules))
-        #expect(rules.text == String(text.dropFirst("見積中: 引く\n\n".count)))
+        #expect(rules.text == String(text.dropFirst("見積中: 引かない\n\n".count)))
         // 説明を設定と読み違えず、もう一度書くと同じ形に戻る
-        #expect(set(true, for: "見積中", in: &rules))
+        #expect(set(false, for: "見積中", in: &rules))
         #expect(rules.text == text)
     }
 
@@ -169,7 +167,7 @@ import Testing
     @Test("読み直せない名前の段階は、書かずに断る", arguments: ["確認:済", "2026"])
     func unwritable(name: String) {
         var rules = BalanceRules()
-        #expect(!set(true, for: name, in: &rules))
+        #expect(!set(false, for: name, in: &rules))
         #expect(rules.text.isEmpty)
     }
 }

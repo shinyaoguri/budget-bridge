@@ -43,9 +43,8 @@ import Testing
         let ledger = Ledger.read(root: scan.root)
         let budget = try #require(ledger.budgets.first)
         let balance = try #require(ledger.balance(of: budget))
-        #expect(balance.settled == 15_500)
-        #expect(balance.pending == 42_800)
-        #expect(balance.remaining == 1_141_700)
+        #expect(balance.deducted == 63_300)
+        #expect(balance.remaining == 1_136_700)
         #expect(!balance.isIncomplete)
         #expect(ledger.unread.isEmpty)
         for item in ledger.budgets.flatMap(\.cases) {

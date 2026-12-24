@@ -7,11 +7,8 @@ extension Review.Reason {
         switch self {
         case .name(let issue): issue.message
         case .duplicateName: "同じ名前の案件がほかにもあります"
-        case .noBudgetAmount: "金額の無い予算のまま、手続きが進んでいます"
-        case .missingDate: "日付がありません。決済日を付けてください"
         case .caseOutsideStage: "段階のフォルダに入っていません"
         case .stageWithoutNumber: "段階らしいフォルダですが、2 桁の番号で始まっていません"
-        case .noCompletedStage: "完了 (80 番台) の段階がありません"
         case .singleStage: "段階が 1 つしかなく、段階の並びか決められません"
         case .looseDocument: "書類が、案件のフォルダに入っていません"
         case .balanceRules(let problems): problems.map(\.message).joined(separator: "。")
@@ -39,8 +36,7 @@ extension Review.Reason {
     var allowsExclusion: Bool {
         switch self {
         case .name, .caseOutsideStage, .stageWithoutNumber, .singleStage: true
-        case .duplicateName, .noBudgetAmount, .missingDate, .noCompletedStage, .looseDocument, .balanceRules:
-            false
+        case .duplicateName, .looseDocument, .balanceRules: false
         }
     }
 }
@@ -54,12 +50,8 @@ extension BalanceRules.Problem {
     }
 }
 
-extension StageRule {
-    var summary: String { "\(name)は\(deducts ? "引く" : "引かない")" }
-}
-
 extension Ledger {
-    static let unreadRulesMessage = "読めていないので、番号の既定で計算しています"
+    static let unreadRulesMessage = "読めていないので、すべての段階を引いて計算しています"
 
     /// 残額に数えられなかった理由
     func uncountedReason(at path: FolderPath) -> String {
@@ -216,7 +208,6 @@ extension NewBudgetProblem {
         case .unreadableStage(let name): "段階「\(name)」は「10_検討中」のように、10〜99 の番号と名前にしてください"
         case .repeatedStage(let name): "段階「\(name)」が 2 つあります"
         case .tooFewStages: "段階は 2 つ以上必要です"
-        case .noCompletedStage: "完了を表す段階 (80〜89 番) を 1 つ以上入れてください"
         case .hiddenName: "「.」で始まる名前は使えません。フォルダが隠れてしまいます"
         case .unusableCharacter: "「:」や改行は、フォルダ名に使えません"
         case .nameTaken(let path): "「\(path)」は、すでにあります"

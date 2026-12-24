@@ -20,7 +20,7 @@ public struct Budget: Hashable, Sendable {
     /// 見つけた段階。案件の無いものと、流れごとの同じ段階も含む
     public var stages: [StageFolder] = []
     public var cases: [Case] = []
-    /// 残額から引く段階。決めていなければ空
+    /// 残額に入れない段階。決めていなければ空
     public var rules = BalanceRules()
 
     /// 予算を置いているまとまり。省略されていれば `nil`
@@ -42,12 +42,6 @@ public struct Case: Hashable, Sendable {
     public let flow: String?
     public let name: CaseName
     public let issues: [NameIssue]
-
-    /// 30 番台から先へ進んだのに、決済日が無い
-    public var isMissingDate: Bool {
-        guard (30..<90).contains(stage.number), name.date == nil else { return false }
-        return !issues.contains { if case .impossibleDate = $0 { true } else { false } }
-    }
 }
 
 /// 「確認が必要」の 1 件。
@@ -57,16 +51,10 @@ public struct Review: Hashable, Sendable {
         case name(NameIssue)
         /// 同じまとまりに同じ名前の案件がある
         case duplicateName
-        /// 金額の無い予算のまま、検討中より先へ進んでいる
-        case noBudgetAmount
-        /// 30 番台から先へ進んだのに、決済日が無い
-        case missingDate
         /// 案件らしいが、段階のフォルダに入っていない
         case caseOutsideStage
         /// 段階らしいが、2 桁の番号で始まっていない
         case stageWithoutNumber
-        /// 完了 (80 番台) の段階が無い
-        case noCompletedStage
         /// 段階が 1 つしか無く、段階の並びなのか決められない
         case singleStage
         /// 段階の直下に書類がそのまま置かれている
