@@ -25,6 +25,18 @@ public enum DocumentKind: String, CaseIterable, Sendable {
         guard let first = found.min(by: { $0.at < $1.at }) else { return nil }
         self = first.kind
     }
+
+    /// `請求.pdf` や `見積依頼.pdf` のように、種類までは決められない名前に使われる言葉。
+    ///
+    /// `words` には足さない。書類の「ご請求金額」まで、種類の書かれた見出しと読んでしまう
+    private static let stems = ["見積", "納品", "請求", "領収"]
+
+    /// 手続きの書類らしい名前か
+    static func isLikely(fileName: String) -> Bool {
+        if DocumentKind(in: fileName) != nil { return true }
+        let name = compact(fileName)
+        return stems.contains { name.contains($0) }
+    }
 }
 
 /// 書類の文字から、規則で見つけた候補。確からしい順に並べる
