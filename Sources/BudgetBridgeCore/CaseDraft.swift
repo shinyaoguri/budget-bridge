@@ -39,7 +39,7 @@ public struct CaseDraft: Hashable, Sendable {
                 unclearAmount = text
                 amountChoices = Self.readAmount(text).map { [$0] } ?? []
             case .impossibleDate(let text): impossibleDate = text
-            case .missingTitle, .possibleCopy: break
+            case .missingTitle, .possibleCopy, .reserved: break
             }
         }
         self.amountChoices = amountChoices

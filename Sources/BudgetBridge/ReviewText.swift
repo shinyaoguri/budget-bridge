@@ -28,6 +28,22 @@ extension NameIssue {
             "外貨の金額が 2 つ以上あります (\(amounts.map(\.text).joined(separator: "、")))"
         case .unclearAmount(let text): "「\(text)」が金額か決められません。金額なら「円」を付けてください"
         case .possibleCopy: "複製されたまま残っているかもしれません"
+        case .reserved(let text):
+            "「\(text)」の始まりの「\(text.prefix(1))」は、将来の項目のために空けてある記号です。ほかの文字で始めてください"
+        }
+    }
+}
+
+extension LedgerFormat {
+    /// 中を出せないか、変えられない理由。読み書きできるなら `nil`
+    var message: String? {
+        switch self {
+        case .supported: nil
+        case .newer(let number):
+            "このフォルダは、新しい版のアプリの形式 (\(number)) で書かれています。残額を間違えたり、書き込んで壊したりしないように、中を出さず、何も変えません。アプリを更新してください"
+        case .unreadable:
+            "「\(Self.fileName)」の「形式」を読み取れないので、フォルダを変えません。「形式: \(Self.current)」のように、番号だけを書いた 1 行に直してください"
+        case .unread: "「\(Self.fileName)」をまだ読めていないので、フォルダを変えません。接続を確かめてください"
         }
     }
 }
