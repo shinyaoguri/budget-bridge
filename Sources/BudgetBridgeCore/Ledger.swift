@@ -9,6 +9,8 @@ public struct Ledger: Hashable, Sendable {
     public var excluded: [FolderPath] = []
     /// 中を読めていないフォルダ
     public var unread: [FolderPath] = []
+    /// 形式の番号。読めていなければ、残額はすべて不完全
+    public var format = LedgerFormat.supported
 
     /// 何も見つかっていない状態
     public init() {}
