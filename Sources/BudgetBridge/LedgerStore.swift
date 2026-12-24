@@ -437,6 +437,14 @@ extension LedgerStore {
         }
     }
 
+    /// 詳細の欄が開け閉めされたことに応じる。閉じられたら案件を閉じるが、保存していない入力があれば先に確かめる。
+    /// - Returns: 欄を開いておくべきか。案件が無ければ、開こうとしても開かない
+    func settleDetail(isOpen: Bool) -> Bool {
+        // ほかの予算を見ていて出していないだけの案件は、閉じない
+        if !isOpen, shownEdit != nil { selectedCase = nil }
+        return shownEdit != nil
+    }
+
     /// 案件のある予算へ移り、詳細を開く
     func show(_ card: Board.Card) {
         budgetSelection = .budget(card.budgetPath)
