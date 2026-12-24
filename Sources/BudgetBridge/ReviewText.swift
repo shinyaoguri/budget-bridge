@@ -100,13 +100,11 @@ extension PeriodGroup {
 
     /// サマリーに出す断り。左の一覧には、検討中の額を出さない
     var summaryNotes: [String] {
-        totalNotes
-            + [
-                total.flatMap {
-                    $0.consideringUncounted == 0 ? nil : "検討中のうち金額の無い \($0.consideringUncounted) 件は含まない"
-                }
-            ].compactMap(\.self)
+        totalNotes + [total?.consideringNote].compactMap(\.self)
     }
+
+    /// 左の一覧の見出しに添える合計。1 つの予算の残りと読まれないように、合計だと書く
+    var totalText: String? { total.map { "合計の残り \($0.remaining.yenText)" } }
 }
 
 extension PeriodGroup {
@@ -121,6 +119,14 @@ extension Balance {
     }
 
     var usedText: String? { usedPercent.map { "\($0) を引いた" } }
+
+    /// 予算の金額と、そのうち引いた割合
+    var usageText: String { [budget.yenText, usedText].compactMap(\.self).joined(separator: " の ") }
+
+    /// 検討中の額に足していない案件があることの断り
+    var consideringNote: String? {
+        consideringUncounted == 0 ? nil : "検討中のうち金額の無い \(consideringUncounted) 件は含まない"
+    }
 
     /// 残額をそのまま信じてよくないことと、その理由
     var incompleteNote: String? {

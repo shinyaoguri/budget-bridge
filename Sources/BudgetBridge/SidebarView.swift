@@ -1,7 +1,7 @@
 import BudgetBridgeCore
 import SwiftUI
 
-/// まとまりごとの予算と残額
+/// まとまりごとの予算と残額。輪の付いた行が予算で、付いていない見出しがまとまり
 struct SidebarView: View {
     @Environment(LedgerStore.self) private var store
     @Binding var selection: BudgetSelection?
@@ -18,7 +18,8 @@ struct SidebarView: View {
         List(selection: $selection) {
             Label("すべての予算", systemImage: "chart.bar.xaxis").tag(BudgetSelection.all)
             if let ledger = store.ledger {
-                ForEach(ledger.periodGroups, id: \.path) { period in
+                // 名前の順に並ぶので、サマリーと同じく、新しいものを上にする
+                ForEach(ledger.periodGroups.reversed(), id: \.path) { period in
                     Section(isExpanded: isExpanded(period.path)) {
                         ForEach(period.budgets, id: \.path) { budget in
                             BudgetRow(
@@ -100,89 +101,59 @@ struct SidebarView: View {
     }
 }
 
-/// まとまりの名前と、中の予算の合計。畳んでいる間は、隠れている予算の数も出す
+/// まとまりの見出し。1 つの予算に見えないよう、輪や内訳は出さず、名前と合計だけを 1 行に置く。
+/// 畳んでいる間は、隠れている予算の数も出す
 private struct PeriodHeader: View {
     let period: PeriodGroup
     let isCollapsed: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 4) {
-                Text(period.displayName)
-                if isCollapsed { Text("\(period.budgets.count) 件").monospacedDigit() }
-                if period.needsAttention {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                        .help("残額がマイナスか不完全の予算があります")
-                        .accessibilityLabel("残額がマイナスか不完全の予算があります")
+            // 幅が狭ければ、合計を切らずに次の行へ送る
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    name
+                    Spacer(minLength: 8)
+                    total
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    name
+                    total
                 }
             }
-            if let total = period.total { PeriodTotalView(total: total, notes: period.totalNotes) }
-        }
-    }
-}
-
-private struct PeriodTotalView: View {
-    let total: Balance
-    let notes: [String]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            // 見出しは行より右まで広がるので、予算の行の輪と縦に揃える
-            BalanceFigures(label: "残りの合計", balance: total, font: .body, showsNotDeducted: false)
-                .padding(.trailing, 14)
             // 見出しの中の文字は 1 行に切られるので、断りごとに分け、幅が狭ければ折り返す
-            ForEach(notes, id: \.self) { note in
+            ForEach(period.total == nil ? [] : period.totalNotes, id: \.self) { note in
                 Text(note).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(.orange)
             }
         }
-        .font(.caption)
-        .padding(.bottom, 4)
+        // 見出しは行より右まで広がるので、予算の行の右端に揃える
+        .padding(.trailing, 14).padding(.bottom, 2)
         .accessibilityElement(children: .combine)
     }
-}
 
-/// 残りと内訳を左に、使った割合の輪を右に置く。予算の行とまとまりの見出しで、同じ配置にする
-private struct BalanceFigures: View {
-    let label: String
-    let balance: Balance
-    /// 残りの金額の大きさ
-    let font: Font
-    let showsNotDeducted: Bool
-
-    var body: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(label).foregroundStyle(.secondary)
-                    // 桁が多くて輪に当たるときは、切らずに縮める
-                    Text(balance.remaining.yenText)
-                        .font(font.weight(.semibold)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .foregroundStyle(balance.remaining < 0 ? .red : .primary)
-                }
-                Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 1) {
-                    row("予算", balance.budget)
-                    row("引いた額", balance.deducted)
-                    if showsNotDeducted, balance.notDeducted > 0 { row("引いていない", balance.notDeducted) }
-                }
-                .foregroundStyle(.secondary)
+    private var name: some View {
+        HStack(spacing: 4) {
+            Text(period.displayName).font(.subheadline.weight(.semibold))
+            if isCollapsed { Text("\(period.budgets.count) 件").font(.caption).monospacedDigit() }
+            if period.needsAttention {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.orange)
+                    .help("残額がマイナスか不完全の予算があります")
+                    .accessibilityLabel("残額がマイナスか不完全の予算があります")
             }
-            Spacer(minLength: 0)
-            UsageRing(balance: balance)
         }
-        .font(.caption)
+        .fixedSize()
     }
 
-    private func row(_ label: String, _ yen: Int) -> some View {
-        GridRow {
-            Text(label)
-            Text(yen.yenText).monospacedDigit().gridColumnAlignment(.trailing)
+    @ViewBuilder private var total: some View {
+        if let text = period.totalText {
+            Text(text).font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
         }
     }
 }
 
+/// 1 つの予算。左端の輪が、見出しではなく予算であることの目印になる
 private struct BudgetRow: View {
     let budget: Budget
     let balance: Balance?
@@ -194,42 +165,68 @@ private struct BudgetRow: View {
     private var groups: [[BudgetCommand]] { BudgetCommand.groups(for: budget) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(budget.name).lineLimit(2)
-                Spacer(minLength: 0)
-                if !groups.isEmpty {
-                    Menu {
-                        BudgetMenu(groups: groups, perform: perform)
-                    } label: {
-                        Label("予算の操作", systemImage: "ellipsis").labelStyle(.iconOnly)
-                    }
-                    .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
-                    .help("予算の操作")
-                    // 場所は空けておく。出入りで名前の折り返しが変わると、行の高さが動く
-                    .opacity(isSelected || isHovering || isChoosingStages ? 1 : 0)
-                    .popover(isPresented: $isChoosingStages, arrowEdge: .trailing) {
-                        StageRulesView(budget: budget)
-                    }
+        HStack(spacing: 10) {
+            UsageRing(balance: balance)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(budget.name).lineLimit(2)
+                    Spacer(minLength: 0)
+                    if !groups.isEmpty { menu }
                 }
-            }
-            if let balance {
-                BalanceFigures(label: "残り", balance: balance, font: .title3, showsNotDeducted: true)
-                if let note = balance.incompleteNote {
-                    // 左の一覧の中の Label は、アイコンの分だけ字下げされて左端が揃わない
-                    HStack(spacing: 4) {
-                        Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                        Text(note).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .font(.caption).foregroundStyle(.orange)
-                }
-            } else {
-                Text("金額が無いので、残額は計算しません").font(.caption).foregroundStyle(.secondary)
+                BudgetRowFigures(balance: balance)
             }
         }
         .padding(.vertical, 4)
         .contentShape(.rect)
         .onHover { isHovering = $0 }
         .contextMenu { BudgetMenu(groups: groups, perform: perform) }
+    }
+
+    private var menu: some View {
+        Menu {
+            BudgetMenu(groups: groups, perform: perform)
+        } label: {
+            Label("予算の操作", systemImage: "ellipsis").labelStyle(.iconOnly)
+        }
+        .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
+        .help("予算の操作")
+        // 場所は空けておく。出入りで名前の折り返しが変わると、行の高さが動く
+        .opacity(isSelected || isHovering || isChoosingStages ? 1 : 0)
+        .popover(isPresented: $isChoosingStages, arrowEdge: .trailing) {
+            StageRulesView(budget: budget)
+        }
+    }
+}
+
+/// 残りと、予算のうちどれだけ引いたか。内訳は、予算を選ぶと `BudgetHeader` に出る
+private struct BudgetRowFigures: View {
+    let balance: Balance?
+    /// 選ばれている行では背景がアクセント色になり、赤やオレンジの文字が読めない
+    @Environment(\.backgroundProminence) private var prominence
+
+    private func color(_ color: Color) -> Color { prominence == .increased ? .primary : color }
+
+    var body: some View {
+        if let balance {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text("残り").font(.caption).foregroundStyle(.secondary)
+                // 桁が多いときは、切らずに縮める
+                Text(balance.remaining.yenText).font(.title3.weight(.semibold)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .foregroundStyle(balance.remaining < 0 ? color(.red) : .primary)
+            }
+            Text(balance.usageText).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+            if let note = balance.incompleteNote {
+                // 左の一覧の中の Label は、アイコンの分だけ字下げされて左端が揃わない
+                HStack(spacing: 4) {
+                    Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
+                    Text(note).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.caption).foregroundStyle(color(.orange))
+            }
+        } else {
+            Text("金額が無いので、残額は計算しません").font(.caption).foregroundStyle(.secondary)
+        }
     }
 }

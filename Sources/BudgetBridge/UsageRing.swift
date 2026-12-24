@@ -1,7 +1,7 @@
 import BudgetBridgeCore
 import SwiftUI
 
-/// 予算のうち引いた割合を、輪の塗りと % で表す。割合の出せない予算では何も出さない
+/// 予算のうち引いた割合を、輪の塗りで表す。割合の出せない予算では、塗らない輪を出す
 ///
 /// 色の意味は `BudgetBar` と同じで、`ChartStyle` にまとめてある。
 struct UsageRing: View {
@@ -17,32 +17,30 @@ struct UsageRing: View {
         }
     }
 
-    let balance: Balance
-    /// 選ばれている行では背景がアクセント色になるので、輪と % を、ほかの文字と同じ色にする
+    /// 金額が無ければ `nil`
+    let balance: Balance?
+    /// 選ばれている行では背景がアクセント色になるので、輪を、ほかの文字と同じ色にする
     @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
-        if let ratio = balance.usedRatio, let percent = balance.usedPercent, let text = balance.usedText {
-            let arcs = Arcs(ratio: ratio)
-            let isSelected = prominence == .increased
-            let color = isSelected ? AnyShapeStyle(.primary) : ChartStyle.used
-            ZStack {
+        let isSelected = prominence == .increased
+        let color = isSelected ? AnyShapeStyle(.primary) : ChartStyle.used
+        ZStack {
+            if let ratio = balance?.usedRatio {
+                let arcs = Arcs(ratio: ratio)
                 // 左の一覧では重ねた色が混ざって濁るので、弧どうしを重ねない
                 arc(from: 0, to: arcs.over, ChartStyle.over)
                 arc(from: arcs.over, to: arcs.used, color)
                 arc(from: arcs.used, to: 1, color.opacity(ChartStyle.remainingOpacity))
-                Text(percent)
-                    .font(.system(size: 10, weight: .medium)).monospacedDigit()
-                    .foregroundStyle(ratio > 1 && !isSelected ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                    .padding(.horizontal, Self.lineWidth)
+            } else {
+                arc(from: 0, to: 1, .quaternary)
             }
-            .padding(Self.lineWidth / 2)
-            .frame(width: 38, height: 38)
-            .help(text)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(text)
         }
+        .padding(Self.lineWidth / 2)
+        .frame(width: 28, height: 28)
+        .help(balance?.breakdown ?? "")
+        // 割合は隣に文字で出している
+        .accessibilityHidden(true)
     }
 
     private static let lineWidth: CGFloat = 4

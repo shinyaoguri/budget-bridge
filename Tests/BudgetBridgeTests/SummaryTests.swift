@@ -163,14 +163,16 @@ import Testing
         #expect([arcs.used, arcs.over] == [used, over])
     }
 
-    @Test("0 円の予算では、輪の場所を取らない")
+    @Test("輪は予算の目印なので、金額が無くても 0 円でも、同じ場所を取る")
     func ringWithoutRatio() {
-        let size = { (balance: Balance) in
+        let size = { (balance: Balance?) in
             NSHostingController(rootView: UsageRing(balance: balance)).sizeThatFits(
                 in: CGSize(width: 100, height: 100))
         }
-        #expect(size(Self.balance(1000, 100)) == CGSize(width: 38, height: 38))
-        #expect(size(Self.balance(0, 100)) == .zero)
+        let expected = CGSize(width: 28, height: 28)
+        #expect(size(Self.balance(1000, 100)) == expected)
+        #expect(size(Self.balance(0, 100)) == expected)
+        #expect(size(nil) == expected)
     }
 
     @Test(

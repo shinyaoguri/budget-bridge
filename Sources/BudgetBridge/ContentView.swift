@@ -99,6 +99,9 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 UpdateBar()
                 if let ledger = store.ledger {
+                    if !store.isSearching, let budget = store.selectedBudget {
+                        BudgetHeader(balance: ledger.balance(of: budget))
+                    }
                     NoticeBar(ledger: ledger, scope: scope)
                     if !store.isSearching, let budget = store.selectedBudget {
                         LabelFilterBar(filter: $store.labelFilter, budgets: [budget])
@@ -143,7 +146,7 @@ struct ContentView: View {
                 }
             }
             .navigationTitle(title)
-            .navigationSubtitle(status)
+            .navigationSubtitle(subtitle)
         }
         // ツールバーに置くと、詳細を開いたときにそのボタンの場所を取り、ボタンを隠してしまう
         .searchable(text: $store.searchText, placement: .sidebar, prompt: "すべての予算から探す")
@@ -237,6 +240,12 @@ struct ContentView: View {
 
     private var title: String {
         store.isSearching ? "検索" : store.selectedBudget?.name ?? "すべての予算"
+    }
+
+    /// 年度の違う同じ名前の予算を見分けられるように、まとまりを添える
+    private var subtitle: String {
+        let period = store.isSearching ? nil : store.selectedBudget?.path.parent.name
+        return [period, status].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private var status: String {
