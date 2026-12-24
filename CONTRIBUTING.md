@@ -13,7 +13,7 @@
 
 ## 組み立てる
 
-macOS 26 以上と Xcode 26 以上が必要です。
+macOS 26 以上と Xcode 26 以上、Gmail の取り込みのテストに Node.js が必要です。
 
 ```bash
 ./scripts/check.sh       # 整形の検査・ビルド・テスト

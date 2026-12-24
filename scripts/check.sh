@@ -16,6 +16,9 @@ echo "== リリースした見本が変わっていないか"
 echo "== dSYM のテスト"
 ./scripts/tests/dsym_test.sh
 
+echo "== Gmail の取り込みのテスト"
+node --test "gmail-import/tests/*.test.mjs"
+
 echo "== ビルドとテスト"
 swift test
 
