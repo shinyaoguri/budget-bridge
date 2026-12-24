@@ -27,9 +27,9 @@ import Testing
 
     private func store() async throws -> LedgerStore {
         let defaults = TemporaryDefaults()
-        let store = LedgerStore(defaults: defaults)
+        let store = LedgerStore(root: root, defaults: defaults)
         store.undoManager = undoManager
-        await store.choose(root)
+        await store.refresh()
         store.budgetSelection = .budget(Self.budgetA)
         return store
     }

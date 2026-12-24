@@ -31,8 +31,9 @@ import Testing
             [.folder("科研費A_10万円", [.folder("20_発注済", [.folder("電球_500円")]), .folder("80_完了")])])
         let defaults = try #require(UserDefaults(suiteName: "BoardViewTests-\(UUID().uuidString)"))
         let store = LedgerStore(
-            defaults: defaults, scan: { _, _ in FolderScan(ledger: Ledger.read(root: root), urls: [:]) })
-        await store.choose(URL(filePath: "/ダミー/研究費"))
+            root: URL(filePath: "/ダミー/研究費"), defaults: defaults,
+            scan: { _, _ in FolderScan(ledger: Ledger.read(root: root), urls: [:]) })
+        await store.refresh()
         let board = Board(budget: try #require(store.ledger?.budgets.first))
         #expect(board.columns.count == 2)
         for column in board.columns.prefix(foldedCount) {

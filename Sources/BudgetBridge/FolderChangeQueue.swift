@@ -37,4 +37,9 @@ import Foundation
         last = Task { _ = await task.value }
         return task
     }
+
+    /// 並んでいるフォルダの変更が、すべて終わるまで待つ
+    func finishFolderChanges() async {
+        while pending > 0 { await last?.value }
+    }
 }

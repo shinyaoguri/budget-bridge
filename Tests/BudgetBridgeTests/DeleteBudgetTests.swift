@@ -31,16 +31,18 @@ import Testing
 
     deinit { try? FileManager.default.removeItem(at: base) }
 
-    private func store(trash: LedgerStore.Trash? = nil) async throws -> LedgerStore {
+    private func store(choosing chosen: URL? = nil, trash: LedgerStore.Trash? = nil) async throws
+        -> LedgerStore
+    {
         let defaults = TemporaryDefaults()
         let bin = bin
         let store = LedgerStore(
-            defaults: defaults,
+            root: chosen ?? root, defaults: defaults,
             trash: trash ?? {
                 try FileManager.default.moveItem(at: $0, to: bin.appending(path: $0.lastPathComponent))
             })
         store.undoManager = undoManager
-        await store.choose(root)
+        await store.refresh()
         return store
     }
 
@@ -138,8 +140,7 @@ import Testing
 
     @Test("ルート自身が予算なら、削除しない")
     func root() async throws {
-        let store = try await store()
-        await store.choose(root.appending(path: "2026年度/科研費A_10万円"))
+        let store = try await store(choosing: root.appending(path: "2026年度/科研費A_10万円"))
         #expect(await store.delete(try budget(FolderPath(), in: store)) == false)
         #expect(try contents(of: bin).isEmpty)
     }

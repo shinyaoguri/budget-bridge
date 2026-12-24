@@ -39,10 +39,10 @@ import Testing
     ) async throws -> LedgerStore {
         let defaults = TemporaryDefaults()
         let store = LedgerStore(
-            defaults: defaults, readMemo: readMemo,
+            root: root, defaults: defaults, readMemo: readMemo,
             trash: { try FileManager.default.removeItem(at: $0) })
         store.undoManager = undoManager
-        await store.choose(root)
+        await store.refresh()
         store.selectedCase = Self.bulb
         return store
     }
@@ -219,7 +219,7 @@ import Testing
         let store = try await store()
         var asked: [String] = []
         let delegate = AppDelegate()
-        delegate.store = store
+        delegate.store = { store }
         delegate.confirm = {
             asked.append($0)
             return discards
@@ -247,7 +247,7 @@ import Testing
         let store = try await store()
         store.updateEdit(try #require(store.edit).id) { $0.draft.title = "LED 電球" }
         let delegate = AppDelegate()
-        delegate.store = store
+        delegate.store = { store }
         delegate.confirm = { _ in false }
         #expect(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateCancel)
     }

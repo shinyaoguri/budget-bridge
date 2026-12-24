@@ -13,6 +13,7 @@ enum BudgetSelection: Hashable {
 }
 
 struct ContentView: View {
+    @Environment(OpenedRoot.self) private var opened
     @Environment(LedgerStore.self) private var store
     @Environment(SheetPresenter.self) private var sheets
     /// メニューから検索を頼まれた回数。増えたら検索欄へ移る
@@ -50,7 +51,7 @@ struct ContentView: View {
             guard case .success(let url) = result,
                 store.mayDiscardInput({ DiscardAlert.run(folderName: $0, discard: "入力を捨てて選び直す") })
             else { return }
-            Task { await store.choose(url) }
+            Task { await opened.choose(url) }
         }
         // フォルダを選んでいないときも報告できるよう、いちばん外側に付ける
         .sheet(item: $sheets.sheet, content: sheet)
@@ -69,10 +70,11 @@ struct ContentView: View {
             _ in
             Task { await store.refresh() }
         }
-        .task(id: store.root) { await store.followFolder { NSApp.isActive } }
-        .task {
+        .task { await refreshInBackground() }
+        // 続けて使う `store` が前のフォルダのもののままにならないよう、差し替わったら始め直す
+        .task(id: ObjectIdentifier(store)) { await store.followFolder { NSApp.isActive } }
+        .task(id: ObjectIdentifier(store)) {
             // 手元に取得していないフォルダの中の変更は知らされないので、前面にいる間は一定間隔でも読む
-            await refreshInBackground()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 if NSApp.isActive { await refreshInBackground() }

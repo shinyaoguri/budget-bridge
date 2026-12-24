@@ -40,8 +40,8 @@ import Testing
         searchMemo: @escaping LedgerStore.SearchMemo = { try FolderScanner.memo(in: $0, fetching: $1) }
     ) async throws -> LedgerStore {
         let defaults = TemporaryDefaults()
-        let store = LedgerStore(defaults: defaults, searchMemo: searchMemo)
-        await store.choose(root)
+        let store = LedgerStore(root: root, defaults: defaults, searchMemo: searchMemo)
+        await store.refresh()
         store.budgetSelection = .budget(Self.budget)
         return store
     }
@@ -145,14 +145,6 @@ import Testing
         store.searchText = "無い品物"
         #expect(!store.selectFirstResult())
         #expect(store.selectedCase == nil)
-    }
-
-    @Test("ルートを選び直すと、検索を終える")
-    func choosesRoot() async throws {
-        let store = try await store()
-        store.searchText = "工具"
-        await store.choose(root)
-        #expect(store.searchText.isEmpty)
     }
 
     @Test("検索中に案件を作ったら、検索を終えて見せる")
@@ -273,26 +265,5 @@ import Testing
         #expect(fetches.withLock { $0 } == 1)
         #expect(found(store).isEmpty)
         #expect(!store.search.isFetching)
-    }
-
-    @Test("メモを読んでいる間にルートを選び直したら、前のルートのメモを混ぜない")
-    func ignoresLateRead() async throws {
-        let gate = DispatchSemaphore(value: 0)
-        let isHeld = Mutex(false)
-        let store = try await store { _, _ in
-            isHeld.withLock { $0 = true }
-            gate.wait()
-            return .text("請求書番号: INV-0001")
-        }
-        store.searchText = "INV-0001"
-        let reading = Task { await store.readMemosForSearch() }
-        try await wait { isHeld.withLock { $0 } }
-        await store.choose(root)
-        store.searchText = "INV-0001"
-        gate.signal()
-        gate.signal()
-        await reading.value
-        #expect(found(store).isEmpty)
-        #expect(!store.search.hasReadMemos)
     }
 }

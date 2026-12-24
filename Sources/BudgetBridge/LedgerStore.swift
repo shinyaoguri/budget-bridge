@@ -3,7 +3,7 @@ import BudgetBridgeFiles
 import Foundation
 import Observation
 
-/// 読み取った結果と、読み直しの管理。
+/// 管理するフォルダ 1 つ分の、読み取った結果と操作。別のフォルダを選び直したら、`OpenedRoot` が作り直す
 @MainActor @Observable
 final class LedgerStore {
     typealias Scan = @Sendable (_ root: URL, _ fetching: Bool) throws -> FolderScan
@@ -13,7 +13,8 @@ final class LedgerStore {
     typealias Trash = @Sendable (_ folder: URL) throws -> Void
     typealias Watch = @Sendable (_ root: URL) -> AsyncStream<Void>
 
-    private(set) var root: URL?
+    /// まだ選んでいなければ `nil`
+    let root: URL?
     /// 一度も読めていなければ `nil`。読み直せなくなっても、前の結果を残す
     private(set) var ledger: Ledger?
     private(set) var urls: [FolderPath: URL] = [:]
@@ -47,7 +48,7 @@ final class LedgerStore {
     /// 左で選んだ範囲。改名をしても追い続ける
     private var shownBudget: BudgetSelection? = .all
     /// 選んでいるルートの、見た目の好み
-    private(set) var preferences: RootPreferences
+    let preferences: RootPreferences
     /// 作成・移動・改名を取り消すための記録先。ウィンドウが持つものを使う
     var undoManager: UndoManager? {
         get { undoHistory.manager }
@@ -58,11 +59,9 @@ final class LedgerStore {
     @ObservationIgnored private var isReadingLocal = false
     /// 手元の分を読んでいる間に、フォルダが変わったと知らされたか
     @ObservationIgnored private var changedWhileReading = false
-    /// ルートを選び直したら増やし、前のルートの読み取り結果を捨てる
-    @ObservationIgnored private var generation = 0
     /// 取得を待っている間に、手元の分を読み直した回数
     @ObservationIgnored private var localReads = 0
-    @ObservationIgnored private let queue = FolderChangeQueue()
+    @ObservationIgnored private let queue: FolderChangeQueue
     @ObservationIgnored private let undoHistory = UndoHistory()
     /// 変更した後、まだ画面に出していないもの
     @ObservationIgnored private var unshownChanges: [FolderChange] = []
@@ -72,7 +71,6 @@ final class LedgerStore {
     @ObservationIgnored private var memoReads: Set<URL> = []
     /// メモの保存を始めたか終えた回数。保存より前に始めた読み取りの結果を捨てるために使う
     @ObservationIgnored private var memoChanges = 0
-    @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let scan: Scan
     @ObservationIgnored private let moveFolder: MoveFolder
     @ObservationIgnored private let readMemoFile: ReadMemo
@@ -84,10 +82,8 @@ final class LedgerStore {
     @ObservationIgnored var valueReader: (edit: CaseEdit.ID, reader: DocumentValueReader<String>)?
     @ObservationIgnored private let watch: Watch
 
-    private static let rootKey = "rootPath"
-
     init(
-        defaults: UserDefaults = .standard,
+        root: URL?, defaults: UserDefaults, queue: FolderChangeQueue = FolderChangeQueue(),
         scan: @escaping Scan = { try FolderScanner.scan($0, fetching: $1) },
         moveFolder: @escaping MoveFolder = { try FolderWriter.move($0, to: $1) },
         readMemo: @escaping ReadMemo = { try FolderScanner.memo(in: $0) },
@@ -97,7 +93,9 @@ final class LedgerStore {
         suggest: @escaping DocumentImport.Suggest = DocumentImport.suggestTitle,
         watch: @escaping Watch = { FolderWatcher.changes(in: $0) }
     ) {
-        self.defaults = defaults
+        self.root = root
+        preferences = RootPreferences(root: root, defaults: defaults)
+        self.queue = queue
         self.scan = scan
         self.moveFolder = moveFolder
         readMemoFile = readMemo
@@ -106,41 +104,12 @@ final class LedgerStore {
         self.extract = extract
         self.suggest = suggest
         self.watch = watch
-        let root = defaults.string(forKey: Self.rootKey).map {
-            URL(filePath: $0, directoryHint: .isDirectory)
-        }
-        self.root = root
-        preferences = RootPreferences(root: root, defaults: defaults)
     }
 
-    func choose(_ url: URL) async {
-        defaults.set(url.path, forKey: Self.rootKey)
-        generation += 1
-        root = url
-        preferences = RootPreferences(root: url, defaults: defaults)
-        ledger = nil
-        urls = [:]
-        format = .unread
-        failure = nil
-        lastRead = nil
-        problem = nil
-        notice = nil
-        recentFailures = []
-        template = .loading
-        edit = nil
-        heldSelection = nil
-        // 検索も終わる
-        budgetSelection = .all
-        labelFilter = LabelFilter()
-        selection.clear()
-        identifiers = [:]
-        unshownChanges = []
-        createdCase = nil
+    /// 別のフォルダを開いた後の ⌘Z で、このフォルダを変えないようにする。終わっていない変更の分も、後から足さない
+    func forgetUndo() {
         undoHistory.removeAll()
-        isReadingLocal = false
-        changedWhileReading = false
-        isFetching = false
-        await refresh()
+        undoHistory.manager = nil
     }
 
     /// まとまりの中の予算を、渡した順に並べる。空なら名前の順に戻す
@@ -221,11 +190,9 @@ final class LedgerStore {
     func refresh() async {
         // 変更の途中は読まない。終わったら読み直す
         guard let root, !isReadingLocal, queue.pending == 0 else { return }
-        let current = generation
         let changesBefore = queue.requested
         isReadingLocal = true
         let local = await run(root, fetching: false)
-        guard current == generation else { return }
         isReadingLocal = false
         if changedWhileReading {
             changedWhileReading = false
@@ -256,7 +223,6 @@ final class LedgerStore {
         isFetching = true
         let startedAt = localReads
         let fetched = await run(root, fetching: true)
-        guard current == generation else { return }
         isFetching = false
         switch fetched {
         case .success(let found):
@@ -393,7 +359,6 @@ extension LedgerStore {
             let text = memo.textToSave,
             let folder = urls[edit.card.id]
         else { return }
-        let current = generation
         let task: Task<Result<Void, any Error>, Never>
         do {
             // 移動や改名の途中で保存しないよう、同じ順番待ちに並ぶ
@@ -425,7 +390,7 @@ extension LedgerStore {
             } else {
                 problem = error.localizedDescription
             }
-            if current == generation { recentFailures.remember(.init("メモの保存", error)) }
+            recentFailures.remember(.init("メモの保存", error))
         }
         // 新しくできたメモを、中の書類にも出す
         Task { await refresh() }
@@ -434,10 +399,8 @@ extension LedgerStore {
     /// 新しい案件に入れるひな形を読む
     func readTemplate() async {
         guard let root else { return }
-        let current = generation
         template = .loading
         let result = await onOwnThread { try FolderScanner.memoTemplate(in: root) }
-        guard current == generation else { return }
         template =
             switch result {
             case .success(let data?): .ready(data)
@@ -658,12 +621,9 @@ extension LedgerStore {
             problem = FolderWriteError.sourceMissing.message(for: .deleteBudget)
             return false
         }
-        let current = generation
         let (_, failures) = await finish([.deleteBudget(folder)])
         report(failures, of: 1)
         guard failures.isEmpty else { return false }
-        // 移している間に、別のフォルダを選び直していることがある
-        guard current == generation else { return true }
         // 残しておくと、削除を戻すつもりの ⌘Z で、その前の別の変更が戻る
         undoHistory.removeAll()
         if shownBudget?.budget?.isInside(budget.path) == true { budgetSelection = .all }
@@ -793,9 +753,8 @@ extension LedgerStore {
 
     /// 変更をまとめて行い、できた分を 1 回で取り消せるようにする
     func run(_ changes: [FolderChange]) async -> (done: [FolderChange], failures: [ChangeFailure]) {
-        let current = generation
         let (done, failures) = await finish(changes)
-        if !done.isEmpty, current == generation { registerUndo(of: done) }
+        if !done.isEmpty { registerUndo(of: done) }
         return (done, failures)
     }
 
@@ -853,7 +812,6 @@ extension LedgerStore {
 
     /// - Returns: 実際に行った変更か、できなかった理由を返すもの
     private func enqueue(_ change: FolderChange) -> Task<Result<FolderChange, ChangeFailure>, Never> {
-        let current = generation
         let moveFolder = moveFolder
         let trash = trash
         do {
@@ -862,7 +820,7 @@ extension LedgerStore {
             } finish: { [self] result in
                 // 取得を待って長く止まることがあるので、読み直しの終わりは待たない
                 defer { Task { await refresh() } }
-                return follow(result, of: change, isCurrent: current == generation)
+                return follow(result, of: change)
             }
         } catch {
             return Task { .failure(ChangeFailure(item: nil, reason: error.message)) }
@@ -870,25 +828,21 @@ extension LedgerStore {
     }
 
     /// 行った変更を、次の読み直しで画面に出すまで覚える
-    ///
-    /// - Parameter isCurrent: 待っている間に、別のルートを選んでいないか
     private func follow(
-        _ result: Result<FolderChange, any Error>, of change: FolderChange, isCurrent: Bool
+        _ result: Result<FolderChange, any Error>, of change: FolderChange
     ) -> Result<FolderChange, ChangeFailure> {
         switch result {
         case .success(let change):
-            if isCurrent {
-                unshownChanges.append(change)
-                if case .create(let creation) = change { createdCase = creation.folder.path }
-                if case .discardDocument(let addition) = change, let edit,
-                    edit.card.id == addition.item.path
-                {
-                    updateEdit(edit.id) { $0.forgetReading(addition.document.name) }
-                }
+            unshownChanges.append(change)
+            if case .create(let creation) = change { createdCase = creation.folder.path }
+            if case .discardDocument(let addition) = change, let edit,
+                edit.card.id == addition.item.path
+            {
+                updateEdit(edit.id) { $0.forgetReading(addition.document.name) }
             }
             return .success(change)
         case .failure(let error):
-            if isCurrent { recentFailures.remember(.init(change.operation.reportName, error)) }
+            recentFailures.remember(.init(change.operation.reportName, error))
             let reason =
                 (error as? FolderWriteError)?.message(for: change.operation) ?? error.localizedDescription
             return .failure(ChangeFailure(item: change.subject, reason: reason))

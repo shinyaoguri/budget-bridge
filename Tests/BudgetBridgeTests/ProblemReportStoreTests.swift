@@ -35,10 +35,10 @@ import Testing
     ) async throws -> LedgerStore {
         let defaults = TemporaryDefaults()
         let store = LedgerStore(
-            defaults: defaults, scan: scan, moveFolder: moveFolder, readMemo: readMemo,
+            root: root, defaults: defaults, scan: scan, moveFolder: moveFolder, readMemo: readMemo,
             trash: { try FileManager.default.removeItem(at: $0) })
         store.undoManager = undoManager
-        await store.choose(root)
+        await store.refresh()
         return store
     }
 
@@ -111,23 +111,15 @@ import Testing
         try expectNoSecrets(store)
     }
 
-    @Test("読み直しが繰り返し失敗しても 1 つにまとめ、フォルダを選び直したら忘れる")
+    @Test("読み直しが繰り返し失敗しても 1 つにまとめる")
     func read() async throws {
-        let isBroken = Mutex(true)
-        let store = try await store(scan: {
-            if isBroken.withLock({ $0 }) { throw Self.fault($0.path) }
-            return try FolderScanner.scan($0, fetching: $1)
-        })
+        let store = try await store(scan: { root, _ in throw Self.fault(root.path) })
         await store.refresh()
         await store.refresh()
         #expect(store.failure?.contains(Self.secret) == true)
         #expect(store.recentFailures.count == 1)
         #expect(store.recentFailures.first?.text.hasPrefix("フォルダの読み取り: その他") == true)
         try expectNoSecrets(store)
-
-        isBroken.withLock { $0 = false }
-        await store.choose(root)
-        #expect(store.recentFailures.isEmpty)
     }
 
     @Test("変更を始める前に断ったものは、不具合として残さない")

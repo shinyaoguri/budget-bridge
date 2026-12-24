@@ -38,9 +38,11 @@ enum OpenSheet: Identifiable {
     private(set) var filePicker: FilePicker?
     /// ゴミ箱へ移すかを確かめている予算。閉じるときは `nil` にする
     private(set) var budgetToDelete: Budget?
-    @ObservationIgnored private let store: LedgerStore
+    @ObservationIgnored private let currentStore: () -> LedgerStore
+    private var store: LedgerStore { currentStore() }
 
-    init(store: LedgerStore) { self.store = store }
+    /// - Parameter store: 今開いているもの。フォルダを選び直すと替わるので、使うたびに聞く
+    init(store: @escaping () -> LedgerStore) { currentStore = store }
 
     /// ほかに何も開いていないか。入力を捨てるかを確かめている間も、開いているとみなす
     var canOpen: Bool {

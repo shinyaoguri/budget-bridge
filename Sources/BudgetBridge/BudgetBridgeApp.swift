@@ -4,25 +4,26 @@ import SwiftUI
 @main
 struct BudgetBridgeApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
-    @State private var store: LedgerStore
+    @State private var opened: OpenedRoot
     @State private var updater: Updater
     @State private var sheets: SheetPresenter
     @State private var searchRequests = 0
 
     init() {
-        let store = LedgerStore()
-        _store = State(initialValue: store)
-        _sheets = State(initialValue: SheetPresenter(store: store))
+        let opened = OpenedRoot()
+        _opened = State(initialValue: opened)
+        _sheets = State(initialValue: SheetPresenter { opened.store })
         let updater = Updater()
         _updater = State(initialValue: updater)
-        delegate.store = store
+        delegate.store = { opened.store }
         updater.start()
     }
 
     var body: some Scene {
         Window("BudgetBridge", id: "main") {
             ContentView(searchRequests: searchRequests)
-                .environment(store)
+                .environment(opened)
+                .environment(opened.store)
                 .environment(sheets)
                 .environment(updater.update)
                 .frame(minWidth: 900, minHeight: 500)
@@ -54,12 +55,12 @@ struct BudgetBridgeApp: App {
             CommandGroup(after: .textEditing) {
                 Button("案件を探す") { searchRequests += 1 }
                     .keyboardShortcut("f")
-                    .disabled(store.ledger == nil || !sheets.canOpen)
+                    .disabled(opened.store.ledger == nil || !sheets.canOpen)
             }
             CommandGroup(before: .toolbar) {
-                Button("読み直す") { Task { await store.refresh() } }
+                Button("読み直す") { Task { await opened.store.refresh() } }
                     .keyboardShortcut("r")
-                    .disabled(store.root == nil)
+                    .disabled(opened.store.root == nil)
             }
             CommandGroup(after: .help) {
                 Button("不具合を報告…") { sheets.reportProblem() }

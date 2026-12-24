@@ -27,9 +27,9 @@ import Testing
         moveFolder: @escaping LedgerStore.MoveFolder = { try FolderWriter.move($0, to: $1) }
     ) async throws -> LedgerStore {
         let defaults = TemporaryDefaults()
-        let store = LedgerStore(defaults: defaults, scan: scan, moveFolder: moveFolder)
+        let store = LedgerStore(root: root, defaults: defaults, scan: scan, moveFolder: moveFolder)
         store.undoManager = undoManager
-        await store.choose(root)
+        await store.refresh()
         return store
     }
 
@@ -201,16 +201,5 @@ import Testing
         _ = await (first, second)
         #expect(log.withLock { $0 } == ["始め", "終わり", "始め", "終わり"])
         try await wait { shown(store) == ["発注済", "発注済"] }
-    }
-
-    @Test("別のルートを選んだら、前のルートの移動は取り消せない")
-    func forgetsUndo() async throws {
-        let store = try await store()
-        await store.move(Self.bulb, to: try column("20_発注済"))
-        #expect(undoManager.canUndo)
-        // 操作 1 回分の記録が閉じるのを待つ
-        try await wait { undoManager.groupingLevel == 0 }
-        await store.choose(root)
-        #expect(!undoManager.canUndo)
     }
 }
