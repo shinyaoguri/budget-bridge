@@ -244,6 +244,9 @@ extension BudgetSchedule {
             case .reversed: "終了が開始より前なので、期間が分かりません"
             }
         return [reason].compactMap(\.self) + impossible.map { "「\($0)」が、暦に無い日付になっています" }
+            + overlooked.map {
+                "「\(Memo.fileName)」の「\($0)」を日付として読んでいません。最初の空行より前に「終了: 2027-01-31」のような形で書いてください"
+            }
     }
 }
 

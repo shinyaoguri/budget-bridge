@@ -42,6 +42,8 @@ public struct BudgetSchedule: Hashable, Sendable {
     public let entries: [Entry]
     /// 日付の形をしているのに、暦に無い項目の名前
     public let impossible: [String]
+    /// 日付のつもりで書いてあるのに、書き方が違うので読まれていない行
+    public let overlooked: [String]
     public let problem: Problem?
     /// 期間。始まりか終わりが分からないか、決められなければ `nil`
     public let span: DateSpan?
@@ -64,6 +66,7 @@ public struct BudgetSchedule: Hashable, Sendable {
         if reader.problem == nil, let start, let end, end < start { reader.problem = .reversed }
         problem = reader.problem
         impossible = reader.impossible
+        overlooked = reader.overlooked
         entries = reader.entries
         self.end = problem == nil ? end : nil
         if problem == nil, let start, let end {
@@ -112,6 +115,7 @@ extension BudgetSchedule {
         var end: CalendarDate?
         var marks: [Entry] = []
         var impossible: [String] = []
+        var overlooked: [String] = []
         var problem: Problem?
 
         /// 同じ日なら、開始・ラベル付きの日付・終了の順にする
@@ -135,6 +139,34 @@ extension BudgetSchedule {
                 case .notDate: break
                 }
             }
+            overlooked = Self.overlooked(in: memo)
+        }
+
+        /// 読み方は緩めない。推測で読むと、違う日付を正しいものとして出してしまう
+        private static func overlooked(in memo: Memo) -> [String] {
+            // 項目として書いてあれば、期間はそれで決まる
+            let missing: [String] = [startName, endName].filter { name in
+                !memo.lines.contains {
+                    $0.name.map(NameText.canonical) == name && !$0.value.allSatisfy(\.isWhitespace)
+                }
+            }
+            func isMissingBound(_ line: String) -> Bool {
+                missing.contains { DateLike.isBound(line, named: $0) }
+            }
+            let items = memo.lines.filter { isMissingBound($0.content) || isMistypedMark($0) }.map(\.content)
+            let sentences = memo.body.split(whereSeparator: \.isNewline).map(String.init).filter(
+                isMissingBound)
+            var found: [String] = []
+            for line in (items + sentences).map({ $0.trimmingCharacters(in: .whitespaces) })
+            where !found.contains(line) { found.append(line) }
+            return found
+        }
+
+        /// ラベル付きの日付のつもりの行か。文章の中の日付は知らせないので、項目を書くところの行だけを渡す
+        private static func isMistypedMark(_ line: Memo.Line) -> Bool {
+            if let name = line.name { return !isBound(name) && DateLike.isMistyped(line.value) }
+            let words = line.value.split(whereSeparator: \.isWhitespace)
+            return words.count == 2 && DateLike.matches(String(words[1]))
         }
 
         /// 値が空なら、書いていないのと同じにする
@@ -152,6 +184,27 @@ extension BudgetSchedule {
             }
             return date
         }
+    }
+}
+
+/// 日付のつもりで書いたように見えるか。読むためではなく、読まれていないことを知らせるためだけに使う
+private enum DateLike {
+    static func matches(_ text: String) -> Bool { CalendarDate.read(text) != .notDate || isMistyped(text) }
+
+    /// `2026/12/18` `2026年12月18日` `12月18日`。`12-18` や `1/2` は、番号や比率と区別できないので入れない
+    static func isMistyped(_ text: String) -> Bool {
+        let text = NameText.canonical(text)
+        return text.wholeMatch(of: /[0-9]{4}[\/年][0-9]{1,2}[\/月][0-9]{1,2}日?/) != nil
+            || text.wholeMatch(of: /[0-9]{1,2}月[0-9]{1,2}日/) != nil
+    }
+
+    /// `終了 2027-01-31` `終了日: 2027-01-31` のように、項目の名前と日付だけの行か
+    static func isBound(_ line: String, named name: String) -> Bool {
+        let text = NameText.canonical(line).filter { !$0.isWhitespace }.drop { !$0.isLetter && !$0.isNumber }
+        guard text.hasPrefix(name) else { return false }
+        var rest = text.dropFirst(name.count)
+        if rest.first == "日" { rest.removeFirst() }
+        return matches(String(rest.drop { !$0.isLetter && !$0.isNumber }))
     }
 }
 

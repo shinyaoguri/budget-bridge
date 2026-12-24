@@ -135,6 +135,9 @@ public struct Memo: Hashable, Sendable {
 }
 
 extension Memo.Line {
+    /// 改行を除いた、書かれたままの行
+    var content: String { prefix + value }
+
     fileprivate init(_ content: String, ending: String) {
         self.ending = ending
         guard let colon = content.firstIndex(where: { $0 == ":" || $0 == "：" }) else {
