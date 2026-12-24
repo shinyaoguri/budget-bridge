@@ -35,7 +35,8 @@ struct SidebarView: View {
                         }
                     } header: {
                         PeriodHeader(
-                            period: period, isCollapsed: store.collapsedPeriods.contains(period.path)
+                            period: period,
+                            isCollapsed: store.preferences.collapsedPeriods.contains(period.path)
                         )
                         .contextMenu {
                             if let rename = PeriodRename(period.path) {
@@ -43,7 +44,7 @@ struct SidebarView: View {
                                     sheets.rename(rename)
                                 }
                             }
-                            if store.budgetOrder.isArranged(in: period.path) {
+                            if store.preferences.budgetOrder.isArranged(in: period.path) {
                                 Button("予算を名前の順に戻す", systemImage: "arrow.up.arrow.down") {
                                     store.arrange([], in: period.path)
                                 }
@@ -93,8 +94,8 @@ struct SidebarView: View {
 
     private func isExpanded(_ period: FolderPath) -> Binding<Bool> {
         Binding(
-            get: { !store.collapsedPeriods.contains(period) },
-            set: { store.setCollapsed(!$0, period: period) })
+            get: { !store.preferences.collapsedPeriods.contains(period) },
+            set: { store.preferences.setCollapsed(!$0, period: period) })
     }
 }
 

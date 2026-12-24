@@ -93,7 +93,7 @@ import Testing
         store.shift(path("C"), by: 1)
         store.shift(path("無い"), by: 1)
         #expect(!undoManager.canUndo)
-        #expect(!store.budgetOrder.isArranged(in: Self.period))
+        #expect(!store.preferences.budgetOrder.isArranged(in: Self.period))
         store.shift(path("A"), by: 1)
         #expect(names(store) == ["B", "A", "C"])
         store.shift(path("C"), by: -1)
@@ -104,7 +104,7 @@ import Testing
     func unchanged() async {
         let store = await store()
         arrange(store, "A", "B", "C")
-        #expect(!store.budgetOrder.isArranged(in: Self.period))
+        #expect(!store.preferences.budgetOrder.isArranged(in: Self.period))
         #expect(!undoManager.canUndo)
     }
 
@@ -120,7 +120,7 @@ import Testing
         grouped { arrange(store, "C", "A", "B") }
         grouped { store.arrange([], in: Self.period) }
         #expect(names(store) == ["A", "B", "C"])
-        #expect(!store.budgetOrder.isArranged(in: Self.period))
+        #expect(!store.preferences.budgetOrder.isArranged(in: Self.period))
         undoManager.undo()
         #expect(names(store) == ["C", "A", "B"])
         undoManager.undo()
@@ -128,7 +128,7 @@ import Testing
         #expect(!undoManager.canUndo)
         undoManager.redo()
         #expect(names(store) == ["C", "A", "B"])
-        #expect(LedgerStore(defaults: defaults).budgetOrder == store.budgetOrder)
+        #expect(LedgerStore(defaults: defaults).preferences.budgetOrder == store.preferences.budgetOrder)
 
         // 別のルートの並びを、⌘Z で変えない
         await store.choose(root)
@@ -153,7 +153,7 @@ import Testing
         try await store.save(period)
         try await wait { store.ledger?.budgets.first?.period == "R8" }
         #expect(names(store) == ["C", "A", "B"])
-        #expect(!store.budgetOrder.isArranged(in: Self.period))
-        #expect(LedgerStore(defaults: defaults).budgetOrder == store.budgetOrder)
+        #expect(!store.preferences.budgetOrder.isArranged(in: Self.period))
+        #expect(LedgerStore(defaults: defaults).preferences.budgetOrder == store.preferences.budgetOrder)
     }
 }

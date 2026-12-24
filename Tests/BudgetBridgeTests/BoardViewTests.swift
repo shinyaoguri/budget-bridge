@@ -35,7 +35,9 @@ import Testing
         await store.choose(URL(filePath: "/ダミー/研究費"))
         let board = Board(budget: try #require(store.ledger?.budgets.first))
         #expect(board.columns.count == 2)
-        for column in board.columns.prefix(foldedCount) { store.setFolded(true, column: column.id) }
+        for column in board.columns.prefix(foldedCount) {
+            store.preferences.setFolded(true, column: column.id)
+        }
 
         let view = BoardView(
             board: board, selectedCase: .constant(nil), create: { _ in }, importDocuments: { _, _ in }
