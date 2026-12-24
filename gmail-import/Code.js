@@ -24,17 +24,11 @@ const MAX_TRIES = 3;
 /** 1 回の実行は 6 分で打ち切られるので、その前に次の回へ回す */
 const TIME_LIMIT_MS = 4 * 60 * 1000;
 /** メールが無いときに、予算が増えていないかを見る間隔 */
-const SYNC_INTERVAL_MS = 60 * 60 * 1000;
+const SYNC_INTERVAL_MS = 15 * 60 * 1000;
 
 /** 何も変えずに、次の実行で行うことをログに出す */
 function preview() {
-  const inboxes = findInboxes(rootFolder());
-  if (inboxes.size === 0) console.log(`「${INBOX_STAGE}」の段階がある予算がありません`);
-  for (const { label, folders } of inboxes.values()) {
-    const state = existingLabel(label) ? '' : ' (ラベルを作ります)';
-    for (const folder of folders) console.log(`対応: ${label} → ${pathOf(folder)}${state}`);
-    if (folders.length > 1) console.log(`要確認: 「${label}」に当たる段階が 2 つ以上あるので、どれにも入れません`);
-  }
+  const inboxes = findInboxesWithLog();
   const queue = queuedThreads();
   if (queue.length === 0) console.log('ラベルの付いたメールはありません');
   for (const thread of queue) {
@@ -52,10 +46,26 @@ function preview() {
 
 /** ラベルを作り、5 分ごとの実行を始める。何度実行しても増えない */
 function setup() {
-  syncLabels(findInboxes(rootFolder()));
+  syncLabels(findInboxesWithLog());
   const isRunning = ScriptApp.getProjectTriggers().some((it) => it.getHandlerFunction() === 'importMail');
   if (!isRunning) ScriptApp.newTrigger('importMail').timeBased().everyMinutes(5).create();
   console.log('準備ができました。5 分ごとにメールを確かめます');
+}
+
+/** どこを調べて何が見つかったかをログに出す。`ROOT_FOLDER` の指し違いに気づけるように、フォルダの名前も出す */
+function findInboxesWithLog() {
+  const root = rootFolder();
+  console.log(`調べたフォルダ: ${root.getName()}`);
+  const inboxes = findInboxes(root);
+  if (inboxes.size === 0) {
+    console.warn(`「${INBOX_STAGE}」の段階がある予算がありません。フォルダが違うなら、ROOT_FOLDER を直してください`);
+  }
+  for (const { label, folders } of inboxes.values()) {
+    const state = existingLabel(label) ? '' : ' (ラベルを作ります)';
+    for (const folder of folders) console.log(`対応: ${label} → ${pathOf(folder)}${state}`);
+    if (folders.length > 1) console.warn(`要確認: 「${label}」に当たる段階が 2 つ以上あるので、どれにも入れません`);
+  }
+  return inboxes;
 }
 
 /** 定期的に実行される本体 */
@@ -71,7 +81,7 @@ function importMail() {
     const needsSync = startedAt - syncedAt >= SYNC_INTERVAL_MS;
     if (queue.length === 0 && !needsSync) return;
     const inboxes = findInboxes(rootFolder());
-    if (needsSync) syncLabels(inboxes);
+    syncLabels(inboxes);
     for (const thread of queue) {
       if (Date.now() - startedAt > TIME_LIMIT_MS) return;
       importThread(thread, inboxes);
@@ -155,7 +165,7 @@ function planFor(thread, inboxes) {
   return { stage: inbox.folders[0], messages };
 }
 
-/** 1 通を 1 つの案件にする。途中で止まっていれば続きから行い、済んでいれば何もしない */
+/** 1 通を 1 つの案件にする。途中で止まっていれば続きから行い、済んでいれば何もしない。ゴミ箱へ移されていれば作り直す */
 function importMessage(message, thread, stage) {
   const properties = PropertiesService.getScriptProperties();
   const key = 'message:' + message.getId();
@@ -165,10 +175,11 @@ function importMessage(message, thread, stage) {
   const knownId = properties.getProperty(key);
   if (knownId) {
     folder = DriveApp.getFolderById(knownId);
-    if (!folder.getName().startsWith(UNFINISHED_PREFIX)) return;
+    if (folder.isTrashed()) folder = null;
+    else if (!folder.getName().startsWith(UNFINISHED_PREFIX)) return;
   }
-  // ID を覚える前に止まったものと、作りかけのまま捨てられたものがありうる
-  if (!folder || folder.isTrashed()) {
+  if (!folder) {
+    // ID を覚える前に止まったものがありうる
     folder = firstKept(stage.getFoldersByName(unfinishedName)) || stage.createFolder(unfinishedName);
     properties.setProperty(key, folder.getId());
   }
@@ -319,7 +330,9 @@ function rootFolder() {
   // フォルダを開いたときの URL を貼っても、ID だけを書いてもよい
   const id = (value.match(/\/folders\/([\w-]+)/) || [])[1] || value.trim();
   if (!id) throw new Error('スクリプト プロパティ ROOT_FOLDER に、ルートのフォルダの URL を入れてください');
-  return DriveApp.getFolderById(id);
+  const root = DriveApp.getFolderById(id);
+  if (root.isTrashed()) throw new Error(`ROOT_FOLDER の「${root.getName()}」は、ゴミ箱にあります`);
+  return root;
 }
 
 function labelNamed(name) {
