@@ -12,8 +12,8 @@ import Testing
     private let bin: URL
     private let undoManager = UndoManager()
     private static let standardFolders: Set = [
-        "10_(検討中)", "20_(見積中)", "30_発注済", "40_受取済", "50_印刷済", "60_カード処理待", "70_事務提出済",
-        "80a_財務システム確認済", "80b_(見送り)",
+        "10_(未整理)", "20_(検討中)", "30_(見積中)", "40_発注済", "50_受取済", "60_印刷済", "70_カード処理待",
+        "80_事務提出済", "90a_財務システム確認済", "90b_(見送り)",
     ]
     private static let a = FolderPath(["2026年度", "科研費A_10万円"])
 
@@ -73,7 +73,7 @@ import Testing
         try await wait { budgets(store) == [Self.a] }
         #expect(try names("2026年度/科研費A_10万円") == Self.standardFolders)
         #expect(store.ledger?.reviews.isEmpty == true)
-        #expect(NewCase(in: try #require(store.ledger)).stage?.name == "10_(検討中)")
+        #expect(NewCase(in: try #require(store.ledger)).stage?.name == "10_(未整理)")
         #expect(undoManager.undoActionName == "予算の作成")
 
         undoManager.undo()
@@ -172,7 +172,7 @@ import Testing
         let store = try await store()
         _ = await store.create(try newBudget(store))
         try await wait { budgets(store) == [Self.a] }
-        let item = root.appending(path: "2026年度/科研費A_10万円/30_発注済/電球_500円")
+        let item = root.appending(path: "2026年度/科研費A_10万円/40_発注済/電球_500円")
         try FileManager.default.createDirectory(at: item, withIntermediateDirectories: false)
 
         undoManager.undo()

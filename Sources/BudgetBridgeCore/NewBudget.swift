@@ -13,11 +13,13 @@ public struct NewBudget: Identifiable, Sendable {
     /// 期間とラベル付きの日付。まねる予算のものは、前の年度の日付なので引き継がない
     public var schedule = ScheduleDraft()
 
+    /// 先頭の「未整理」は、何でもとりあえず入れておく場所。段階を決めない案件と、Gmail の添付が入る
     public static let standardStages = [
-        "検討中", "見積中", "発注済", "受取済", "印刷済", "カード処理待", "事務提出済", "財務システム確認済", "見送り",
+        "未整理", "検討中", "見積中", "発注済", "受取済", "印刷済", "カード処理待", "事務提出済", "財務システム確認済",
+        "見送り",
     ]
     /// 標準の段階のうち、まだ使っていないか、使わないと決めたもの
-    private static let standardIgnored: Set = ["検討中", "見積中", "見送り"]
+    private static let standardIgnored: Set = ["未整理", "検討中", "見積中", "見送り"]
     /// 標準の段階の終わり方。分けないと、確認済の次が見送りになる
     private static let standardBranches: [String: Character] = ["財務システム確認済": "a", "見送り": "b"]
 
