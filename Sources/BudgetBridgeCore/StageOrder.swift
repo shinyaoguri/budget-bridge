@@ -21,7 +21,9 @@ public struct StageOrder: Sendable {
             fork = [:]
         }
         for (_, sameNumber) in byNumber {
-            let steps = Dictionary(grouping: sameNumber.sorted { $0.name < $1.name }, by: \.branch)
+            let steps = Dictionary(
+                grouping: sameNumber.sorted { ($0.name, $0.deducts ? 0 : 1) < ($1.name, $1.deducts ? 0 : 1) },
+                by: \.branch)
             if let common = steps[nil] {
                 closeFork()
                 sections.append((false, [[common]]))

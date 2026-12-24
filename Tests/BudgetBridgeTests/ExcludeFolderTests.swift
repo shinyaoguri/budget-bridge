@@ -125,9 +125,10 @@ import Testing
             root: .folder(
                 "研究費",
                 [
-                    .folder("科研費A_10万円", [.folder("20_発注済", [.folder("工具_800")]), .folder("30_受取済")]),
+                    .folder(
+                        "科研費A_10万円", [.folder("20_発注済", [.folder("工具_800")]), .folder("30_(受取済")]),
                     .folder("写真"),
-                ]), rules: [FolderPath(["科研費A_10万円"]): BalanceRules(text: "見積中: 引かない")])
+                ]))
         ledger.unread = [FolderPath(["2025年度"])]
         return ledger
     }()
@@ -148,8 +149,8 @@ import Testing
         let actions = Dictionary(
             uniqueKeysWithValues: notices.reviews.map { ($0.path.name ?? "", $0.action) })
         #expect(actions["工具_800"] == .exclude)
-        // 設定に書かれた段階が無いことは、対象外にしても片付かない
-        #expect(actions["残額の計算.txt"] == .some(nil))
+        // 段階を対象外にすると、中の案件まで残額から外れる
+        #expect(actions["30_(受取済"] == .some(nil))
     }
 
     @Test("残額に数えていない案件も対象外にできる。まだ読めていない段階はできない")

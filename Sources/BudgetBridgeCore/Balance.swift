@@ -25,7 +25,7 @@ extension Budget {
 
     /// 残額から引く案件。金額を決めきれないものは含まない。残額と推移が食い違わないよう、ここだけで選ぶ
     var deductions: [Deduction] {
-        cases.filter { rules.deducts($0.stage) }.compactMap { item in
+        cases.filter(\.stage.deducts).compactMap { item in
             item.countableAmount.map { Deduction(date: item.name.date, yen: $0.yen) }
         }
     }
@@ -39,7 +39,7 @@ extension Ledger {
         var uncounted: [FolderPath] = []
 
         for item in budget.cases {
-            let deducts = budget.rules.deducts(item.stage)
+            let deducts = item.stage.deducts
             guard let amount = item.countableAmount else {
                 if deducts { uncounted.append(item.path) }
                 continue
@@ -61,7 +61,7 @@ extension Review.Reason {
     /// 数えられていない案件があるか、引く段階を決めきれないかもしれない
     var affectsBalance: Bool {
         switch self {
-        case .caseOutsideStage, .stageWithoutNumber, .singleStage, .looseDocument, .balanceRules: true
+        case .caseOutsideStage, .stageWithoutNumber, .singleStage, .looseDocument, .unclosedStageMark: true
         case .name, .duplicateName: false
         }
     }

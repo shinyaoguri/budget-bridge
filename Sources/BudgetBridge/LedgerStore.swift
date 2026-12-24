@@ -15,8 +15,6 @@ final class LedgerStore {
     /// 一度も読めていなければ `nil`。読み直せなくなっても、前の結果を残す
     private(set) var ledger: Ledger?
     private(set) var urls: [FolderPath: URL] = [:]
-    /// 最後に読めた `残額の計算.txt`。一度も読めていないものは無い
-    @ObservationIgnored private var rules: [FolderPath: BalanceRules] = [:]
     private(set) var isFetching = false
     /// ルートを読めないときの理由
     private(set) var failure: String?
@@ -110,7 +108,6 @@ final class LedgerStore {
         foldedColumns = savedFoldedColumns()
         ledger = nil
         urls = [:]
-        rules = [:]
         failure = nil
         lastRead = nil
         problem = nil
@@ -203,7 +200,7 @@ final class LedgerStore {
         localReads += 1
 
         if case .success(let found) = local {
-            let ledger = read(found)
+            let ledger = Ledger.read(root: found.root)
             // 前に見えていた場所が一瞬「未取得」に戻らないよう、取得を待てるときは待つ
             let known = Set(self.ledger?.unread ?? [])
             if self.ledger == nil || isFetching || !unshownChanges.isEmpty
@@ -211,8 +208,7 @@ final class LedgerStore {
             {
                 show(ledger, of: found)
             }
-            let lacksRules = ledger.budgets.contains { found.unreadRules.contains($0.path) }
-            if ledger.unread.isEmpty, !lacksRules { return }
+            if ledger.unread.isEmpty { return }
         }
         guard !isFetching else { return }
 
@@ -224,7 +220,7 @@ final class LedgerStore {
         switch fetched {
         case .success(let found):
             if localReads == startedAt, changesBefore == changes {
-                show(read(found), of: found)
+                show(Ledger.read(root: found.root), of: found)
             } else {
                 // 待っている間に新しい状態を読んでいるので、古い結果で上書きしない
                 await refresh()
@@ -232,17 +228,6 @@ final class LedgerStore {
         case .failure(let error):
             failure = error.localizedDescription
         }
-    }
-
-    private func read(_ scan: FolderScan) -> Ledger {
-        let rules = knownRules(in: scan)
-        return Ledger.read(
-            root: scan.root, rules: rules, unreadRules: scan.unreadRules.subtracting(rules.keys))
-    }
-
-    /// 読めないものは、前に読めた内容を使う
-    private func knownRules(in scan: FolderScan) -> [FolderPath: BalanceRules] {
-        scan.rules.merging(rules.filter { scan.unreadRules.contains($0.key) }) { found, _ in found }
     }
 
     private func show(_ ledger: Ledger, of scan: FolderScan) {
@@ -268,7 +253,6 @@ final class LedgerStore {
         identifiers = scan.identifiers
         if self.ledger != ledger { self.ledger = ledger }
         if urls != scan.urls { urls = scan.urls }
-        rules = knownRules(in: scan)
         // 別の案件に入力の途中なら、そのまま続けてもらう
         if let createdCase, edit?.hasUnsavedInput != true { open(createdCase) }
         createdCase = nil
@@ -481,7 +465,7 @@ struct FolderChange: Sendable {
         case discardBudget
         /// 管理の対象から外す・対象に戻す。名前の先頭の印だけを変える
         case exclude, include
-        /// 段階を残額から引くかどうかを決める。元と先は予算のフォルダにする
+        /// 段階を残額から引くかどうかを変える。元と先は予算のフォルダにする
         case setRule
         /// すでにある案件に書類を 1 つ足す。元と先は案件のフォルダにする
         case addDocument
@@ -531,11 +515,9 @@ struct FolderChange: Sendable {
     var memo: Data?
     /// 案件を作るときに入れる書類。足すときは 1 つだけ
     var documents: [SourceDocument] = []
-    /// 予算を作るときに、中に入れるフォルダと設定のファイル
-    var contents: [NewItem] = []
-    /// 残額から引くかどうかを決める段階
-    var rule: RuleChange?
-    /// 予算を変えるときに、順に行うこと
+    /// 予算を作るときに、中に入れるフォルダ
+    var contents: [NewFolder] = []
+    /// 予算か段階を変えるときに、順に行うこと
     var steps: [FolderStep] = []
     /// `steps` で名前が変わるフォルダ
     var stepRenames: [FolderRename] = []
@@ -543,7 +525,7 @@ struct FolderChange: Sendable {
     var reversed: FolderChange {
         FolderChange(
             operation: operation.reversed, source: destination, destination: source, from: to, to: from,
-            memo: memo, documents: documents, contents: contents, rule: rule?.reversed,
+            memo: memo, documents: documents, contents: contents,
             steps: steps.reversed().map(\.reversed), stepRenames: stepRenames.reversedRenames)
     }
 
@@ -601,12 +583,9 @@ extension LedgerStore {
             return nil
         }
         var path = plan.budget
-        var contents = plan.stages.map { NewItem.folder($0.name) }
-        if !plan.rules.text.isEmpty {
-            contents.append(.file(BalanceRules.fileName, Data(plan.rules.text.utf8)))
-        }
+        var contents = plan.stages.map { NewFolder($0.name) }
         if urls[path.parent] == nil {
-            contents = [.folder(path.name ?? "", contents)]
+            contents = [NewFolder(path.name ?? "", contents)]
             path = path.parent
         }
         let folder = FolderWriter.child(of: urls[path.parent] ?? root, named: path.name ?? "")
@@ -696,8 +675,6 @@ extension LedgerStore {
             }
             steps.append(.create(FolderWriter.child(of: parent, named: name)))
         }
-        if !plan.stageNames.isEmpty { steps.append(.renameStages(in: folder, plan.stageNames)) }
-        if !plan.rules.isEmpty { steps.append(.setRules(in: folder, plan.rules)) }
         return await run(
             FolderChange(
                 operation: .editBudget, source: folder,
@@ -777,28 +754,26 @@ extension LedgerStore {
                 from: item, to: new))
     }
 
-    /// 段階を、この予算の残額から引くかどうかを決める
+    /// 段階を、残額から引くかどうかを変える
     ///
     /// - Returns: 変えられたか。変えられなければ `problem` に理由が残る
     @discardableResult
-    func setDeducts(_ deducts: Bool, stage: String, in budget: Budget) async -> Bool {
-        // 書かれていない段階は引くので、引くなら行を残さない
-        await setRule(deducts ? nil : false, for: stage, in: budget)
-    }
-
-    /// 見つからない段階の行を消す
-    func removeRule(for stage: String, in budget: Budget) async { await setRule(nil, for: stage, in: budget) }
-
-    @discardableResult
-    private func setRule(_ new: Bool?, for stage: String, in budget: Budget) async -> Bool {
-        guard let folder = urls[budget.path] else {
+    func setDeducts(_ deducts: Bool, for rule: StageRule, in budget: Budget) async -> Bool {
+        let renames = rule.renames(deducting: deducts)
+        guard !renames.isEmpty else { return true }
+        let steps = renames.compactMap { rename in
+            urls[rename.from].map {
+                FolderStep.rename($0, to: FolderWriter.renamed($0, to: rename.to.name ?? ""))
+            }
+        }
+        guard let folder = urls[budget.path], steps.count == renames.count else {
             problem = FolderWriteError.sourceMissing.message(for: .setRule)
             return false
         }
         return await run(
             FolderChange(
                 operation: .setRule, source: folder, destination: folder, from: budget.path, to: budget.path,
-                rule: RuleChange(stage: stage, old: budget.rules[stage], new: new)))
+                steps: steps, stepRenames: renames))
     }
 
     /// 変更を行い、できたら取り消せるようにする。できなければ `problem` に理由を残す
@@ -884,7 +859,7 @@ extension LedgerStore {
             switch change.operation {
             case .move, .rename, .renamePeriod, .exclude, .include:
                 try moveFolder(change.source, change.destination)
-            case .editBudget:
+            case .editBudget, .setRule:
                 try FolderWriter.perform(change.steps, move: moveFolder, trash: trash)
             case .create:
                 change.documents = try FolderWriter.create(
@@ -897,9 +872,6 @@ extension LedgerStore {
             case .createBudget: try FolderWriter.create(change.destination, containing: change.contents)
             case .discardBudget:
                 try FolderWriter.discard(change.source, containing: change.contents, trash: trash)
-            case .setRule:
-                guard let rule = change.rule else { break }
-                try FolderWriter.setRule(rule.new, for: rule.stage, in: change.source)
             case .addDocument:
                 // 取り消せるように、実際に付けた名前と、元を片付けたかを覚える
                 change.documents = try change.documents.map {

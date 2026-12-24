@@ -12,7 +12,7 @@ import Testing
         .folder(
             name,
             [
-                .folder("10_検討中", considering.map { .folder($0) }),
+                .folder("10_(検討中)", considering.map { .folder($0) }),
                 .folder("20_発注済", ordered.map { .folder($0) }),
             ])
     }
@@ -57,8 +57,7 @@ import Testing
                 [
                     Self.budget(
                         "科研費A_1000円", ordered: ["2026-04-01_電球_100円"], considering: ["2026-06-01_机_200円"])
-                ]),
-            rules: [FolderPath(["科研費A_1000円"]): BalanceRules(text: "検討中: 引かない")])
+                ]))
         let group = try #require(ledger.periodGroups.first)
         #expect(Self.text(group.spending) == ["2026-4 100 100"])
         #expect(group.total?.deducted == 100)

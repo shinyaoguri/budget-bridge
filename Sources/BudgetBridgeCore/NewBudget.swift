@@ -10,8 +10,6 @@ public struct NewBudget: Identifiable, Sendable {
     public var amount = ""
     /// 並べた順に、アプリが番号を付ける。名前が空の行は作らない
     public var stages: [NewStage]
-    /// 段階の並びをまねた予算。標準の段階にしたなら `nil`
-    public let model: FolderPath?
 
     public static let standardStages = [
         "検討中", "見積中", "発注済", "受取済", "印刷済", "カード処理待", "事務提出済", "財務システム確認済", "見送り",
@@ -33,33 +31,14 @@ public struct NewBudget: Identifiable, Sendable {
         // 番号だけが違う同じ名前の段階は、新しい予算では 1 つにする
         var seen: Set<String> = []
         let copied = own.filter { seen.insert(Self.key(of: $0.name)).inserted }
-            .map { NewStage(name: $0.name, branch: $0.branch, origin: $0.name) }
-        let isUsable = copied.count >= 2
+            .map { NewStage(name: $0.name, branch: $0.branch, deducts: $0.deducts) }
         stages =
-            isUsable
+            copied.count >= 2
             ? copied
             : Self.standardStages.map {
-                NewStage(name: $0, branch: Self.standardBranches[$0], origin: $0)
+                NewStage(
+                    name: $0, branch: Self.standardBranches[$0], deducts: !Self.standardIgnored.contains($0))
             }
-        self.model = isUsable ? model?.path : nil
-    }
-
-    /// この段階を残額から引くか。
-    ///
-    /// 人が選ぶまでは、まねた予算の設定に合わせる。標準の段階なら、決まったものを引かない。
-    /// まねた予算を読み直すと変わるので、覚えずに毎回求める。
-    public func deducts(_ stage: NewStage, in ledger: Ledger) -> Bool {
-        if let deducts = stage.deducts { return deducts }
-        guard let origin = stage.origin else { return true }
-        guard let model else { return !Self.standardIgnored.contains(origin) }
-        return ledger.budgets.first { $0.path == model }?.rules[origin] != false
-    }
-
-    /// まねた予算の設定を読めていないので、引き継ぐものがあるか分からない
-    public func isMissingRules(in ledger: Ledger) -> Bool {
-        guard let model else { return false }
-        return !ledger.budgets.contains { $0.path == model }
-            || ledger.unread.contains(model.appending(BalanceRules.fileName))
     }
 
     /// 作るフォルダ
@@ -68,8 +47,6 @@ public struct NewBudget: Identifiable, Sendable {
         public let budget: FolderPath
         /// 予算の中に作る段階
         public let stages: [FolderNode]
-        /// `残額の計算.txt` の内容。書くことが無ければ空で、ファイルも作らない
-        public let rules: BalanceRules
     }
 
     /// 作るフォルダを決める。
@@ -92,13 +69,7 @@ public struct NewBudget: Identifiable, Sendable {
             throw .nameTaken(taken.path)
         }
 
-        var rules = BalanceRules()
-        for (stage, folderName) in zip(named, stages) where !deducts(stage, in: ledger) {
-            guard let name = Stage(folderName: folderName)?.name, rules.set(false, for: name) else {
-                throw .misread
-            }
-        }
-        let plan = Plan(budget: path, stages: stages.map { .folder($0) }, rules: rules)
+        let plan = Plan(budget: path, stages: stages.map { .folder($0) })
         var node = FolderNode.folder(folderName, plan.stages)
         if !period.isEmpty { node = .folder(period, [node]) }
         let reading = Ledger.read(root: .folder(rootName, [node]))
@@ -133,11 +104,20 @@ public struct NewBudget: Identifiable, Sendable {
         for name in names {
             guard seen.insert(Self.key(of: name)).inserted else { throw .repeatedStage(name) }
         }
+        try Self.checkMarks(in: stages)
         guard names.count >= 2 else { throw .tooFewStages }
-        guard let folderNames = Stage.folderNames(for: stages.map { ($0.trimmedName, $0.branch) }) else {
+        guard let folderNames = Stage.folderNames(for: stages.map { ($0.trimmedName, $0.branch, $0.deducts) })
+        else {
             throw .tooManyStages
         }
         return folderNames
+    }
+
+    /// 残額に入れない印と読まれる名前を断る。引くかどうかは、名前ではなく `deducts` で決める
+    static func checkMarks(in stages: [NewStage]) throws(BudgetProblem) {
+        for stage in stages where !Stage.isPlain(stage.normalizedName) {
+            throw .markedStageName(stage.trimmedName)
+        }
     }
 
     /// 同じ段階とみなす名前を見分ける。全角と半角、大文字と小文字は区別しない
@@ -159,22 +139,15 @@ public struct NewStage: Hashable, Sendable, Identifiable {
     public var name: String
     /// どの枝の段階か。`a`〜`z`。共通の段階なら `nil`
     public var branch: Character?
-    /// 残額から引くか。人が選んでいなければ `nil` で、`NewBudget` が決める
-    public var deducts: Bool?
-    /// まねた段階の名前。改名しても、引くかどうかの初期値を変えないために覚える
-    let origin: String?
+    /// 残額から引くか
+    public var deducts: Bool
     /// すでにあるフォルダ。これから作る段階なら `nil`
     public let folder: StageFolder?
 
-    /// 人が足す行
-    public init(name: String = "", branch: Character? = nil) {
-        self.init(name: name, branch: branch, origin: nil)
-    }
-
-    init(name: String, branch: Character?, origin: String?) {
+    public init(name: String = "", branch: Character? = nil, deducts: Bool = true) {
         self.name = name
         self.branch = branch
-        self.origin = origin
+        self.deducts = deducts
         folder = nil
     }
 
@@ -182,7 +155,7 @@ public struct NewStage: Hashable, Sendable, Identifiable {
     init(_ folder: StageFolder) {
         name = folder.stage.name
         branch = folder.stage.branch
-        origin = folder.stage.name
+        deducts = folder.stage.deducts
         self.folder = folder
     }
 
@@ -218,8 +191,6 @@ public enum BudgetProblem: Error, Hashable, Sendable {
     case changedElsewhere
     /// 互いに名前を入れ替えていて、どれからも変えられない
     case tangledNames
-    /// 残額から引く段階と引かない段階が、同じ名前になる
-    case mixedRules(String)
-    /// `残額の計算.txt` に書くと、別の意味に読まれる名前
-    case unwritableStage(String)
+    /// 名前の全体を囲むか、片方が欠けたかっこがあり、残額に入れない印と読まれる
+    case markedStageName(String)
 }

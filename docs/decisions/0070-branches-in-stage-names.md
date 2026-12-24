@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-24、[#70](https://github.com/shinyaoguri/budget-bridge/issues/70))
+採用 (2026-12-24、[#70](https://github.com/shinyaoguri/budget-bridge/issues/70))。残額の設定は、[0093](0093-keep-meaning-in-names.md) で段階の名前を囲むかっこになった
 
 ## 文脈
 

@@ -81,9 +81,7 @@ struct Notices {
                 return Row(path: $0.path, message: $0.reason.message, action: canExclude ? .exclude : nil)
             }
         unread = ledger.unread.filter { $0.isInside(scope) }
-            .map {
-                Row(path: $0, message: $0.name == BalanceRules.fileName ? Ledger.unreadRulesMessage : nil)
-            }
+            .map { Row(path: $0, message: nil) }
         others = ledger.others.filter { $0.isInside(scope) }
             .map { Row(path: $0, message: nil, action: .exclude) }
         excluded = ledger.excluded.filter { $0.isInside(scope) }

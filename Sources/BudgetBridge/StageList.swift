@@ -6,10 +6,6 @@ struct StageList: View {
     @Binding var stages: [NewStage]
     /// フォーム全体を送る
     let scroller: ScrollViewProxy
-    /// 残額から引くか。人が選んでいなければ、まねた予算などから決まる
-    let deducts: (NewStage) -> Bool
-    /// 残額から引くかを人が選んだときの処理。無ければ、その行だけに入れる
-    var setDeducts: ((Bool, NewStage) -> Void)?
     /// 中に案件などがあって、消せない段階か
     var isFilled: (NewStage) -> Bool = { _ in false }
     /// 足したばかりで、すぐに名前を打てるようにする行
@@ -62,7 +58,7 @@ struct StageList: View {
                 .disabled(isFilled)
                 .help(isFilled ? "案件などが入っているので消せません" : "この段階を消す")
                 .accessibilityHint(isFilled ? "案件などが入っているので消せません" : "")
-            Toggle("\(name)を残額から引く", isOn: isDeducted(stage)).labelsHidden().toggleStyle(.checkbox)
+            Toggle("\(name)を残額から引く", isOn: stage.deducts).labelsHidden().toggleStyle(.checkbox)
                 .help("この段階の案件を、残額から引く")
         }
         .listRowBackground(stage.wrappedValue.branch.map { BranchMark.color(of: $0).opacity(0.12) })
@@ -75,18 +71,6 @@ struct StageList: View {
         // ドラッグできないときの並べ替え
         .accessibilityAction(named: "上へ") { shift(stage.wrappedValue, by: -1) }
         .accessibilityAction(named: "下へ") { shift(stage.wrappedValue, by: 1) }
-    }
-
-    private func isDeducted(_ stage: Binding<NewStage>) -> Binding<Bool> {
-        Binding {
-            deducts(stage.wrappedValue)
-        } set: {
-            if let setDeducts {
-                setDeducts($0, stage.wrappedValue)
-            } else {
-                stage.wrappedValue.deducts = $0
-            }
-        }
     }
 
     private func remove(_ stage: NewStage) { stages.removeAll { $0.id == stage.id } }

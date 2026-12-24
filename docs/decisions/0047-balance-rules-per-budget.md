@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-24、[#47](https://github.com/shinyaoguri/budget-bridge/issues/47))。番号を既定として残す決定は、[0065](0065-stage-number-is-only-order.md) が置き換えた。予算のフォルダのテキストに、段階の名前で書くことは変わらない
+採用 (2026-12-24、[#47](https://github.com/shinyaoguri/budget-bridge/issues/47))。番号を既定として残す決定は、[0065](0065-stage-number-is-only-order.md) が置き換えた。予算のフォルダのテキストに書く決定も、[0093](0093-keep-meaning-in-names.md) が置き換え、段階の名前を囲むかっこで表す。予算ごとに人が選ぶことは変わらない
 
 ## 文脈
 

@@ -11,7 +11,8 @@ extension Review.Reason {
         case .stageWithoutNumber: "段階らしいフォルダですが、2 桁の番号で始まっていません"
         case .singleStage: "段階が 1 つしかなく、段階の並びか決められません"
         case .looseDocument: "書類が、案件のフォルダに入っていません"
-        case .balanceRules(let problems): problems.map(\.message).joined(separator: "。")
+        case .unclosedStageMark:
+            "かっこの片方が欠けています。残額に入れないなら名前の全体を囲み、入れるなら外してください。今は残額から引いています"
         }
     }
 }
@@ -36,28 +37,15 @@ extension Review.Reason {
     var allowsExclusion: Bool {
         switch self {
         case .name, .caseOutsideStage, .stageWithoutNumber, .singleStage: true
-        case .duplicateName, .looseDocument, .balanceRules: false
-        }
-    }
-}
-
-extension BalanceRules.Problem {
-    var message: String {
-        switch self {
-        case .missingStage(let name): "段階「\(name)」が見つかりません。名前が変わったのかもしれません"
-        case .unclear(let name): "段階「\(name)」を引くか引かないか、読み取れません"
+        case .duplicateName, .looseDocument, .unclosedStageMark: false
         }
     }
 }
 
 extension Ledger {
-    static let unreadRulesMessage = "読めていないので、すべての段階を引いて計算しています"
-
     /// 残額に数えられなかった理由
     func uncountedReason(at path: FolderPath) -> String {
-        if unread.contains(path) {
-            return path.name == BalanceRules.fileName ? Self.unreadRulesMessage : "まだ中を読めていません (未取得)"
-        }
+        if unread.contains(path) { return "まだ中を読めていません (未取得)" }
         let reasons = reviews.filter { $0.path == path }.map(\.reason.message)
         return reasons.isEmpty ? "円の金額がありません" : reasons.joined(separator: "。")
     }
@@ -162,7 +150,7 @@ extension FolderWriteError {
             case .editBudget: "予算を変えませんでした"
             case .renamePeriod: "まとまりの名前を変えませんでした"
             }
-        if [.editBudget, .renamePeriod].contains(operation) {
+        if [.editBudget, .renamePeriod, .setRule].contains(operation) {
             switch self {
             case .nameTaken: return "同じ名前のフォルダがあるので、\(kept)"
             case .sourceMissing, .destinationMissing:
@@ -170,9 +158,6 @@ extension FolderWriteError {
             case .notEmpty: return "消そうとした段階の中にファイルなどがあるので、\(kept)"
             default: break
             }
-        }
-        if operation == .setRule, self == .sourceMissing {
-            return "予算のフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
         }
         if [.exclude, .include].contains(operation) {
             switch self {
@@ -313,10 +298,8 @@ extension BudgetProblem {
         case .stageNotEmpty(let name): "段階「\(name)」には案件などが入っているので、消せません"
         case .changedElsewhere: "この画面を開いた後に、フォルダがほかで変わりました。閉じて、開き直してください"
         case .tangledNames: "段階の名前を互いに入れ替えることはできません。1 つずつ別の名前に変えてください"
-        case .mixedRules(let name):
-            "残額から引く段階と引かない段階が、同じ「\(name)」になります。先に、残額から引くかどうかをそろえてください"
-        case .unwritableStage(let name):
-            "段階「\(name)」の名前は、「\(BalanceRules.fileName)」に書くと別の意味に読まれます"
+        case .markedStageName(let name):
+            "段階「\(name)」のかっこは、残額に入れない印と読まれます。名前からかっこを外し、「残額から引く」のチェックで選んでください"
         }
     }
 }

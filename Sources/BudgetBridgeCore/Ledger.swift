@@ -22,8 +22,6 @@ public struct Budget: Hashable, Sendable {
     /// 見つけた段階。案件の無いものと、流れごとの同じ段階も含む
     public var stages: [StageFolder] = []
     public var cases: [Case] = []
-    /// 残額に入れない段階。決めていなければ空
-    public var rules = BalanceRules()
 
     /// 予算を置いているまとまり。省略されていれば `nil`
     public var period: String? { path.parent.name }
@@ -66,8 +64,8 @@ public struct Review: Hashable, Sendable {
         case singleStage
         /// 段階の直下に書類がそのまま置かれている
         case looseDocument
-        /// `残額の計算.txt` のとおりに計算できない
-        case balanceRules([BalanceRules.Problem])
+        /// 残額に入れない印のかっこの、片方が欠けた段階
+        case unclosedStageMark
     }
 
     public let path: FolderPath

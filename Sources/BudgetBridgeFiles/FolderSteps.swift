@@ -1,25 +1,19 @@
 import BudgetBridgeCore
 import Foundation
 
-/// いくつかのフォルダとファイルにまたがる変更の、1 つ分。どれも逆向きに行える
+/// いくつかのフォルダにまたがる変更の、1 つ分。どれも逆向きに行える
 public enum FolderStep: Hashable, Sendable {
     case rename(URL, to: URL)
     /// 空のフォルダを作る
     case create(URL)
     /// 空のフォルダをゴミ箱へ移す。中に何かあれば失敗する
     case discard(URL)
-    /// 予算のフォルダの `残額の計算.txt` の、段階の名前を合わせる
-    case renameStages(in: URL, [StageRename])
-    /// 予算のフォルダの `残額の計算.txt` の、残額から引くかどうかを変える
-    case setRules(in: URL, [RuleChange])
 
     public var reversed: FolderStep {
         switch self {
         case .rename(let source, let destination): .rename(destination, to: source)
         case .create(let folder): .discard(folder)
         case .discard(let folder): .create(folder)
-        case .setRules(let budget, let changes): .setRules(in: budget, changes.reversed().map(\.reversed))
-        case .renameStages(let budget, let names): .renameStages(in: budget, names.map(\.reversed))
         }
     }
 }
@@ -59,20 +53,6 @@ extension FolderWriter {
         case .rename(let source, let destination): try move(source, destination)
         case .create(let folder): try create(folder)
         case .discard(let folder): try discard(folder, containing: [], trash: trash)
-        case .setRules(let budget, let changes):
-            let file = budget.appending(component: BalanceRules.fileName, directoryHint: .notDirectory)
-            try updateText(at: file) { text throws(FolderWriteError) in
-                var rules = BalanceRules(text: text)
-                if let name = rules.apply(changes) { throw unwritable(stage: name) }
-                return rules.text
-            }
-        case .renameStages(let budget, let names):
-            let file = budget.appending(component: BalanceRules.fileName, directoryHint: .notDirectory)
-            try updateText(at: file) { text throws(FolderWriteError) in
-                var rules = BalanceRules(text: text)
-                if let name = rules.rename(names) { throw unwritable(stage: name) }
-                return rules.text
-            }
         }
     }
 }

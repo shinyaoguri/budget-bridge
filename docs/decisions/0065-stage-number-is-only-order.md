@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-24、[#65](https://github.com/shinyaoguri/budget-bridge/issues/65))。[0047](0047-balance-rules-per-budget.md) のうち、番号を既定として残す決定を置き換える
+採用 (2026-12-24、[#65](https://github.com/shinyaoguri/budget-bridge/issues/65))。[0047](0047-balance-rules-per-budget.md) のうち、番号を既定として残す決定を置き換える。引かない段階を `残額の計算.txt` に書く決定は、[0093](0093-keep-meaning-in-names.md) が置き換えた。番号が並び順だけを決めることは変わらない
 
 ## 文脈
 

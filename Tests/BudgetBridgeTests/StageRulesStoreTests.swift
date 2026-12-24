@@ -1,0 +1,106 @@
+import BudgetBridgeCore
+import BudgetBridgeFiles
+import Foundation
+import Testing
+
+@testable import BudgetBridge
+
+/// 一時的に作った本物のフォルダで、残額から引く段階を変える操作を試す
+@MainActor @Suite final class StageRulesStoreTests {
+    private let root: URL
+    private let undoManager = UndoManager()
+    private static let budgetPath = FolderPath(["科研費A_10万円"])
+
+    init() throws {
+        root = FileManager.default.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
+        for path in ["10_検討中/机_3000円", "20_発注済/電球_500円", "80_完了", "出張/20_発注済/宿_70円", "出張/80_精算済"] {
+            try FileManager.default.createDirectory(
+                at: root.appending(path: "科研費A_10万円/\(path)"), withIntermediateDirectories: true)
+        }
+    }
+
+    deinit { try? FileManager.default.removeItem(at: root) }
+
+    private func store(
+        moveFolder: @escaping LedgerStore.MoveFolder = { try FolderWriter.move($0, to: $1) }
+    ) async throws -> LedgerStore {
+        let defaults = try #require(UserDefaults(suiteName: "StageRulesStoreTests-\(UUID().uuidString)"))
+        let store = LedgerStore(defaults: defaults, moveFolder: moveFolder)
+        store.undoManager = undoManager
+        await store.choose(root)
+        return store
+    }
+
+    private func setDeducts(_ deducts: Bool, _ stage: String, _ store: LedgerStore) async throws -> Bool {
+        let budget = try #require(store.ledger?.budgets.first)
+        let rule = try #require(budget.stageRules.first { $0.label == stage })
+        return await store.setDeducts(deducts, for: rule, in: budget)
+    }
+
+    private func remaining(_ store: LedgerStore) -> Int? {
+        store.ledger.flatMap { $0.balance(of: $0.budgets[0])?.remaining }
+    }
+
+    private func names(_ path: String = "") throws -> Set<String> {
+        Set(
+            try FileManager.default.contentsOfDirectory(
+                atPath: root.appending(path: "科研費A_10万円/\(path)").path
+            ).map(\.precomposedStringWithCanonicalMapping))
+    }
+
+    private func wait(until condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(30)
+        while !condition() {
+            try #require(ContinuousClock.now < deadline)
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    @Test("流れをまたいで段階の名前を変え、⌘Z 1 回で戻り、やり直せる。選んでいる案件も追う")
+    func changeAndUndo() async throws {
+        let store = try await store()
+        #expect(remaining(store) == 96_430)
+        store.selectedCase = FolderPath(Self.budgetPath.components + ["20_発注済", "電球_500円"])
+        #expect(try await setDeducts(false, "発注済", store))
+        try await wait { remaining(store) == 97_000 }
+        #expect(try names() == ["10_検討中", "20_(発注済)", "80_完了", "出張"])
+        #expect(try names("出張") == ["20_(発注済)", "80_精算済"])
+        #expect(store.selectedCase == FolderPath(Self.budgetPath.components + ["20_(発注済)", "電球_500円"]))
+        undoManager.undo()
+        try await wait { remaining(store) == 96_430 }
+        #expect(try names("出張") == ["20_発注済", "80_精算済"])
+        #expect(store.selectedCase == FolderPath(Self.budgetPath.components + ["20_発注済", "電球_500円"]))
+        undoManager.redo()
+        try await wait { remaining(store) == 97_000 }
+        #expect(try await setDeducts(true, "発注済", store))
+        try await wait { remaining(store) == 96_430 }
+        #expect(try names() == ["10_検討中", "20_発注済", "80_完了", "出張"])
+    }
+
+    @Test("片方の流れを変えられなければ、もう片方も元に戻して理由を出す")
+    func rollback() async throws {
+        let store = try await store { source, destination in
+            guard !destination.path.contains("出張/20_(") else { throw FolderWriteError.notPermitted }
+            try FolderWriter.move(source, to: destination)
+        }
+        #expect(try await !setDeducts(false, "発注済", store))
+        #expect(store.problem == FolderWriteError.notPermitted.message(for: .setRule))
+        #expect(try names() == ["10_検討中", "20_発注済", "80_完了", "出張"])
+        #expect(!undoManager.canUndo)
+    }
+
+    @Test("同じ名前のフォルダがすでにあるか、フォルダが無くなっていれば、変えずに理由を出す")
+    func failure() async throws {
+        let store = try await store()
+        let taken = root.appending(path: "科研費A_10万円/10_(検討中)")
+        try FileManager.default.createDirectory(at: taken, withIntermediateDirectories: false)
+        #expect(try await !setDeducts(false, "検討中", store))
+        #expect(store.problem == FolderWriteError.nameTaken.message(for: .setRule))
+        #expect(try names("10_検討中") == ["机_3000円"])
+        store.problem = nil
+        try FileManager.default.removeItem(at: root.appending(path: "科研費A_10万円/80_完了"))
+        #expect(try await !setDeducts(false, "完了", store))
+        #expect(store.problem?.contains("残額から引く段階を変えませんでした") == true)
+        #expect(!undoManager.canUndo)
+    }
+}

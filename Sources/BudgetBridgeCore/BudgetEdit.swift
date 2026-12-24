@@ -35,29 +35,6 @@ public struct BudgetEdit: Identifiable, Sendable {
         }
     }
 
-    /// この段階を残額から引くか。
-    ///
-    /// 人が選ぶまでは、今の設定のままにする。新しい段階と、行の無い段階は、入力した名前の行に合わせる。
-    /// ただし、すでにある段階は、ほかの段階のための行を引き継がない。改名しただけで残額が変わってしまう。
-    public func deducts(_ stage: NewStage) -> Bool {
-        if let deducts = stage.deducts ?? stage.origin.flatMap({ original.rules[$0] }) { return deducts }
-        let name = stage.normalizedName
-        if stage.folder != nil, original.stages.contains(where: { $0.stage.name == name }) { return true }
-        return original.rules[name] ?? true
-    }
-
-    /// 残額から引くかどうかを決める。設定は名前で書くので、流れが違っても、同じ名前の段階は一緒に変わる
-    public mutating func setDeducts(_ deducts: Bool, for stage: NewStage) {
-        for flow in flows.indices {
-            for index in flows[flow].stages.indices {
-                let other = flows[flow].stages[index]
-                // 名前の無い行どうしは、同じ段階ではない
-                let isSame = !stage.normalizedName.isEmpty && other.normalizedName == stage.normalizedName
-                if isSame || other.id == stage.id { flows[flow].stages[index].deducts = deducts }
-            }
-        }
-    }
-
     /// 消してよい段階か。中に案件などがあれば消せない
     ///
     /// ここで分かるのは、読み取ったものだけ。ほかのファイルがあるかは、消す直前に確かめる。
@@ -69,7 +46,7 @@ public struct BudgetEdit: Identifiable, Sendable {
         return !known.contains { $0.isInside(path) }
     }
 
-    /// 変えるフォルダと、一緒に直すファイルの内容
+    /// 変えるフォルダ
     public struct Plan: Hashable, Sendable {
         /// 変えた後の予算の位置
         public let budget: FolderPath
@@ -79,13 +56,8 @@ public struct BudgetEdit: Identifiable, Sendable {
         public let renames: [FolderRename]
         /// 新しく作る段階。段階の改名の後、予算の改名の前に行う
         public let created: [FolderPath]
-        /// 段階の名前の対応。名前が変わらない段階も含む。どれも変わらなければ空
-        public let stageNames: [StageRename]
-        /// 名前を合わせた後の、残額から引くかどうかの変更
-        public let rules: [RuleChange]
-
         public var isEmpty: Bool {
-            removed.isEmpty && renames.isEmpty && created.isEmpty && rules.isEmpty
+            removed.isEmpty && renames.isEmpty && created.isEmpty
         }
     }
 
@@ -134,16 +106,7 @@ public struct BudgetEdit: Identifiable, Sendable {
                 throw stages.count < 2 ? .tooFewStages : .misread
             }
         }
-        let names = stages.compactMap { row, new in
-            row.folder.map { StageRename(from: $0.stage.name, to: new.stage.name) }
-        }
-        let stageNames = names.contains { $0.from != $0.to } ? names : []
-        return Plan(
-            budget: budget, removed: removed.map(\.path), renames: renames, created: created,
-            stageNames: stageNames,
-            rules: try ruleChanges(
-                from: current.rules, renaming: stageNames, stages: stages.map { ($0.new.stage.name, $0.row) },
-                removed: removed.map(\.stage.name)))
+        return Plan(budget: budget, removed: removed.map(\.path), renames: renames, created: created)
     }
 
     /// 並べた順の、変えた後の段階のフォルダ。予算の名前は変える前のままにする。
@@ -154,22 +117,25 @@ public struct BudgetEdit: Identifiable, Sendable {
         let rows = flow.stages.filter { $0.folder != nil || !$0.trimmedName.isEmpty }
         guard rows.allSatisfy({ !$0.trimmedName.isEmpty }) else { throw .missingStageName }
         try checkRepeats(in: rows)
+        try NewBudget.checkMarks(in: rows)
         let folders = rows.compactMap(\.folder)
         let order = original.stages(inFlow: flow.name).filter(folders.contains)
         var numbered: [String]?
         if folders != order
             || rows.contains(where: { $0.folder == nil || $0.branch != $0.folder?.stage.branch })
         {
-            numbered = Stage.folderNames(for: rows.map { ($0.trimmedName, $0.branch) })
+            numbered = Stage.folderNames(for: rows.map { ($0.trimmedName, $0.branch, $0.deducts) })
             if numbered == nil { throw .tooManyStages }
         }
         var result: [(row: NewStage, new: StageFolder)] = []
         for (index, row) in rows.enumerated() {
             let folderName =
-                numbered?[index] ?? row.folder?.stage.folderName(renamedTo: row.trimmedName) ?? ""
+                numbered?[index] ?? row.folder?.stage.folderName(
+                    renamedTo: row.trimmedName, deducts: row.deducts)
+                ?? ""
             try NewBudget.check(folderName)
             guard let stage = Stage(folderName: folderName), stage.branch == row.branch,
-                stage.name == row.normalizedName
+                stage.name == row.normalizedName, stage.deducts == row.deducts
             else { throw .misread }
             // 番号も名前も変わらなければ、書き方が標準と違っていてもそのまま残す
             if let folder = row.folder, folder.stage == stage {
@@ -200,41 +166,12 @@ public struct BudgetEdit: Identifiable, Sendable {
         let byKey = Dictionary(grouping: rows) { NewBudget.key(of: $0.trimmedName) }
         for row in rows {
             let same = byKey[NewBudget.key(of: row.trimmedName)] ?? []
-            let isKept = same.allSatisfy { $0.folder != nil } && Set(same.map(\.origin)).count == 1
+            let isKept =
+                same.allSatisfy { $0.folder != nil } && Set(same.map(\.folder?.stage.name)).count == 1
             guard same.count == 1 || isKept else { throw .repeatedStage(row.trimmedName) }
         }
     }
 
-    /// 画面に出したとおりに、残額から引くかどうかを決める行。変わらない段階は含まない
-    private func ruleChanges(
-        from rules: BalanceRules, renaming names: [StageRename], stages: [(name: String, row: NewStage)],
-        removed: [String]
-    ) throws(BudgetProblem) -> [RuleChange] {
-        var wanted: [String: Bool] = [:]
-        for (name, row) in stages {
-            let deducts = deducts(row)
-            // 決めごとは名前で書くので、違う流れの段階を同じ名前にすると、片方の決めごとが変わる
-            guard wanted[name] ?? deducts == deducts else { throw .mixedRules(name) }
-            wanted[name] = deducts
-        }
-        var rules = rules
-        if let name = rules.rename(names) { throw .unwritableStage(name) }
-        var changes: [RuleChange] = []
-        var seen: Set<String> = []
-        for (name, _) in stages where seen.insert(name).inserted {
-            guard let deducts = wanted[name], deducts != (rules[name] ?? true) else { continue }
-            // 書かれていない段階は引くので、引くなら行を残さない
-            changes.append(RuleChange(stage: name, old: rules[name], new: deducts ? nil : false))
-        }
-        // 消した段階の行が残ると、見つからない段階として残額が不完全になる
-        for name in removed where rules[name] != nil && seen.insert(name).inserted {
-            changes.append(RuleChange(stage: name, old: rules[name], new: nil))
-        }
-        // 項目が一度も無くならない順にする。無くなると、後の文章が項目と読まれることがある
-        changes = changes.filter { $0.new != nil } + changes.filter { $0.new == nil }
-        if let name = rules.apply(changes) { throw .unwritableStage(name) }
-        return changes
-    }
 }
 
 /// まとまりの名前を変えるときの入力
