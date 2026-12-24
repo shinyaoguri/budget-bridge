@@ -9,6 +9,10 @@ struct SidebarView: View {
     /// 書類を入れた新しい案件を、この予算に作る
     let importDocuments: ([URL], FolderPath) -> Void
     let editFolder: (FolderEdit) -> Void
+    /// 残額から引く段階を選んでいる予算
+    @State private var stageRulesBudget: FolderPath?
+    /// ゴミ箱へ移すかを確かめている予算
+    @State private var budgetToDelete: Budget?
 
     var body: some View {
         List(selection: $selection) {
@@ -19,7 +23,9 @@ struct SidebarView: View {
                         ForEach(period.budgets, id: \.path) { budget in
                             BudgetRow(
                                 budget: budget, balance: ledger.balance(of: budget),
-                                editBudget: BudgetEdit(budget).map { edit in { editFolder(.budget(edit)) } }
+                                isSelected: selection == .budget(budget.path),
+                                isChoosingStages: isChoosingStages(of: budget),
+                                perform: { perform($0, on: budget) }
                             )
                             .dropTarget(cornerRadius: 6) {
                                 move($0, to: budget)
@@ -48,6 +54,38 @@ struct SidebarView: View {
                 .buttonStyle(.borderless).padding(12)
                 .disabled(store.ledger == nil)
         }
+        .alert(
+            deletionWarning?.title ?? "", isPresented: isConfirmingDeletion, presenting: budgetToDelete
+        ) { budget in
+            Button("ゴミ箱に入れる", role: .destructive) { Task { await store.delete(budget) } }
+            // 既定のボタンにすると、Esc で閉じられなくなる。このままでも Return では消えない
+            Button("キャンセル", role: .cancel) {}
+        } message: { _ in
+            Text(deletionWarning?.message ?? "")
+        }
+    }
+
+    private func perform(_ command: BudgetCommand, on budget: Budget) {
+        switch command {
+        case .edit:
+            if let edit = BudgetEdit(budget) { editFolder(.budget(edit)) }
+        case .stageRules: stageRulesBudget = budget.path
+        case .delete: budgetToDelete = budget
+        }
+    }
+
+    private var deletionWarning: BudgetDeletionWarning? {
+        budgetToDelete.map { BudgetDeletionWarning($0, in: store.ledger ?? Ledger()) }
+    }
+
+    private var isConfirmingDeletion: Binding<Bool> {
+        Binding(get: { budgetToDelete != nil }, set: { if !$0 { budgetToDelete = nil } })
+    }
+
+    private func isChoosingStages(of budget: Budget) -> Binding<Bool> {
+        Binding(
+            get: { stageRulesBudget == budget.path },
+            set: { stageRulesBudget = $0 ? budget.path : nil })
     }
 
     /// 段階はそのままで、予算だけを変える
@@ -148,22 +186,31 @@ private struct BalanceFigures: View {
 private struct BudgetRow: View {
     let budget: Budget
     let balance: Balance?
-    /// 変えられない予算なら `nil`
-    let editBudget: (() -> Void)?
-    @State private var isChoosingStages = false
+    let isSelected: Bool
+    @Binding var isChoosingStages: Bool
+    let perform: (BudgetCommand) -> Void
+    @State private var isHovering = false
+
+    private var groups: [[BudgetCommand]] { BudgetCommand.groups(for: budget) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline) {
                 Text(budget.name).lineLimit(2)
                 Spacer(minLength: 0)
-                if balance != nil {
-                    Button("残額から引く段階…", systemImage: "checklist") { isChoosingStages = true }
-                        .labelStyle(.iconOnly).buttonStyle(.borderless)
-                        .help("残額から引く段階を選びます")
-                        .popover(isPresented: $isChoosingStages, arrowEdge: .trailing) {
-                            StageRulesView(budget: budget)
-                        }
+                if !groups.isEmpty {
+                    Menu {
+                        BudgetMenu(groups: groups, perform: perform)
+                    } label: {
+                        Label("予算の操作", systemImage: "ellipsis").labelStyle(.iconOnly)
+                    }
+                    .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
+                    .help("予算の操作")
+                    // 場所は空けておく。出入りで名前の折り返しが変わると、行の高さが動く
+                    .opacity(isSelected || isHovering || isChoosingStages ? 1 : 0)
+                    .popover(isPresented: $isChoosingStages, arrowEdge: .trailing) {
+                        StageRulesView(budget: budget)
+                    }
                 }
             }
             if let balance {
@@ -181,11 +228,8 @@ private struct BudgetRow: View {
             }
         }
         .padding(.vertical, 4)
-        .contextMenu {
-            if let editBudget { Button("予算を編集…", systemImage: "pencil", action: editBudget) }
-            if balance != nil {
-                Button("残額から引く段階…", systemImage: "checklist") { isChoosingStages = true }
-            }
-        }
+        .contentShape(.rect)
+        .onHover { isHovering = $0 }
+        .contextMenu { BudgetMenu(groups: groups, perform: perform) }
     }
 }

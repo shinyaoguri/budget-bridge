@@ -12,6 +12,11 @@ public struct Ledger: Hashable, Sendable {
 
     /// 何も見つかっていない状態
     public init() {}
+
+    /// このフォルダの中にある案件の数。中に別の予算があれば、その案件も数える
+    public func caseCount(in folder: FolderPath) -> Int {
+        budgets.flatMap(\.cases).count { $0.path.isInside(folder) }
+    }
 }
 
 public struct Budget: Hashable, Sendable {

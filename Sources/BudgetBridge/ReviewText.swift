@@ -151,6 +151,26 @@ extension MoveProblem {
     }
 }
 
+/// 予算を削除する前の警告
+struct BudgetDeletionWarning {
+    let title: String
+    let message: String
+
+    init(_ budget: Budget, in ledger: Ledger) {
+        title = "「\(budget.name)」をゴミ箱に入れますか？"
+        let count = ledger.caseCount(in: budget.path)
+        let isPartlyUnread = ledger.unread.contains { $0.isInside(budget.path) }
+        var lines = [
+            count == 0
+                ? "予算のフォルダを、中に入っているものごとゴミ箱へ移します。"
+                : "予算のフォルダを、中の案件 \(count) 件と、書類やメモなどすべてと一緒に、ゴミ箱へ移します。"
+        ]
+        if isPartlyUnread { lines.append("まだ読めていないフォルダがあるので、ほかにも案件が入っているかもしれません。") }
+        lines.append("⌘Z では戻せません。戻すときは、Finder でゴミ箱から戻します。")
+        message = lines.joined(separator: "\n")
+    }
+}
+
 extension FolderWriteError {
     func message(for operation: FolderChange.Operation) -> String {
         let kept =
@@ -167,6 +187,7 @@ extension FolderWriteError {
             case .discardDocument: "取り消しませんでした"
             case .editBudget: "予算を変えませんでした"
             case .renamePeriod: "まとまりの名前を変えませんでした"
+            case .deleteBudget: "予算を削除しませんでした"
             }
         if [.editBudget, .renamePeriod, .setRule].contains(operation) {
             switch self {
@@ -193,6 +214,9 @@ extension FolderWriteError {
             case .notEmpty: return "作ったフォルダの中が、作ったときと違うので、\(kept)"
             default: break
             }
+        }
+        if operation == .deleteBudget, self == .sourceMissing {
+            return "予算のフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
         }
         if operation == .discardDocument {
             switch self {

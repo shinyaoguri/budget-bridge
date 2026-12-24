@@ -70,8 +70,10 @@ struct BudgetBridgeApp: App {
                     }
                 }
                 .disabled(store.ledger == nil || isShowingSheet || store.heldSelection != nil)
-                Button("予算を編集…") { folderEdit = selectedBudgetEdit.map(FolderEdit.budget) }
-                    .disabled(selectedBudgetEdit == nil || isShowingSheet || store.heldSelection != nil)
+                Button("予算の" + BudgetCommand.edit.title) {
+                    folderEdit = selectedBudgetEdit.map(FolderEdit.budget)
+                }
+                .disabled(selectedBudgetEdit == nil || isShowingSheet || store.heldSelection != nil)
                 Button("管理するフォルダを選ぶ…") { isChoosingRoot = true }
                     .keyboardShortcut("o")
             }

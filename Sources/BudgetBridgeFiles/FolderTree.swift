@@ -41,6 +41,13 @@ extension FolderWriter {
         try discard(folder, trash: trash) { try holds($0, exactly: children) }
     }
 
+    /// 中身ごとゴミ箱へ移す。人が中身を確かめて頼んだときだけ使う (docs/decisions/0107)
+    public static func discardWithContents(
+        _ folder: URL, trash: (URL) throws -> Void = moveToTrash
+    ) throws(FolderWriteError) {
+        try discard(folder, trash: trash) { _ in true }
+    }
+
     /// 書類を入れて作った案件を、中身が作ったときのままなら、書類を元の場所へ戻してゴミ箱へ移す
     public static func discard(
         _ folder: URL, memo: Data?, documents: [SourceDocument],
