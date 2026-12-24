@@ -83,12 +83,14 @@ public struct ScheduleDraft: Hashable, Sendable {
         row.line.flatMap { line in originalRows.first { $0.line == line } }
     }
 
-    /// 変わるもの。日付として読めない入力も、そのまま返す
+    /// 変わるもの。日付は書く形にそろえ、読めない入力はそのまま返す
     public var changes: [Change] {
         let bound = { (kind: BudgetSchedule.Entry.Kind, label: String, old: String, new: String) in
             old == new
                 ? nil
-                : Change(kind: kind, label: label, old: old.isEmpty ? nil : old, new: new.isEmpty ? nil : new)
+                : Change(
+                    kind: kind, label: label, old: old.isEmpty ? nil : old,
+                    new: new.isEmpty ? nil : Self.written(new))
         }
         let text = { (row: Row) in row.content.joined(separator: " ") }
         return [
@@ -98,7 +100,9 @@ public struct ScheduleDraft: Hashable, Sendable {
             + kept.compactMap { row in
                 let old = original(of: row)
                 guard old?.content != row.content else { return nil }
-                return Change(kind: .mark, label: row.label.trimmed, old: old.map(text), new: text(row))
+                return Change(
+                    kind: .mark, label: row.label.trimmed, old: old.map(text),
+                    new: "\(row.label.trimmed) \(Self.written(row.date.trimmed))")
             }
             + removed.map { Change(kind: .mark, label: $0.label, old: text($0), new: nil) }
     }
@@ -162,6 +166,9 @@ public struct ScheduleDraft: Hashable, Sendable {
         else { throw .unwritableDates }
         return memo.text
     }
+
+    /// 日付を、メモに書く形にそろえる
+    private static func written(_ text: String) -> String { date(text, or: nil)?.text ?? text }
 
     /// - Returns: 書く値。空なら消す
     private func newBound(_ name: String, _ text: String, original: String) throws(BudgetProblem) -> String {

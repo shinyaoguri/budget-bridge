@@ -20,7 +20,7 @@ struct ScheduleSection: View {
                     TextField("ラベル", text: $row.label, prompt: Text("例: 発注の締切"))
                         .labelsHidden().multilineTextAlignment(.leading).focused($focused, equals: row.id)
                     TextField("日付", text: $row.date, prompt: Text("2027-01-31"))
-                        .labelsHidden().monospacedDigit().frame(width: 110)
+                        .labelsHidden().multilineTextAlignment(.trailing).monospacedDigit().frame(width: 110)
                         .accessibilityLabel("\(row.label)の日付")
                     Button("\(row.label)を消す", systemImage: "minus.circle") {
                         draft.rows.removeAll { $0.id == row.id }
