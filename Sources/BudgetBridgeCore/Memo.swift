@@ -7,6 +7,8 @@ public struct Memo: Hashable, Sendable {
     public static let fileName = "メモ.txt"
     /// ルートに置くと、新しい案件のメモになる
     public static let templateFileName = "メモのひな形.txt"
+    /// 書類から読めた番号を入れる項目
+    public static let invoiceNumberName = "請求書番号"
 
     /// 最初の空行までの 1 行
     public struct Line: Hashable, Sendable {
@@ -84,6 +86,18 @@ public struct Memo: Hashable, Sendable {
         if lines.isEmpty { gap = "" }
         // 項目が無くなれば、残った行は文章になる
         self = Memo(text: text)
+    }
+
+    /// 名前の同じ、最初の項目の値を変える。無ければ項目を足す
+    public mutating func setValue(_ value: String, named name: String) {
+        if !lines.contains(where: { $0.name == name }) { addItem(named: name) }
+        guard let index = lines.firstIndex(where: { $0.name == name }) else { return }
+        setValue(value, at: index)
+    }
+
+    /// 請求書番号。項目が無ければ空
+    public var invoiceNumber: String {
+        lines.first { $0.name == Self.invoiceNumberName }?.value ?? ""
     }
 
     private var newline: String { TextLine.newline(for: text) }

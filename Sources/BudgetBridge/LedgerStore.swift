@@ -326,7 +326,7 @@ enum MemoTemplate: Equatable {
     /// 置いていない
     case none
     case ready(Data)
-    /// 読めないので、メモなしで作る
+    /// 読めないので、使わずに作る
     case failed
 }
 
@@ -598,7 +598,7 @@ extension LedgerStore {
     /// 案件のフォルダを作り、詳細を開く
     ///
     /// - Parameter documents: 入れる書類
-    /// - Returns: 作れたか。作れなければ `problem` に理由が残る。作れても、元の場所に残った書類があれば `problem` で知らせる
+    /// - Returns: 作れたか。作れなければ `problem` に理由が残る。作れても、元の場所に残った書類か、書けなかった請求書番号があれば `problem` で知らせる
     func create(_ new: NewCase, documents: [SourceDocument] = []) async -> Bool {
         guard let ledger else { return refuse() }
         let path: FolderPath
@@ -611,11 +611,17 @@ extension LedgerStore {
             return false
         }
         let folder = FolderWriter.child(of: stage, named: name)
-        let memo: Data? = if case .ready(let data) = template { data } else { nil }
-        return await run(
+        let found: Data? = if case .ready(let data) = template { data } else { nil }
+        let memo = new.memo(from: found)
+        let isDone = await run(
             FolderChange(
-                operation: .create, source: folder, destination: folder, from: path, to: path, memo: memo,
-                documents: documents))
+                operation: .create, source: folder, destination: folder, from: path, to: path,
+                memo: memo.data, documents: documents))
+        if isDone, memo.isMissingNumber {
+            let message = "「\(Memo.templateFileName)」が UTF-8 のテキストではないので、請求書番号をメモに書いていません"
+            problem = [problem, message].compactMap(\.self).joined(separator: "\n")
+        }
+        return isDone
     }
 
     /// 予算のフォルダを、段階ごと作る。まとまりのフォルダが無ければ、それも作る
