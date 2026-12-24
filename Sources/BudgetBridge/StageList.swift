@@ -8,8 +8,14 @@ struct StageList: View {
     let scroller: ScrollViewProxy
     /// 残額から引くか。人が選んでいなければ、まねた予算などから決まる
     let deducts: (NewStage) -> Bool
+    /// 残額から引くかを人が選んだときの処理。無ければ、その行だけに入れる
+    var setDeducts: ((Bool, NewStage) -> Void)?
+    /// 中に案件などがあって、消せない段階か
+    var isFilled: (NewStage) -> Bool = { _ in false }
     /// 足したばかりで、すぐに名前を打てるようにする行
     @State private var added: NewStage.ID?
+    /// 1 つの画面にリストが 2 つ以上あっても、自分のボタンへ送る
+    @State private var addButton = UUID()
 
     var body: some View {
         List {
@@ -29,27 +35,31 @@ struct StageList: View {
             added = stage.id
         }
         .buttonStyle(.borderless)
-        .id(Self.addButton)
+        .id(addButton)
         // 足した行の分だけ下がるので、続けて押せるように見せる
         .onChange(of: stages.count) { old, new in
-            if new > old { Task { scroller.scrollTo(Self.addButton) } }
+            if new > old { Task { scroller.scrollTo(addButton) } }
         }
     }
 
     private static let rowHeight: CGFloat = 24
-    private static let addButton = "addStage"
 
     private func row(_ stage: Binding<NewStage>) -> some View {
-        let name = stage.wrappedValue.name
+        // 名前を空にしても、どの段階を直しているかが分かるようにする
+        let original = stage.wrappedValue.folder?.stage.name
+        let name = stage.wrappedValue.name.isEmpty ? original ?? "" : stage.wrappedValue.name
+        let isFilled = isFilled(stage.wrappedValue)
         return HStack(spacing: 8) {
             Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
                 .help("ドラッグして並べ替える")
                 .accessibilityHidden(true)
-            StageNameField(name: stage.name, id: stage.wrappedValue.id, added: $added)
+            StageNameField(name: stage.name, id: stage.wrappedValue.id, original: original, added: $added)
             BranchMenu(name: name, branch: stage.branch, used: Set(stages.compactMap(\.branch)))
             Button("\(name)を消す", systemImage: "minus.circle") { remove(stage.wrappedValue) }
                 .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
-                .help("この段階を消す")
+                .disabled(isFilled)
+                .help(isFilled ? "案件などが入っているので消せません" : "この段階を消す")
+                .accessibilityHint(isFilled ? "案件などが入っているので消せません" : "")
             Toggle("\(name)を残額から引く", isOn: isDeducted(stage)).labelsHidden().toggleStyle(.checkbox)
                 .help("この段階の案件を、残額から引く")
         }
@@ -69,7 +79,11 @@ struct StageList: View {
         Binding {
             deducts(stage.wrappedValue)
         } set: {
-            stage.wrappedValue.deducts = $0
+            if let setDeducts {
+                setDeducts($0, stage.wrappedValue)
+            } else {
+                stage.wrappedValue.deducts = $0
+            }
         }
     }
 
@@ -80,6 +94,21 @@ struct StageList: View {
             stages.indices.contains(index + offset)
         else { return }
         stages.swapAt(index, index + offset)
+    }
+}
+
+/// `StageList` の上に置く、列の見出し
+struct StageListHeader: View {
+    let title: String
+
+    var body: some View {
+        HStack {
+            Text(title).font(.headline).foregroundStyle(.primary)
+            Spacer()
+            Text("枝").help("途中で手続きが分かれるときに選ぶ")
+            Text("残額から引く").padding(.leading, 8)
+        }
+        .font(.caption).foregroundStyle(.secondary)
     }
 }
 
@@ -115,18 +144,22 @@ private struct BranchMenu: View {
 private struct StageNameField: View {
     @Binding var name: String
     let id: NewStage.ID
+    /// すでにある段階の、今の名前
+    let original: String?
     @Binding var added: NewStage.ID?
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        TextField("段階の名前", text: $name, prompt: Text("段階の名前"))
-            .labelsHidden().textFieldStyle(.plain).multilineTextAlignment(.leading)
-            .focused($isFocused)
-            // リストの行は後から作られるので、足した側からは移せない
-            .task {
-                guard added == id else { return }
-                isFocused = true
-                added = nil
-            }
+        TextField(
+            original.map { "\($0)の名前" } ?? "段階の名前", text: $name, prompt: Text(original ?? "段階の名前")
+        )
+        .labelsHidden().textFieldStyle(.plain).multilineTextAlignment(.leading)
+        .focused($isFocused)
+        // リストの行は後から作られるので、足した側からは移せない
+        .task {
+            guard added == id else { return }
+            isFocused = true
+            added = nil
+        }
     }
 }

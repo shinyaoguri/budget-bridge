@@ -527,15 +527,6 @@ struct FolderChange: Sendable {
     var renames: [FolderRename] { steps.isEmpty ? [FolderRename(from: from, to: to)] : stepRenames }
 }
 
-/// 段階 1 つ分の決めごとの変更。`nil` は、行が無いこと
-struct RuleChange: Sendable {
-    let stage: String
-    let old: Bool?
-    let new: Bool?
-
-    var reversed: RuleChange { RuleChange(stage: stage, old: new, new: old) }
-}
-
 /// 取り消しの記録 1 つ分。まとめて行った変更は、1 回で取り消す
 @MainActor private final class UndoTarget {
     /// うまくいかなかったものは、後から外す
@@ -621,9 +612,7 @@ extension LedgerStore {
         guard let ledger else { return false }
         do {
             let plan = try plan(for: edit, in: ledger)
-            return await rename(
-                .editBudget, plan.renames, stageNames: plan.stageNames, from: edit.original.path,
-                to: plan.budget)
+            return await change(plan, of: edit.original.path)
         } catch {
             problem = error.message
             return false
@@ -635,44 +624,64 @@ extension LedgerStore {
     /// - Returns: 変えられたか、変えるところが無かったか。変えられなければ `problem` に理由が残る
     func save(_ period: PeriodRename) async -> Bool {
         guard let ledger else { return false }
-        do {
-            guard let rename = try plan(for: period, in: ledger) else { return true }
-            return await self.rename(.renamePeriod, [rename], from: rename.from, to: rename.to)
-        } catch {
+        let rename: FolderRename?
+        do { rename = try plan(for: period, in: ledger) } catch {
             problem = error.message
             return false
         }
+        guard let rename else { return true }
+        guard let root, let folder = urls[rename.from] else {
+            problem = FolderWriteError.sourceMissing.message(for: .renamePeriod)
+            return false
+        }
+        let destination = FolderWriter.renamed(folder, to: rename.to.name ?? "")
+        return await run(
+            FolderChange(
+                operation: .renamePeriod, source: folder, destination: destination, from: rename.from,
+                to: rename.to,
+                steps: [.renameExclusions(in: root, [rename]), .rename(folder, to: destination)],
+                stepRenames: [rename]))
     }
 
-    /// フォルダの名前と、名前や場所を書いてあるファイルを一緒に変える
-    ///
-    /// - Parameter renames: 行う順。`from` のフォルダは最後にする
-    private func rename(
-        _ operation: FolderChange.Operation, _ renames: [FolderRename], stageNames: [StageRename] = [],
-        from: FolderPath, to: FolderPath
-    ) async -> Bool {
-        guard !renames.isEmpty else { return true }
-        guard let root, let folder = urls[from] else {
-            problem = FolderWriteError.sourceMissing.message(for: operation)
+    /// 段階を先に変え、予算のフォルダは最後に変える
+    private func change(_ plan: BudgetEdit.Plan, of budget: FolderPath) async -> Bool {
+        guard !plan.isEmpty else { return true }
+        guard let root, let folder = urls[budget] else {
+            problem = FolderWriteError.sourceMissing.message(for: .editBudget)
             return false
         }
         var steps: [FolderStep] = []
-        var own: [FolderStep] = []
-        for rename in renames {
+        var last: [FolderStep] = []
+        for path in plan.removed {
+            guard let stage = urls[path] else {
+                problem = FolderWriteError.sourceMissing.message(for: .editBudget)
+                return false
+            }
+            steps.append(.discard(stage))
+        }
+        for rename in plan.renames {
             guard let source = urls[rename.from], let name = rename.to.name else {
-                problem = FolderWriteError.sourceMissing.message(for: operation)
+                problem = FolderWriteError.sourceMissing.message(for: .editBudget)
                 return false
             }
             let step = FolderStep.rename(source, to: FolderWriter.renamed(source, to: name))
-            if rename.from == from { own.append(step) } else { steps.append(step) }
+            if rename.from == budget { last.append(step) } else { steps.append(step) }
         }
-        if !stageNames.isEmpty { steps.append(.renameStages(in: folder, stageNames)) }
-        steps.append(.renameExclusions(in: root, renames))
+        for path in plan.created {
+            guard let parent = urls[path.parent], let name = path.name else {
+                problem = FolderWriteError.destinationMissing.message(for: .editBudget)
+                return false
+            }
+            steps.append(.create(FolderWriter.child(of: parent, named: name)))
+        }
+        if !plan.stageNames.isEmpty { steps.append(.renameStages(in: folder, plan.stageNames)) }
+        if !plan.rules.isEmpty { steps.append(.setRules(in: folder, plan.rules)) }
+        if !plan.renames.isEmpty { steps.append(.renameExclusions(in: root, plan.renames)) }
         return await run(
             FolderChange(
-                operation: operation, source: folder,
-                destination: FolderWriter.renamed(folder, to: to.name ?? ""), from: from, to: to,
-                steps: steps + own, stepRenames: renames))
+                operation: .editBudget, source: folder,
+                destination: FolderWriter.renamed(folder, to: plan.budget.name ?? ""), from: budget,
+                to: plan.budget, steps: steps + last, stepRenames: plan.renames))
     }
 
     /// 案件を、ある予算の、ある列の段階へ移す
@@ -834,7 +843,8 @@ extension LedgerStore {
             var change = change
             switch change.operation {
             case .move, .rename: try moveFolder(change.source, change.destination)
-            case .editBudget, .renamePeriod: try FolderWriter.perform(change.steps, move: moveFolder)
+            case .editBudget, .renamePeriod:
+                try FolderWriter.perform(change.steps, move: moveFolder, trash: trash)
             case .create:
                 try FolderWriter.create(
                     change.destination, memo: change.memo, documents: change.documents)

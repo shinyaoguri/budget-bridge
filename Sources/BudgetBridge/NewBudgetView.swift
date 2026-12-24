@@ -75,13 +75,7 @@ struct NewBudgetView: View {
                     new.deducts($0, in: store.ledger ?? Ledger())
                 }
             } header: {
-                HStack {
-                    Text("段階").font(.headline).foregroundStyle(.primary)
-                    Spacer()
-                    Text("枝").help("途中で手続きが分かれるときに選ぶ")
-                    Text("残額から引く").padding(.leading, 8)
-                }
-                .font(.caption).foregroundStyle(.secondary)
+                StageListHeader(title: "段階")
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     if new.stages.contains(where: { $0.branch != nil }) {

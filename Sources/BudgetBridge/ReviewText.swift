@@ -123,6 +123,7 @@ extension FolderWriteError {
             case .nameTaken: return "同じ名前のフォルダがあるので、\(kept)"
             case .sourceMissing, .destinationMissing:
                 return "変えるフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
+            case .notEmpty: return "消そうとした段階の中にファイルなどがあるので、\(kept)"
             default: break
             }
         }
@@ -236,6 +237,7 @@ extension BudgetProblem {
         case .misread: "このままでは、入力したとおりの予算として読まれません。まとまりや予算の名前から、金額や番号を外してください"
         case .missingStageName: "段階の名前を入力してください"
         case .missingPeriodName: "まとまりの名前を入力してください"
+        case .stageNotEmpty(let name): "段階「\(name)」には案件などが入っているので、消せません"
         case .changedElsewhere: "この画面を開いた後に、フォルダがほかで変わりました。閉じて、開き直してください"
         case .tangledNames: "段階の名前を互いに入れ替えることはできません。1 つずつ別の名前に変えてください"
         case .mixedRules(let name):

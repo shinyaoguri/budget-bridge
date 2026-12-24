@@ -93,6 +93,16 @@ public struct BalanceRules: Hashable, Sendable {
         return nil
     }
 
+    /// 順に変える
+    ///
+    /// - Returns: 書いても読み直せない名前。無ければ `nil`
+    public mutating func apply(_ changes: [RuleChange]) -> String? {
+        for change in changes {
+            guard set(change.new, for: change.stage) else { return change.stage }
+        }
+        return nil
+    }
+
     func problems(in stages: Set<String>) -> [Problem] {
         var seen: Set<String> = []
         return entries.compactMap { entry in
@@ -125,6 +135,21 @@ public struct BalanceRules: Hashable, Sendable {
     private static let introduction =
         "この予算の残額に入れない段階を、BudgetBridge に伝えるファイルです。書かれていない段階は、すべて残額から引きます。\n"
         + "いちばん上に、段階の名前、半角のコロン、「引かない」を 1 行に 1 つ書きます。空行の後は、自由に書けます。\n"
+}
+
+/// 段階 1 つ分の決めごとの変更。`nil` は、行が無いこと
+public struct RuleChange: Hashable, Sendable {
+    public let stage: String
+    public let old: Bool?
+    public let new: Bool?
+
+    public init(stage: String, old: Bool?, new: Bool?) {
+        self.stage = stage
+        self.old = old
+        self.new = new
+    }
+
+    public var reversed: RuleChange { RuleChange(stage: stage, old: new, new: old) }
 }
 
 /// 段階の名前が変わること
