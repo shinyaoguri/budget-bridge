@@ -130,4 +130,55 @@ import Testing
         }
         #expect(try snapshot() == before)
     }
+
+    private var memo: URL { budget.appending(path: "メモ.txt") }
+
+    private func memoSteps(from old: String?, to new: String) -> [FolderStep] {
+        [.writeMemo(in: budget, from: old, to: new)] + steps
+    }
+
+    @Test("メモも一緒に変え、逆の順に行うと元の中身に戻る。元が無ければ、ファイルも無くなる", arguments: [nil, "終了: 2027-01-31\r\n"])
+    func memo(old: String?) throws {
+        try old.map { try Data($0.utf8).write(to: memo) }
+        let before = try snapshot()
+        let steps = memoSteps(from: old, to: "終了: 2027-02-28\n")
+        try FolderWriter.perform(steps, trash: remove)
+        #expect(try snapshot()["基盤_20万円/メモ.txt"] == Data("終了: 2027-02-28\n".utf8))
+        try FolderWriter.perform(steps.reversed().map(\.reversed), trash: remove)
+        #expect(try snapshot() == before)
+    }
+
+    @Test("予算の改名に失敗したら、書いたメモも元に戻す", arguments: [nil, "終了: 2027-01-31\n"])
+    func memoRollback(old: String?) throws {
+        try old.map { try Data($0.utf8).write(to: memo) }
+        try FileManager.default.createDirectory(
+            at: root.appending(path: "基盤_20万円/資料"), withIntermediateDirectories: true)
+        let before = try snapshot()
+        #expect(throws: FolderWriteError.nameTaken) {
+            try FolderWriter.perform(self.memoSteps(from: old, to: "終了: 2027-02-28\n"), trash: self.remove)
+        }
+        #expect(try snapshot() == before)
+    }
+
+    @Test("画面で見たときとメモが違えば、何も変えない", arguments: [nil, "終了: 2027-01-31\n"])
+    func memoChanged(old: String?) throws {
+        try Data("ほかで書いた".utf8).write(to: memo)
+        let before = try snapshot()
+        #expect(throws: FolderWriteError.memoChanged) {
+            try FolderWriter.perform(self.memoSteps(from: old, to: "終了: 2027-02-28\n"), trash: self.remove)
+        }
+        #expect(try snapshot() == before)
+    }
+
+    @Test("足したメモがほかで書き足されていたら、取り消しでも捨てない")
+    func memoKept() throws {
+        let step = FolderStep.writeMemo(in: budget, from: nil, to: "終了: 2027-02-28\n")
+        try FolderWriter.perform([step], trash: remove)
+        try Data("終了: 2027-02-28\n\n大事な控え".utf8).write(to: memo)
+        let before = try snapshot()
+        #expect(throws: FolderWriteError.memoChanged) {
+            try FolderWriter.perform([step.reversed], trash: self.remove)
+        }
+        #expect(try snapshot() == before)
+    }
 }

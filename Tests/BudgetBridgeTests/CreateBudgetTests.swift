@@ -199,4 +199,28 @@ import Testing
         #expect(store.problem == BudgetProblem.missingName.message)
         #expect(try names().isEmpty)
     }
+
+    @Test("日付を書いたメモも一緒に作り、1 回で取り消せて、やり直せる", arguments: [true, false])
+    func dates(isNewPeriod: Bool) async throws {
+        if !isNewPeriod { try makeModel(in: "2026年度") }
+        let store = try await store()
+        var new = try newBudget(store)
+        new.schedule.end = "2027-01-31"
+        #expect(await store.create(new) == Self.a)
+        let count = isNewPeriod ? 1 : 2
+        try await wait { budgets(store).count == count }
+        let file = root.appending(path: "2026年度/科研費A_10万円/メモ.txt")
+        #expect(try String(contentsOf: file, encoding: .utf8) == "終了: 2027-01-31\n")
+        let budget = try #require(store.ledger?.budgets.first { $0.path == Self.a })
+        #expect(store.ledger?.schedule(of: budget).span?.end.text == "2027-01-31")
+        // 予算のフォルダにだけ置く
+        #expect(try !names("2026年度").contains("メモ.txt"))
+
+        undoManager.undo()
+        try await wait { budgets(store).count == count - 1 }
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        undoManager.redo()
+        try await wait { budgets(store).count == count }
+        #expect(try String(contentsOf: file, encoding: .utf8) == "終了: 2027-01-31\n")
+    }
 }

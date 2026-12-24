@@ -10,6 +10,8 @@ public struct NewBudget: Identifiable, Sendable {
     public var amount = ""
     /// 並べた順に、アプリが番号を付ける。名前が空の行は作らない
     public var stages: [NewStage]
+    /// 期間とラベル付きの日付。まねる予算のものは、前の年度の日付なので引き継がない
+    public var schedule = ScheduleDraft()
 
     public static let standardStages = [
         "検討中", "見積中", "発注済", "受取済", "印刷済", "カード処理待", "事務提出済", "財務システム確認済", "見送り",
@@ -47,6 +49,8 @@ public struct NewBudget: Identifiable, Sendable {
         public let budget: FolderPath
         /// 予算の中に作る段階
         public let stages: [FolderNode]
+        /// 予算のメモ。書くことが無ければ `nil`
+        public let memo: String?
     }
 
     /// 作るフォルダを決める。
@@ -69,7 +73,10 @@ public struct NewBudget: Identifiable, Sendable {
             throw .nameTaken(taken.path)
         }
 
-        let plan = Plan(budget: path, stages: stages.map { .folder($0) })
+        let plan = Plan(
+            budget: path, stages: stages.map { .folder($0) },
+            memo: try schedule.newText(
+                fiscalYear: FiscalYear(periodName: period.trimmingCharacters(in: .whitespacesAndNewlines))))
         var node = FolderNode.folder(folderName, plan.stages)
         if !period.isEmpty { node = .folder(period, [node]) }
         let reading = Ledger.read(root: .folder(rootName, [node]))
@@ -193,4 +200,15 @@ public enum BudgetProblem: Error, Hashable, Sendable {
     case tangledNames
     /// 名前の全体を囲むか、片方が欠けたかっこがあり、残額に入れない印と読まれる
     case markedStageName(String)
+    /// 日付として読めない。値は項目の名前
+    case unreadableDate(String)
+    case missingDate(String)
+    case missingDateLabel
+    /// メモの項目の名前として読み直せないか、期間を決める項目と同じ
+    case unusableDateLabel(String)
+    case repeatedDateLabel(String)
+    /// 終了が開始より前にある
+    case reversedDates
+    /// 入力したとおりの日付として読まれない
+    case unwritableDates
 }

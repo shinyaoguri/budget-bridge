@@ -13,9 +13,9 @@ public struct Memo: Hashable, Sendable {
     /// 最初の空行までの 1 行
     public struct Line: Hashable, Sendable {
         /// 項目名。項目として読めない行は `nil`
-        public let name: String?
+        public fileprivate(set) var name: String?
         /// 値の前にある文字。項目名・区切り・空白
-        fileprivate let prefix: String
+        fileprivate var prefix: String
         /// 項目の値。項目として読めない行では、行の全体
         public fileprivate(set) var value: String
         fileprivate var ending: String
@@ -66,6 +66,19 @@ public struct Memo: Hashable, Sendable {
     public mutating func setValue(_ value: String, at index: Int) {
         guard lines.indices.contains(index), lines[index].name != nil else { return }
         lines[index].value = String(value.map { $0.isNewline ? " " : $0 })
+    }
+
+    /// 項目の名前を変える。区切りと空白は残す。項目名として読み直せない名前なら、変えずに `false`
+    @discardableResult
+    public mutating func setName(_ name: String, at index: Int) -> Bool {
+        guard lines.indices.contains(index), let old = lines[index].name,
+            let range = lines[index].prefix.range(of: old)
+        else { return false }
+        let prefix = lines[index].prefix.replacingCharacters(in: range, with: name)
+        guard Line(prefix, ending: "").name == name else { return false }
+        lines[index].name = name
+        lines[index].prefix = prefix
+        return true
     }
 
     /// 項目を最後に足す。項目名として読み直せない名前なら、足さずに `false`

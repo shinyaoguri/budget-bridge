@@ -14,7 +14,7 @@ enum FolderEdit: Identifiable {
     }
 }
 
-/// すでにある予算の名前・金額と段階を変えるシート。保存するまで、フォルダは変えない
+/// すでにある予算の名前・金額・日付と段階を変えるシート。保存するまで、フォルダは変えない
 struct EditBudgetView: View {
     @Environment(LedgerStore.self) private var store
     @State var edit: BudgetEdit
@@ -25,12 +25,21 @@ struct EditBudgetView: View {
 
     var body: some View {
         FolderEditSheet(
-            changes: plan.map(\.lines), input: [edit.name, edit.amount, edit.flows.map(\.stages)],
+            changes: plan.map { $0.lines + dateLines },
+            input: [edit.name, edit.amount, edit.flows.map(\.stages), edit.schedule],
             save: { await store.save(edit) }
         ) { save, scroller in
             Section("予算") {
                 TextField("予算の名前", text: $edit.name, prompt: Text("例: 科研費A")).onSubmit(save)
                 TextField("金額", text: $edit.amount, prompt: Text("無ければ、残額は計算しません")).onSubmit(save)
+            }
+            if let schedule = Binding($edit.schedule) {
+                ScheduleSection(draft: schedule, fiscalYear: edit.original.fiscalYear, submit: save)
+            } else {
+                Section("期間と日付") {
+                    // 書き換えると、読めなかった分を失う
+                    Text(unavailable).foregroundStyle(.secondary)
+                }
             }
             ForEach($edit.flows) { $flow in
                 Section {
@@ -49,6 +58,16 @@ struct EditBudgetView: View {
             }
         }
         .frame(width: 480, height: 640)
+    }
+
+    private var dateLines: [String] {
+        (edit.schedule?.changes ?? []).map { $0.text(fiscalYear: edit.original.fiscalYear) }
+    }
+
+    private var unavailable: String {
+        edit.originalMemo == .unsupported
+            ? "「\(Memo.fileName)」が UTF-8 のテキストではないので、変えられません"
+            : "「\(Memo.fileName)」をまだ読めていないので、変えられません"
     }
 
     private func isFilled(_ stage: NewStage) -> Bool {

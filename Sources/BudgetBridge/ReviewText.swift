@@ -361,6 +361,7 @@ extension FolderWriteError {
             name == existing
                 ? "「\(Self.shown(name))」は、すでに入っているので、足しませんでした"
                 : "「\(Self.shown(name))」と同じ中身の書類が「\(Self.shown(existing))」としてすでに入っているので、足しませんでした"
+        case .memoChanged: "予算の「\(Memo.fileName)」がほかで書き換えられたので、\(kept)。閉じて、開き直してください"
         case .leftHalfway: "途中でできなくなり、変えた分を元に戻せませんでした。フォルダの名前を確かめてください"
         case .other(let reason): "\(kept): \(reason)"
         }
@@ -416,7 +417,7 @@ extension FolderWriteError {
         case .notDownloaded: "今のメモを取得できないので、\(kept)。接続を確かめてください"
         case .other(let reason): "\(kept): \(reason)"
         case .nameTaken, .nameTooLong, .notEmpty, .document, .originalPlaceTaken, .originalPlaceMissing,
-            .alreadyInside, .leftHalfway:
+            .alreadyInside, .memoChanged, .leftHalfway:
             kept
         }
     }
@@ -439,7 +440,12 @@ extension NewCaseProblem {
 
 extension BudgetProblem {
     /// 間違いではなく、まだ入れていないだけか
-    var isUnfilled: Bool { [.missingName, .missingStageName, .missingPeriodName].contains(self) }
+    var isUnfilled: Bool {
+        switch self {
+        case .missingName, .missingStageName, .missingPeriodName, .missingDate, .missingDateLabel: true
+        default: false
+        }
+    }
 
     /// 何をすれば作れるか
     var message: String {
@@ -461,6 +467,15 @@ extension BudgetProblem {
         case .tangledNames: "段階の名前を互いに入れ替えることはできません。1 つずつ別の名前に変えてください"
         case .markedStageName(let name):
             "段階「\(name)」のかっこは、残額に入れない印と読まれます。名前からかっこを外し、「残額から引く」のチェックで選んでください"
+        case .unreadableDate(let name): "「\(name)」の日付は「2027-01-31」のように入力してください"
+        case .missingDate(let name): "「\(name)」の日付を入力してください"
+        case .missingDateLabel: "日付のラベルを入力してください"
+        case .unusableDateLabel(let label):
+            "「\(label)」はラベルに使えません。「:」を含むもの、数字だけのもの、「開始」と「終了」は、別の意味に読まれます"
+        case .repeatedDateLabel(let label): "「\(label)」は、すでに「\(Memo.fileName)」にあります。別のラベルにしてください"
+        case .reversedDates: "終了が開始より前になっています"
+        case .unwritableDates:
+            "このままでは、入力したとおりの日付として読まれません。予算のフォルダの「\(Memo.fileName)」を直接直してください"
         }
     }
 }

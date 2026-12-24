@@ -246,4 +246,25 @@ import Testing
         #expect(problem(new("科研費A", period: "＿2026年度")) == .excluded)
         #expect(problem(new("科研費_A")) == nil)
     }
+
+    @Test("日付を入れたときだけメモを作る。まねる予算の日付は引き継がない")
+    func dates() throws {
+        #expect(try new("科研費A").plan(in: Ledger(), rootName: "研究費").memo == nil)
+        var new = new("科研費A", period: " 2026年度 ")
+        new.schedule.end = "2027-01-31"
+        new.schedule.rows.append(.init(label: "発注の締切", date: "2026.12.18"))
+        #expect(
+            try new.plan(in: Ledger(), rootName: "研究費").memo == "終了: 2027-01-31\n発注の締切: 2026-12-18\n")
+        new.schedule.end = "2026-03-31"
+        #expect(problem(new) == .reversedDates)
+
+        var ledger = Ledger.read(
+            root: .folder(
+                "研究費",
+                [.folder("2026年度", [.folder("科研費B_5万円", [.folder("10_検討中"), .folder("80_完了")])])]))
+        let path = try #require(ledger.budgets.first?.path)
+        ledger.budgetMemos[path] = .text("終了: 2027-01-31\n")
+        #expect(NewBudget(in: ledger, like: path, today: Self.december).schedule.changes.isEmpty)
+        #expect(NewBudget(in: ledger, like: path, today: Self.december).schedule.end == "")
+    }
 }

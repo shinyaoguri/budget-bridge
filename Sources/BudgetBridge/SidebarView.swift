@@ -69,7 +69,8 @@ struct SidebarView: View {
     private func perform(_ command: BudgetCommand, on budget: Budget) {
         switch command {
         case .edit:
-            if let edit = BudgetEdit(budget) { editFolder(.budget(edit)) }
+            let memo = store.ledger?.budgetMemos[budget.path]
+            if let edit = BudgetEdit(budget, memo: memo) { editFolder(.budget(edit)) }
         case .stageRules: stageRulesBudget = budget.path
         case .delete: budgetToDelete = budget
         }

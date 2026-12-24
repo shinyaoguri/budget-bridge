@@ -56,6 +56,7 @@ struct NewBudgetView: View {
         .coordinateSpace(.named(Self.sheet))
         .onChange(of: [new.name, new.amount, new.period]) { failure = nil }
         .onChange(of: new.stages) { failure = nil }
+        .onChange(of: new.schedule) { failure = nil }
     }
 
     private func form(_ scroller: ScrollViewProxy) -> some View {
@@ -70,6 +71,8 @@ struct NewBudgetView: View {
                         periodFrame = $0
                     }
             }
+            ScheduleSection(
+                draft: $new.schedule, fiscalYear: FiscalYear(periodName: new.period), submit: create)
             Section {
                 StageList(stages: $new.stages, scroller: scroller)
             } header: {
@@ -106,7 +109,10 @@ struct NewBudgetView: View {
     @ViewBuilder private var result: some View {
         switch plan {
         case .success(let plan):
-            Text("\(plan.budget.description) の中に、段階 \(plan.stages.count) 個").textSelection(.enabled)
+            Text(
+                "\(plan.budget.description) の中に、段階 \(plan.stages.count) 個"
+                    + (plan.memo == nil ? "" : "と、日付を書いた「\(Memo.fileName)」")
+            ).textSelection(.enabled)
         case .failure(let problem) where problem.isUnfilled:
             // まだ入れていないだけなので、間違いのようには見せない
             Text(problem.message).foregroundStyle(.secondary)

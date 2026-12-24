@@ -221,4 +221,85 @@ import Testing
         try await wait { budgets(store) == [Self.old] }
         #expect(store.collapsedPeriods == [Self.old.parent])
     }
+
+    private func memoFile(_ budget: FolderPath) -> URL {
+        root.appending(path: budget.components.joined(separator: "/") + "/メモ.txt")
+    }
+
+    private func memo(_ budget: FolderPath) -> String? {
+        try? String(contentsOf: memoFile(budget), encoding: .utf8)
+    }
+
+    /// 画面と同じく、読めているメモから始める
+    private func datedEdit(_ store: LedgerStore) throws -> BudgetEdit {
+        let ledger = try #require(store.ledger)
+        let budget = try #require(ledger.budgets.first)
+        return try #require(BudgetEdit(budget, memo: ledger.budgetMemos[budget.path]))
+    }
+
+    @Test("日付と名前を 1 回で変え、⌘Z 1 回で両方戻り、やり直せる。残額は変わらない")
+    func dates() async throws {
+        let store = try await store()
+        var edit = try datedEdit(store)
+        edit.name = "基盤"
+        edit.amount = "20万円"
+        edit.schedule?.end = "2027-01-31"
+        edit.schedule?.rows.append(.init(label: "発注の締切", date: "2026-12-18"))
+        #expect(await store.save(edit))
+        try await wait { budgets(store) == [Self.new] }
+        #expect(memo(Self.new) == "終了: 2027-01-31\n発注の締切: 2026-12-18\n")
+        let budget = try #require(store.ledger?.budgets.first)
+        #expect(store.ledger?.schedule(of: budget).entries.map(\.label) == ["発注の締切", "終了"])
+        #expect(remaining(store) == 199_500)
+
+        undoManager.undo()
+        try await wait { budgets(store) == [Self.old] }
+        #expect(memo(Self.old) == nil)
+        #expect(store.problem == nil)
+        undoManager.redo()
+        try await wait { budgets(store) == [Self.new] }
+        #expect(memo(Self.new) == "終了: 2027-01-31\n発注の締切: 2026-12-18\n")
+    }
+
+    @Test("画面を開いた後にメモがほかで書き換えられたら、名前も変えず、理由を出す")
+    func datesChangedElsewhere() async throws {
+        let store = try await store()
+        var edit = try datedEdit(store)
+        edit.name = "基盤"
+        edit.schedule?.end = "2027-01-31"
+        try Data("ほかで書いた".utf8).write(to: memoFile(Self.old))
+        #expect(await store.save(edit) == false)
+        #expect(store.problem?.contains("ほかで書き換えられた") == true)
+        #expect(memo(Self.old) == "ほかで書いた")
+        #expect(budgets(store) == [Self.old])
+    }
+
+    @Test("形式の番号を読み取れないフォルダでは、日付も書かない")
+    func datesInUnknownFormat() async throws {
+        let store = try await store()
+        var edit = try datedEdit(store)
+        edit.schedule?.end = "2027-01-31"
+        try Data("形式: いち\n".utf8).write(to: root.appending(path: "はじめにお読みください.txt"))
+        await store.refresh()
+        #expect(await store.save(edit) == false)
+        #expect(store.problem == LedgerFormat.unreadable.message)
+        #expect(memo(Self.old) == nil)
+    }
+
+    @Test("変わる日付を、年度との違いが分かる形で書く")
+    func dateLines() throws {
+        var draft = try #require(
+            ScheduleDraft(memo: .text("開始: 2026-06-01\n報告: 2026-10-30\n締切: 2026-12-18\n")))
+        draft.start = ""
+        draft.end = "2027-01-31"
+        draft.rows[0].date = "2026-11-30"
+        draft.rows.remove(at: 1)
+        draft.rows.append(.init(label: "納品", date: "2027-01-20"))
+        #expect(
+            draft.changes.map { $0.text(fiscalYear: FiscalYear(periodName: "2026年度")) } == [
+                "開始: 2026-06-01 → 年度の初め", "終了: 年度末 → 2027-01-31", "報告 2026-10-30 → 報告 2026-11-30",
+                "納品 2027-01-20 を足す", "締切 2026-12-18 を消す",
+            ])
+        #expect(draft.changes[1].text(fiscalYear: nil) == "終了: なし → 2027-01-31")
+    }
 }

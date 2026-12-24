@@ -23,6 +23,8 @@ public enum FolderWriteError: Error, Hashable, Sendable {
     case originalPlaceMissing(name: String)
     /// 同じ中身の書類がすでに入っている。名前はどちらもディスク上のもの
     case alreadyInside(name: String, existing: String)
+    /// 書き換えようとした予算のメモが、画面で見たときと違う
+    case memoChanged
     /// いくつかの変更の途中でできなくなり、済んだものを元にも戻せなかった
     case leftHalfway
     case other(String)
