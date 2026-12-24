@@ -13,7 +13,7 @@
 
 ## 組み立てる
 
-macOS 26 以上と Xcode 26 以上が必要です。
+macOS 26 以上と Xcode 26 以上、Gmail の取り込みのテストに Node.js が必要です。
 
 ```bash
 ./scripts/check.sh       # 整形の検査・ビルド・テスト
@@ -32,6 +32,7 @@ open build/BudgetBridge.app
 | [Sources/BudgetBridge/](Sources/BudgetBridge/) | 画面 |
 | [Sources/BudgetBridgeDocuments/](Sources/BudgetBridgeDocuments/) | PDF の文字の読み取りと件名の案 |
 | [Sources/MeasureDocuments/](Sources/MeasureDocuments/) | 読み取りの精度を測るコマンド |
+| [gmail-import/](gmail-import/) | Gmail の添付を取り込む Apps Script (試作)。アプリとは別に動く |
 | [Resources/AppIcon.icon](Resources/AppIcon.icon) | アプリのアイコン。Xcode に付属する Icon Composer で開いて直す |
 | [site/](site/) | 案内のページ。`main` に入ると GitHub Pages に出る。`python3 -m http.server --directory site` で見られる |
 | [docs/usage.md](docs/usage.md) | 使い方 |

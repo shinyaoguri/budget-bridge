@@ -36,11 +36,12 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - アプリのコードは 3 つに分ける。`Sources/BudgetBridgeCore/` は名前とメモの解釈と計算で、画面とファイルシステムに触れるコードを置かない。`Sources/BudgetBridgeFiles/` は実際のフォルダの読み取りと変更。`Sources/BudgetBridge/` は画面
 - 書類から読めた値は、新しい案件と、すでにある案件の入力欄に入れるところまでにする。すでにある値は変えず、違う値を横に並べる ([ADR 0041](docs/decisions/0041-proposals-from-documents.md))。`Sources/BudgetBridgeDocuments/` が PDF の文字と件名の案。`BudgetBridgeCore` の `DocumentFacts` が金額・日付・種類・請求書番号 (`InvoiceNumbers`) を探す規則、`DocumentProposal` が欄に入れる値の選び方、`DocumentReadings` がすでにある案件の書類を読んだ結果。実際の案件では 3 件 (書類 12 件) で測っただけなので、正解率を根拠にしない ([#27](https://github.com/shinyaoguri/budget-bridge/issues/27)。測るコマンドは `Sources/MeasureDocuments/`)
 - アプリは `./scripts/build-app.sh` で `build/BudgetBridge.app` に組み立てる ([ADR 0007](docs/decisions/0007-swiftpm-app-without-sandbox.md))。ダミーのフォルダで試すときは `open build/BudgetBridge.app --args -rootPath <フォルダ>` とすると、選んである場所を変えずに開ける
+- Gmail の添付の取り込み (試作) は `gmail-import/` の Apps Script で、アプリとは別に動く。予算を表すラベルは読むだけにし、付け外ししない。案件の名前か `メモ.txt` の読み方を変えたら、`gmail-import/Code.js` と `gmail-import/tests/titles.json` も確かめる ([ADR 0146](docs/decisions/0146-import-from-gmail.md)、入れ方は [docs/gmail-import.md](docs/gmail-import.md))
 - リリースは週 1 回 `release.yml` が行う。版はタグだけで持ち、次の版とノートは PR タイトルの型から決まる ([ADR 0032](docs/decisions/0032-weekly-release.md)、手順は [docs/releasing.md](docs/releasing.md))
 - 案内のページは `site/` の HTML と CSS だけで、`main` に入ると GitHub Pages に出る。外部のものを読み込まない。動く環境・できること・外へ送るものを変えたら、同じ PR で直す。画像の予算はダミーにする ([ADR 0135](docs/decisions/0135-landing-page.md))
 - 不具合の報告は、人が診断情報を確かめてから GitHub Issue のフォームを開く。中身は `ProblemReport` (`BudgetBridgeCore`) だけで作り、名前・金額・パス・メモ・エラーの文を入れない。フォルダの変更・読み取りとメモの失敗は、`LedgerStore.recentFailures` に種類と番号だけを残す ([ADR 0138](docs/decisions/0138-problem-reports.md))
 - アプリは Sparkle で自分を更新する ([ADR 0034](docs/decisions/0034-in-app-update.md))。Sparkle に触れるのは `Updater` だけで、画面とテストは `AppUpdate` を使う。版が `0.0.0` のアプリ (手元の組み立て) では動かない
-- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト・リリースのスクリプトのテスト・リリースした見本の検査)。CI の `swift` は、これと `./scripts/build-app.sh`、`./scripts/check-launch.sh` (起動するか) を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
+- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト・リリースのスクリプトのテスト・リリースした見本の検査・Gmail の取り込みのテスト。node が要る)。CI の `swift` は、これと `./scripts/build-app.sh`、`./scripts/check-launch.sh` (起動するか) を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
 - 機能を足す・変える PR には、その振る舞いのテストを含める。失敗する場合か境界の値を 1 つ以上入れ、実装を一時的に壊してテストが落ちることを確かめる。画面の部品 (View) は自動ではほとんどテストしていないので、処理は `LedgerStore` か `BudgetBridgeCore` に置いてテストし、画面で確かめたことと確かめていないことを PR の「確認方法」に書く
 
 ## 非自明な注意
