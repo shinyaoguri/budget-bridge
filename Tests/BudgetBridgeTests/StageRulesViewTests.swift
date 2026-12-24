@@ -10,7 +10,7 @@ import Testing
     func standardStagesFitInOneLine() async throws {
         let standard = try #require(Stage.folderNames(for: NewBudget.standardStages.map { ($0, nil, true) }))
         // 折り返しようのない 1 文字の名前
-        let short = try #require(Stage.folderNames(for: "あいうえおかきくけ".map { (String($0), nil, true) }))
+        let short = try #require(Stage.folderNames(for: "あいうえおかきくけこ".map { (String($0), nil, true) }))
         try #require(short.count == standard.count)
         #expect(try await height(stages: standard) == height(stages: short))
     }
