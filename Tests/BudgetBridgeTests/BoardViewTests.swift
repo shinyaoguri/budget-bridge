@@ -1,4 +1,5 @@
 import BudgetBridgeCore
+import BudgetBridgeFiles
 import SwiftUI
 import Testing
 
@@ -21,5 +22,24 @@ import Testing
         let space = CGSize(width: 800, height: 600)
         let view = EmptyBoardView(hasUnread: hasUnread)
         #expect(NSHostingController(rootView: view).sizeThatFits(in: space) == space)
+    }
+
+    @Test("列をいくつ畳んでも与えられた高さを埋め、上の残額の位置を動かさない", arguments: 0...2)
+    func boardFillsHeight(foldedCount: Int) async throws {
+        let root = FolderNode.folder(
+            "研究費",
+            [.folder("科研費A_10万円", [.folder("20_発注済", [.folder("電球_500円")]), .folder("80_完了")])])
+        let defaults = try #require(UserDefaults(suiteName: "BoardViewTests-\(UUID().uuidString)"))
+        let store = LedgerStore(defaults: defaults, scan: { _, _ in FolderScan(root: root, urls: [:]) })
+        await store.choose(URL(filePath: "/ダミー/研究費"))
+        let board = Board(budget: try #require(store.ledger?.budgets.first))
+        #expect(board.columns.count == 2)
+        for column in board.columns.prefix(foldedCount) { store.setFolded(true, column: column.id) }
+
+        let view = BoardView(
+            board: board, selectedCase: .constant(nil), create: { _ in }, importDocuments: { _, _ in }
+        ).environment(store)
+        let space = CGSize(width: 800, height: 600)
+        #expect(NSHostingController(rootView: view).sizeThatFits(in: space).height == space.height)
     }
 }

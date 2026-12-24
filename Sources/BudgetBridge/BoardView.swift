@@ -39,6 +39,8 @@ struct BoardView: View {
                 }
             }
             .padding(.horizontal, Look.margin).padding(.top, 8).padding(.bottom, Look.margin)
+            // 畳んだ列だけになると高さが縮み、上の残額ごと画面の中ほどへ寄せられる
+            .frame(maxHeight: .infinity, alignment: .top)
         }
     }
 
