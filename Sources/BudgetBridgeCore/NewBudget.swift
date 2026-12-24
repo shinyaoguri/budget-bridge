@@ -79,23 +79,18 @@ public struct NewBudget: Identifiable, Sendable {
     /// - Parameter rootName: ルートの名前。金額が付いていると、中の予算の読まれ方が変わる
     public func plan(
         in ledger: Ledger, rootName: String, excluded: [FolderPath] = []
-    ) throws(NewBudgetProblem) -> Plan {
+    ) throws(BudgetProblem) -> Plan {
         let period = period.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw .missingName }
-        let amount = try readAmount()
-        let folderName = name + (amount.map { "_" + Self.text(of: $0) } ?? "")
+        let amount = try Self.amount(from: amount)
+        let folderName = Self.folderName(name, amount: amount)
         let named = stages.filter { !$0.trimmedName.isEmpty }
         let stages = try folderNames(of: named)
-        for text in [period, folderName] + stages {
-            guard !text.hasPrefix(".") else { throw .hiddenName }
-            guard !NameText.hasUnusableCharacter(text) else { throw .unusableCharacter }
-        }
+        for text in [period, folderName] + stages { try Self.check(text) }
 
         let path = FolderPath((period.isEmpty ? [] : [period]) + [folderName])
-        // 多くのディスクは、大文字と小文字だけが違う名前を同じとみなす
-        let key = path.components.map { $0.lowercased() }
-        if let taken = ledger.budgets.first(where: { $0.path.components.map { $0.lowercased() } == key }) {
+        if let taken = ledger.budgets.first(where: { $0.path.key == path.key }) {
             throw .nameTaken(taken.path)
         }
         guard !excluded.contains(where: path.isInside) else { throw .excluded }
@@ -117,13 +112,24 @@ public struct NewBudget: Identifiable, Sendable {
         return plan
     }
 
-    private func readAmount() throws(NewBudgetProblem) -> Amount? {
-        guard !amount.allSatisfy(\.isWhitespace) else { return nil }
-        guard let read = Amount(text: amount) ?? Amount(text: amount + "円") else { throw .unreadableAmount }
+    /// - Returns: 空なら `nil`
+    static func amount(from text: String) throws(BudgetProblem) -> Amount? {
+        guard !text.allSatisfy(\.isWhitespace) else { return nil }
+        guard let read = Amount(text: text) ?? Amount(text: text + "円") else { throw .unreadableAmount }
         return read
     }
 
-    private func folderNames(of stages: [NewStage]) throws(NewBudgetProblem) -> [String] {
+    static func folderName(_ name: String, amount: Amount?) -> String {
+        name + (amount.map { "_" + text(of: $0) } ?? "")
+    }
+
+    /// 隠れたり、作れなかったりするフォルダ名を断る
+    static func check(_ folderName: String) throws(BudgetProblem) {
+        guard !folderName.hasPrefix(".") else { throw .hiddenName }
+        guard !NameText.hasUnusableCharacter(folderName) else { throw .unusableCharacter }
+    }
+
+    private func folderNames(of stages: [NewStage]) throws(BudgetProblem) -> [String] {
         let names = stages.map(\.trimmedName)
         var seen: Set<String> = []
         for name in names {
@@ -137,19 +143,19 @@ public struct NewBudget: Identifiable, Sendable {
     }
 
     /// 同じ段階とみなす名前を見分ける。全角と半角、大文字と小文字は区別しない
-    private static func key(of name: String) -> String {
+    static func key(of name: String) -> String {
         name.precomposedStringWithCompatibilityMapping.lowercased()
     }
 
     /// 予算は桁が大きいので、割り切れれば `120万円` と書く
-    private static func text(of amount: Amount) -> String {
+    static func text(of amount: Amount) -> String {
         (amount.isApproximate ? "約" : "")
             + amount.parts.map { $0 > 0 && $0 % 10_000 == 0 ? "\($0 / 10_000)万円" : "\($0)円" }
             .joined(separator: "+")
     }
 }
 
-/// これから作る予算の、段階 1 つ分の行
+/// 予算を作るか変える画面の、段階 1 つ分の行
 public struct NewStage: Hashable, Sendable, Identifiable {
     public let id = UUID()
     public var name: String
@@ -159,6 +165,8 @@ public struct NewStage: Hashable, Sendable, Identifiable {
     public var deducts: Bool?
     /// まねた段階の名前。改名しても、引くかどうかの初期値を変えないために覚える
     let origin: String?
+    /// すでにあるフォルダ。これから作る段階なら `nil`
+    public let folder: StageFolder?
 
     /// 人が足す行
     public init(name: String = "", branch: Character? = nil) {
@@ -169,13 +177,22 @@ public struct NewStage: Hashable, Sendable, Identifiable {
         self.name = name
         self.branch = branch
         self.origin = origin
+        folder = nil
+    }
+
+    /// すでにある段階を変える行
+    init(_ folder: StageFolder) {
+        name = folder.stage.name
+        branch = folder.stage.branch
+        origin = folder.stage.name
+        self.folder = folder
     }
 
     var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
-/// 予算のフォルダを作れない理由。
-public enum NewBudgetProblem: Error, Hashable, Sendable {
+/// 予算のフォルダを作れないか、変えられない理由。
+public enum BudgetProblem: Error, Hashable, Sendable {
     case missingName
     case unreadableAmount
     case repeatedStage(String)
@@ -188,6 +205,16 @@ public enum NewBudgetProblem: Error, Hashable, Sendable {
     case nameTaken(FolderPath)
     /// 管理の対象にしない場所なので、作っても出てこない
     case excluded
-    /// 作っても、入力したとおりの予算として読まれない
+    /// 入力したとおりの予算として読まれない
     case misread
+    case missingStageName
+    case missingPeriodName
+    /// 編集を始めた後に、ほかで変わった
+    case changedElsewhere
+    /// 互いに名前を入れ替えていて、どれからも変えられない
+    case tangledNames
+    /// 残額から引く段階と引かない段階が、同じ名前になる
+    case mixedRules(String)
+    /// `残額の計算.txt` に書くと、別の意味に読まれる名前
+    case unwritableStage(String)
 }

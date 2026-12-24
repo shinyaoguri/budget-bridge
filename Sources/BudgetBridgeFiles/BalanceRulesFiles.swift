@@ -12,10 +12,14 @@ extension FolderWriter {
         try updateText(at: file) { text throws(FolderWriteError) in
             var rules = BalanceRules(text: text)
             guard rules.set(deducts, for: stage) else {
-                throw .other("段階「\(stage)」の名前は、「\(BalanceRules.fileName)」に書くと別の意味に読まれます")
+                throw unwritable(stage: stage)
             }
             return rules.text
         }
+    }
+
+    static func unwritable(stage: String) -> FolderWriteError {
+        .other("段階「\(stage)」の名前は、「\(BalanceRules.fileName)」に書くと別の意味に読まれます")
     }
 
     /// 人への説明を兼ねるテキストの、一部だけを書き換える。無ければ作る。

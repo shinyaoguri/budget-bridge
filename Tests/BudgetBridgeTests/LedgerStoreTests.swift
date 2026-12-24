@@ -119,7 +119,7 @@ private final class FakeFolder: Sendable {
         await store.choose(Self.url)
         store.setCollapsed(true, period: old)
         store.setCollapsed(true, period: new)
-        store.reveal(budget: FolderPath(["2026年度", "科研費A_10万円"]))
+        store.budgetSelection = .budget(FolderPath(["2026年度", "科研費A_10万円"]))
         #expect(store.collapsedPeriods == [old])
         #expect(LedgerStore(defaults: defaults).collapsedPeriods == [old])
     }

@@ -56,6 +56,43 @@ public struct BalanceRules: Hashable, Sendable {
         return true
     }
 
+    /// 段階の名前が変わるのに合わせて、行の名前を変える。値は、読み取れないものもそのまま残す。
+    ///
+    /// 前から新しい名前の行があっても、変える元の行があれば、そちらを残す。
+    ///
+    /// - Parameter names: 名前の変わらない段階も含む、すべての段階の対応。同じ名前が 2 つに分かれるなら行を増やす
+    /// - Returns: 書いても読み直せない名前。無ければ `nil`
+    public mutating func rename(_ names: [StageRename]) -> String? {
+        var targets: [String: [String]] = [:]
+        for name in names where targets[name.from]?.contains(name.to) != true {
+            targets[name.from, default: []].append(name.to)
+        }
+        // 変えない行は触らず、書かれた位置も変えない
+        let old = entries
+        let written = Set(old.map(\.stage))
+        let replaced = Set(names.filter { $0.from != $0.to && written.contains($0.from) }.map(\.to))
+        var added: [(name: String, value: String)] = []
+        var removed: [Int] = []
+        for entry in old {
+            guard let new = targets[entry.stage] else {
+                if replaced.contains(entry.stage) { removed.append(entry.index) }
+                continue
+            }
+            let value = memo.lines[entry.index].value
+            let kept = new.contains(entry.stage) ? entry.stage : new[0]
+            if kept != entry.stage {
+                guard memo.renameItem(at: entry.index, to: kept) else { return kept }
+            }
+            added += new.filter { $0 != kept }.map { ($0, value) }
+        }
+        for (name, value) in added where !entries.contains(where: { $0.stage == name }) {
+            guard memo.addItem(named: name) else { return name }
+            memo.setValue(value, at: memo.lines.count - 1)
+        }
+        for index in removed.reversed() { memo.removeItem(at: index) }
+        return nil
+    }
+
     func problems(in stages: Set<String>) -> [Problem] {
         var seen: Set<String> = []
         return entries.compactMap { entry in
@@ -88,6 +125,19 @@ public struct BalanceRules: Hashable, Sendable {
     private static let introduction =
         "この予算の残額に入れない段階を、BudgetBridge に伝えるファイルです。書かれていない段階は、すべて残額から引きます。\n"
         + "いちばん上に、段階の名前、半角のコロン、「引かない」を 1 行に 1 つ書きます。空行の後は、自由に書けます。\n"
+}
+
+/// 段階の名前が変わること
+public struct StageRename: Hashable, Sendable {
+    public let from: String
+    public let to: String
+
+    public init(from: String, to: String) {
+        self.from = from
+        self.to = to
+    }
+
+    public var reversed: StageRename { StageRename(from: to, to: from) }
 }
 
 /// 残額から引くかどうかを選ぶ 1 行。流れが違っても、同じ名前の段階は 1 つにまとめる

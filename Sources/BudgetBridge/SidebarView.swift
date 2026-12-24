@@ -8,6 +8,7 @@ struct SidebarView: View {
     let createBudget: () -> Void
     /// 書類を入れた新しい案件を、この予算に作る
     let importDocuments: ([URL], FolderPath) -> Void
+    let editFolder: (FolderEdit) -> Void
 
     var body: some View {
         List(selection: $selection) {
@@ -16,17 +17,28 @@ struct SidebarView: View {
                 ForEach(ledger.periodGroups, id: \.path) { period in
                     Section(isExpanded: isExpanded(period.path)) {
                         ForEach(period.budgets, id: \.path) { budget in
-                            BudgetRow(budget: budget, balance: ledger.balance(of: budget))
-                                .dropTarget(cornerRadius: 6) {
-                                    move($0, to: budget)
-                                } importDocuments: {
-                                    importDocuments($0, budget.path)
-                                }
-                                .tag(BudgetSelection.budget(budget.path))
+                            BudgetRow(
+                                budget: budget, balance: ledger.balance(of: budget),
+                                editBudget: BudgetEdit(budget).map { edit in { editFolder(.budget(edit)) } }
+                            )
+                            .dropTarget(cornerRadius: 6) {
+                                move($0, to: budget)
+                            } importDocuments: {
+                                importDocuments($0, budget.path)
+                            }
+                            .tag(BudgetSelection.budget(budget.path))
                         }
                     } header: {
                         PeriodHeader(
-                            period: period, isCollapsed: store.collapsedPeriods.contains(period.path))
+                            period: period, isCollapsed: store.collapsedPeriods.contains(period.path)
+                        )
+                        .contextMenu {
+                            if let rename = PeriodRename(period.path) {
+                                Button("まとまりの名前を変える…", systemImage: "pencil") {
+                                    editFolder(.period(rename))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -74,6 +86,8 @@ private struct PeriodHeader: View {
 private struct BudgetRow: View {
     let budget: Budget
     let balance: Balance?
+    /// 変えられない予算なら `nil`
+    let editBudget: (() -> Void)?
     @State private var isChoosingStages = false
 
     var body: some View {
@@ -113,6 +127,7 @@ private struct BudgetRow: View {
         }
         .padding(.vertical, 4)
         .contextMenu {
+            if let editBudget { Button("予算を編集…", systemImage: "pencil", action: editBudget) }
             if balance != nil {
                 Button("残額から引く段階…", systemImage: "checklist") { isChoosingStages = true }
             }

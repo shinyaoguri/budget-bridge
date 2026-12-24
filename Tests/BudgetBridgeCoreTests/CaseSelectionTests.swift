@@ -66,7 +66,7 @@ import Testing
         var selection = CaseSelection()
         selection.add([Self.column[0], Self.column[1], Self.column[3]])
         selection.follow(
-            renamed: [(from: Self.column[0], to: FolderPath(["10_検討中", "a2"]))], in: ledger.cards)
+            [FolderRename(from: Self.column[0], to: FolderPath(["10_検討中", "a2"]))], in: ledger.cards)
         #expect(names(selection) == ["a2", "b"])
     }
 }

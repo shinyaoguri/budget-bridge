@@ -16,11 +16,12 @@ struct ContentView: View {
     @Environment(LedgerStore.self) private var store
     @Binding var isChoosingRoot: Bool
     @Binding var isChoosingDocuments: Bool
-    @Binding var selection: BudgetSelection?
     /// 作ろうとしている案件。あればシートを出す
     @Binding var newCase: CaseEntry?
     /// 作ろうとしている予算。あればシートを出す
     @Binding var newBudget: NewBudget?
+    /// 変えようとしている予算かまとまり。あればシートを出す
+    @Binding var folderEdit: FolderEdit?
     @Environment(\.undoManager) private var undoManager
 
     var body: some View {
@@ -32,7 +33,7 @@ struct ContentView: View {
                         Label("管理するフォルダを選んでください", systemImage: "folder")
                     } description: {
                         Text(
-                            "予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。まだ無ければ、空のフォルダを選んで予算を作れます。中のものが変わるのは、予算や案件を作るか動かすか、書類を足すか、内容や対象外の一覧、残額から引く段階を保存したときだけです。"
+                            "予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。まだ無ければ、空のフォルダを選んで予算を作れます。中のものが変わるのは、予算や案件を作るか動かすか、書類を足すか、予算や案件の内容、対象外の一覧、残額から引く段階を保存したときだけです。"
                         )
                     } actions: {
                         Button("フォルダを選ぶ…") { isChoosingRoot = true }
@@ -48,7 +49,6 @@ struct ContentView: View {
             guard case .success(let url) = result,
                 store.mayDiscardInput({ DiscardAlert.run(folderName: $0, discard: "入力を捨てて選び直す") })
             else { return }
-            selection = .all
             Task { await store.choose(url) }
         }
         // 閉じた後に終了を止めても画面は戻らないので、閉じる前に確かめる
@@ -85,8 +85,9 @@ struct ContentView: View {
         @Bindable var store = store
         return NavigationSplitView {
             SidebarView(
-                selection: $selection, createBudget: createBudget,
-                importDocuments: { importDocuments($0, budget: $1) }
+                selection: $store.budgetSelection, createBudget: createBudget,
+                importDocuments: { importDocuments($0, budget: $1) },
+                editFolder: { folderEdit = $0 }
             )
             .navigationSplitViewColumnWidth(min: 220, ideal: 270)
         } detail: {
@@ -130,12 +131,6 @@ struct ContentView: View {
                     .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
             }
         }
-        // 見えなくなるものを、選んだままにしない
-        .onChange(of: selection) {
-            store.selection.clear()
-            // 作ったばかりの予算が、畳んだまとまりに隠れたままにならないようにする
-            if let budget = selection?.budget { store.reveal(budget: budget) }
-        }
         .fileImporter(
             isPresented: $isChoosingDocuments, allowedContentTypes: [.data], allowsMultipleSelection: true
         ) { result in
@@ -144,11 +139,17 @@ struct ContentView: View {
         .sheet(item: $newCase) { entry in
             NewCaseView(new: entry.new, documents: entry.documents) { budget in
                 // 見ている予算の外に作ったら、作ったものが見えるようにする
-                if selection != .all, selection?.budget != budget { selection = .budget(budget) }
+                if selection != .all, selection?.budget != budget { store.budgetSelection = .budget(budget) }
             }
         }
         .sheet(item: $newBudget) { new in
-            NewBudgetView(new: new) { selection = .budget($0) }
+            NewBudgetView(new: new) { store.budgetSelection = .budget($0) }
+        }
+        .sheet(item: $folderEdit) { edit in
+            switch edit {
+            case .budget(let edit): EditBudgetView(edit: edit)
+            case .period(let period): RenamePeriodView(period: period)
+            }
         }
         .confirmationDialog(
             DiscardAlert.title, isPresented: isHoldingSelection, presenting: store.heldSelection
@@ -162,8 +163,8 @@ struct ContentView: View {
 
     /// 書類を見ながら新しい案件を作る画面を開く。ほかの入力の途中なら、何もしない
     private func importDocuments(_ urls: [URL], budget: FolderPath?, column: Board.Column.ID? = nil) {
-        guard let ledger = store.ledger, newCase == nil, newBudget == nil, store.heldSelection == nil,
-            !urls.isEmpty
+        guard let ledger = store.ledger, newCase == nil, newBudget == nil, folderEdit == nil,
+            store.heldSelection == nil, !urls.isEmpty
         else { return }
         // Finder から落とした後、そのまま打てるようにする
         NSApp.activate()
@@ -175,6 +176,8 @@ struct ContentView: View {
         guard let ledger = store.ledger else { return }
         newBudget = NewBudget(in: ledger, like: selection?.budget, today: .today)
     }
+
+    private var selection: BudgetSelection? { store.budgetSelection }
 
     /// 選んだ予算。フォルダが改名されて見つからなければ、すべてを出す
     private var selectedBudget: Budget? {

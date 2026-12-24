@@ -213,7 +213,7 @@ import Testing
     func refused() async throws {
         let store = try await store()
         #expect(await store.create(try newBudget(store, name: "")) == nil)
-        #expect(store.problem == NewBudgetProblem.missingName.message)
+        #expect(store.problem == BudgetProblem.missingName.message)
         #expect(try names().isEmpty)
     }
 }

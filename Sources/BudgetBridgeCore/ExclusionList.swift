@@ -51,6 +51,20 @@ public struct ExclusionList: Hashable, Sendable {
         }
     }
 
+    /// 一覧にあるフォルダか、その上のフォルダの名前が変わったのに合わせる。行の順番と飾りは変えない
+    ///
+    /// - Returns: 読み直すと別の場所になるので書けなければ `false`
+    public mutating func rename(_ renames: [FolderRename]) -> Bool {
+        for index in entries {
+            guard let old = Self.path(in: lines[index].content) else { continue }
+            let new = old.relocated(by: renames)
+            guard new != old else { continue }
+            guard let content = Self.line(for: new) else { return false }
+            lines[index].content = Self.decoration(of: lines[index].content) + content
+        }
+        return true
+    }
+
     private static let introduction =
         "「\(heading)」の下に書いたフォルダは、BudgetBridge の一覧と残額に出ません。"
         + "1 行に 1 つ、上のフォルダから順に「 > 」で区切って書きます。空行の後は、自由に書けます。"
@@ -75,10 +89,15 @@ public struct ExclusionList: Hashable, Sendable {
     /// `■` や `#` などの飾りが付いていてもよい
     private static func isHeading(_ line: TextLine) -> Bool { line.content.filter(\.isLetter) == heading }
 
+    /// 行の先頭の、場所に含めない文字
+    private static func decoration(of line: String) -> String {
+        var rest = line.drop(while: \.isWhitespace)
+        for bullet in ["- ", "・"] where rest.hasPrefix(bullet) { rest.removeFirst(bullet.count) }
+        return String(line[..<rest.startIndex])
+    }
+
     private static func path(in line: String) -> FolderPath? {
-        var line = line.trimmingCharacters(in: .whitespaces)
-        for bullet in ["- ", "・"] where line.hasPrefix(bullet) { line.removeFirst(bullet.count) }
-        let components = line.split { $0 == ">" || $0 == "＞" }
+        let components = line.dropFirst(decoration(of: line).count).split { $0 == ">" || $0 == "＞" }
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         return components.isEmpty ? nil : FolderPath(components)
     }

@@ -7,10 +7,10 @@ struct BudgetBridgeApp: App {
     @State private var store: LedgerStore
     @State private var updater: Updater
     @State private var isChoosingRoot = false
-    @State private var selection: BudgetSelection? = .all
     @State private var newCase: CaseEntry?
     @State private var isChoosingDocuments = false
     @State private var newBudget: NewBudget?
+    @State private var folderEdit: FolderEdit?
 
     init() {
         let store = LedgerStore()
@@ -21,7 +21,14 @@ struct BudgetBridgeApp: App {
         updater.start()
     }
 
-    private var isShowingSheet: Bool { newCase != nil || newBudget != nil }
+    private var isShowingSheet: Bool { newCase != nil || newBudget != nil || folderEdit != nil }
+
+    private var selection: BudgetSelection? { store.budgetSelection }
+
+    /// 左で選んでいる予算の編集
+    private var selectedBudgetEdit: BudgetEdit? {
+        store.ledger?.budgets.first { $0.path == selection?.budget }.flatMap(BudgetEdit.init)
+    }
 
     private var canCreateCase: Bool {
         store.ledger?.budgets.isEmpty == false && !isShowingSheet && store.heldSelection == nil
@@ -31,7 +38,7 @@ struct BudgetBridgeApp: App {
         Window("BudgetBridge", id: "main") {
             ContentView(
                 isChoosingRoot: $isChoosingRoot, isChoosingDocuments: $isChoosingDocuments,
-                selection: $selection, newCase: $newCase, newBudget: $newBudget
+                newCase: $newCase, newBudget: $newBudget, folderEdit: $folderEdit
             )
             .environment(store)
             .environment(updater.update)
@@ -63,6 +70,8 @@ struct BudgetBridgeApp: App {
                     }
                 }
                 .disabled(store.ledger == nil || isShowingSheet || store.heldSelection != nil)
+                Button("予算を編集…") { folderEdit = selectedBudgetEdit.map(FolderEdit.budget) }
+                    .disabled(selectedBudgetEdit == nil || isShowingSheet || store.heldSelection != nil)
                 Button("管理するフォルダを選ぶ…") { isChoosingRoot = true }
                     .keyboardShortcut("o")
             }

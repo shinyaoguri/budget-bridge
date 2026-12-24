@@ -1,7 +1,7 @@
 import BudgetBridgeCore
 import Foundation
 
-/// フォルダを変更できなかった理由。どれも、変更する前の状態のまま残っている。
+/// フォルダを変更できなかった理由。`leftHalfway` のほかは、変更する前の状態のまま残っている。
 public enum FolderWriteError: Error, Hashable, Sendable {
     /// 移動先に同じ名前がある
     case nameTaken
@@ -19,6 +19,8 @@ public enum FolderWriteError: Error, Hashable, Sendable {
     case document(name: String, DocumentProblem)
     /// 同じ中身の書類がすでに入っている。名前はどちらもディスク上のもの
     case alreadyInside(name: String, existing: String)
+    /// いくつかの変更の途中でできなくなり、済んだものを元にも戻せなかった
+    case leftHalfway
     case other(String)
 }
 

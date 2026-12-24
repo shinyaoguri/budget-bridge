@@ -35,6 +35,8 @@ final class LedgerStore {
     private(set) var heldSelection: HeldSelection?
     /// まとめて動かすために選んだ案件
     var selection = CaseSelection()
+    /// 左で選んだ範囲。改名をしても追い続ける
+    private var shownBudget: BudgetSelection? = .all
     /// 左の一覧で畳んでいるまとまり
     private(set) var collapsedPeriods: Set<FolderPath> = []
     /// カンバンで畳んでいる列
@@ -114,6 +116,7 @@ final class LedgerStore {
         template = .loading
         edit = nil
         heldSelection = nil
+        budgetSelection = .all
         selection.clear()
         identifiers = [:]
         unshownChanges = []
@@ -147,8 +150,18 @@ final class LedgerStore {
         return Set((saved ?? []).map(Board.Column.ID.init(name:)))
     }
 
-    /// 予算が畳んだまとまりの中にあれば、見えるように開く
-    func reveal(budget: FolderPath) { setCollapsed(false, period: budget.parent) }
+    /// 左で選んだ、カンバンに出す範囲
+    var budgetSelection: BudgetSelection? {
+        get { shownBudget }
+        set {
+            guard newValue != shownBudget else { return }
+            shownBudget = newValue
+            // 見えなくなるものを、選んだままにしない
+            selection.clear()
+            // 作ったばかりの予算が、畳んだまとまりに隠れたままにならないようにする
+            if let budget = newValue?.budget { setCollapsed(false, period: budget.parent) }
+        }
+    }
 
     private func savedCollapsedPeriods() -> Set<FolderPath> {
         guard let root else { return [] }
@@ -224,7 +237,15 @@ final class LedgerStore {
         failure = nil
         lastRead = .now
         followEdit(in: ledger, identifiers: scan.identifiers)
-        selection.follow(renamed: unshownChanges.map { ($0.from, $0.to) }, in: ledger.cards)
+        let renames = unshownChanges.flatMap(\.renames)
+        selection.follow(renames, in: ledger.cards)
+        if let budget = shownBudget?.budget { shownBudget = .budget(budget.relocated(by: renames)) }
+        for period in collapsedPeriods {
+            let new = period.relocated(by: renames)
+            guard new != period else { continue }
+            setCollapsed(false, period: period)
+            setCollapsed(true, period: new)
+        }
         unshownChanges = []
         identifiers = scan.identifiers
         if self.ledger != ledger { self.ledger = ledger }
@@ -238,8 +259,7 @@ final class LedgerStore {
 
     private func followEdit(in ledger: Ledger, identifiers: [FolderPath: UInt64]) {
         guard let edit else { return }
-        var path = edit.card.id
-        for change in unshownChanges where path == change.from { path = change.to }
+        let path = edit.card.id.relocated(by: unshownChanges.flatMap(\.renames))
         let cards = ledger.cards
         // 同じ名前の別のフォルダに入れ替わっていることもあるので、番号で先に探す
         let found =
@@ -441,12 +461,16 @@ struct FolderChange: Sendable {
         case setRule
         /// すでにある案件に書類を 1 つ足す。元と先は案件のフォルダにする
         case addDocument
+        /// 予算の名前・金額・段階を変える。元と先は予算のフォルダにする
+        case editBudget
+        /// まとまりの名前を変える
+        case renamePeriod
         /// 足した書類を、足したときのままならゴミ箱へ移す。元と先は案件のフォルダにする
         case discardDocument
 
         var reversed: Operation {
             switch self {
-            case .move, .rename, .setRule: self
+            case .move, .rename, .setRule, .editBudget, .renamePeriod: self
             case .create: .uncreate
             case .uncreate: .create
             case .createBudget: .discardBudget
@@ -468,6 +492,8 @@ struct FolderChange: Sendable {
             case .exclude, .include: "対象外の変更"
             case .setRule: "残額から引く段階の変更"
             case .addDocument, .discardDocument: "書類の追加"
+            case .editBudget: "予算の変更"
+            case .renamePeriod: "まとまりの名前の変更"
             }
         }
     }
@@ -485,12 +511,20 @@ struct FolderChange: Sendable {
     var contents: [NewItem] = []
     /// 残額から引くかどうかを決める段階
     var rule: RuleChange?
+    /// 予算かまとまりを変えるときに、順に行うこと
+    var steps: [FolderStep] = []
+    /// `steps` で名前が変わるフォルダ
+    var stepRenames: [FolderRename] = []
 
     var reversed: FolderChange {
         FolderChange(
             operation: operation.reversed, source: destination, destination: source, from: to, to: from,
-            memo: memo, documents: documents, contents: contents, rule: rule?.reversed)
+            memo: memo, documents: documents, contents: contents, rule: rule?.reversed,
+            steps: steps.reversed().map(\.reversed), stepRenames: stepRenames.reversedRenames)
     }
+
+    /// 場所の変わるフォルダ
+    var renames: [FolderRename] { steps.isEmpty ? [FolderRename(from: from, to: to)] : stepRenames }
 }
 
 /// 段階 1 つ分の決めごとの変更。`nil` は、行が無いこと
@@ -568,8 +602,77 @@ extension LedgerStore {
         return isDone ? plan.budget : nil
     }
 
-    func plan(for new: NewBudget, in ledger: Ledger) throws(NewBudgetProblem) -> NewBudget.Plan {
+    func plan(for new: NewBudget, in ledger: Ledger) throws(BudgetProblem) -> NewBudget.Plan {
         try new.plan(in: ledger, rootName: root?.lastPathComponent ?? "", excluded: exclusions ?? [])
+    }
+
+    func plan(for edit: BudgetEdit, in ledger: Ledger) throws(BudgetProblem) -> BudgetEdit.Plan {
+        try edit.plan(in: ledger, rootName: root?.lastPathComponent ?? "", excluded: exclusions ?? [])
+    }
+
+    func plan(for period: PeriodRename, in ledger: Ledger) throws(BudgetProblem) -> FolderRename? {
+        try period.plan(in: ledger, rootName: root?.lastPathComponent ?? "", excluded: exclusions ?? [])
+    }
+
+    /// 予算の名前・金額・段階を変える
+    ///
+    /// - Returns: 変えられたか、変えるところが無かったか。変えられなければ `problem` に理由が残る
+    func save(_ edit: BudgetEdit) async -> Bool {
+        guard let ledger else { return false }
+        do {
+            let plan = try plan(for: edit, in: ledger)
+            return await rename(
+                .editBudget, plan.renames, stageNames: plan.stageNames, from: edit.original.path,
+                to: plan.budget)
+        } catch {
+            problem = error.message
+            return false
+        }
+    }
+
+    /// まとまりの名前を変える
+    ///
+    /// - Returns: 変えられたか、変えるところが無かったか。変えられなければ `problem` に理由が残る
+    func save(_ period: PeriodRename) async -> Bool {
+        guard let ledger else { return false }
+        do {
+            guard let rename = try plan(for: period, in: ledger) else { return true }
+            return await self.rename(.renamePeriod, [rename], from: rename.from, to: rename.to)
+        } catch {
+            problem = error.message
+            return false
+        }
+    }
+
+    /// フォルダの名前と、名前や場所を書いてあるファイルを一緒に変える
+    ///
+    /// - Parameter renames: 行う順。`from` のフォルダは最後にする
+    private func rename(
+        _ operation: FolderChange.Operation, _ renames: [FolderRename], stageNames: [StageRename] = [],
+        from: FolderPath, to: FolderPath
+    ) async -> Bool {
+        guard !renames.isEmpty else { return true }
+        guard let root, let folder = urls[from] else {
+            problem = FolderWriteError.sourceMissing.message(for: operation)
+            return false
+        }
+        var steps: [FolderStep] = []
+        var own: [FolderStep] = []
+        for rename in renames {
+            guard let source = urls[rename.from], let name = rename.to.name else {
+                problem = FolderWriteError.sourceMissing.message(for: operation)
+                return false
+            }
+            let step = FolderStep.rename(source, to: FolderWriter.renamed(source, to: name))
+            if rename.from == from { own.append(step) } else { steps.append(step) }
+        }
+        if !stageNames.isEmpty { steps.append(.renameStages(in: folder, stageNames)) }
+        steps.append(.renameExclusions(in: root, renames))
+        return await run(
+            FolderChange(
+                operation: operation, source: folder,
+                destination: FolderWriter.renamed(folder, to: to.name ?? ""), from: from, to: to,
+                steps: steps + own, stepRenames: renames))
     }
 
     /// 案件を、ある予算の、ある列の段階へ移す
@@ -731,6 +834,7 @@ extension LedgerStore {
             var change = change
             switch change.operation {
             case .move, .rename: try moveFolder(change.source, change.destination)
+            case .editBudget, .renamePeriod: try FolderWriter.perform(change.steps, move: moveFolder)
             case .create:
                 try FolderWriter.create(
                     change.destination, memo: change.memo, documents: change.documents)
