@@ -200,13 +200,16 @@ private struct CaseNameReader {
         return rest
     }
 
+    nonisolated(unsafe) private static let copyWord = /(のコピー(?: ?[0-9]+)?| copy(?: [0-9]+)?)$/
+    nonisolated(unsafe) private static let copyNumber = /(?: ?\([0-9]+\)| [0-9]+)$/
+
     /// Finder や同期サービスが複製に付ける印を調べる。金額の後ろに付いていれば外して、金額を読めるようにする
     private mutating func removingCopyMark(_ name: String) -> String {
-        if let match = name.firstMatch(of: /(のコピー(?: ?[0-9]+)?| copy(?: [0-9]+)?)$/) {
+        if let match = name.firstMatch(of: Self.copyWord) {
             issues.append(.possibleCopy)
             return String(name[..<match.range.lowerBound])
         }
-        if let match = name.firstMatch(of: /(?: ?\([0-9]+\)| [0-9]+)$/) {
+        if let match = name.firstMatch(of: Self.copyNumber) {
             let rest = String(name[..<match.range.lowerBound])
             let last = NameText.tokens(of: rest).last ?? ""
             if Amount(text: NameText.splitLastWord(last)?.word ?? last) != nil {
@@ -227,9 +230,11 @@ private struct CaseNameReader {
         NameText.canonical(token).first.map { "@!=%&+~".contains($0) } == true
     }
 
+    nonisolated(unsafe) private static let amountLike = /約?¥?[[0-9],.+円万]+/
+
     private static func looksLikeAmount(_ token: String) -> Bool {
         let canonical = NameText.canonical(token)
-        return canonical.wholeMatch(of: /約?¥?[[0-9],.+円万]+/) != nil
+        return canonical.wholeMatch(of: amountLike) != nil
             && canonical.filter(\.isDigit).count >= 3
     }
 }

@@ -3,24 +3,17 @@ import Foundation
 
 /// 実際のフォルダを読んだ結果。
 public struct FolderScan: Sendable {
-    public let root: FolderNode
+    /// 名前を解釈し終えたもの。形式の番号と、予算のメモも入れてある
+    public let ledger: Ledger
     /// 木の中の位置から、実際の場所を引く表。名前の文字をそろえてあるので、位置から場所を組み立て直さない
     public let urls: [FolderPath: URL]
     /// ディスク上での番号。名前や場所が変わっても同じなので、ほかで改名されたフォルダを追える
     public let identifiers: [FolderPath: UInt64]
-    public let format: LedgerFormat
-    /// 予算のフォルダにある `メモ.txt`。置いていない予算は入れない
-    public let budgetMemos: [FolderPath: BudgetMemo]
 
-    public init(
-        root: FolderNode, urls: [FolderPath: URL], identifiers: [FolderPath: UInt64] = [:],
-        format: LedgerFormat = .supported, budgetMemos: [FolderPath: BudgetMemo] = [:]
-    ) {
-        self.root = root
+    public init(ledger: Ledger, urls: [FolderPath: URL], identifiers: [FolderPath: UInt64] = [:]) {
+        self.ledger = ledger
         self.urls = urls
         self.identifiers = identifiers
-        self.format = format
-        self.budgetMemos = budgetMemos
     }
 }
 
@@ -48,19 +41,18 @@ public enum FolderScanner {
         try withFetching(fetching) {
             var reader = TreeReader()
             let children = try reader.children(of: root, at: FolderPath())
-            let tree = FolderNode.folder(displayName(of: root), children)
+            var ledger = Ledger.read(root: .folder(displayName(of: root), children))
+            ledger.format = format(of: root)
+            ledger.budgetMemos = memos(of: ledger.budgets, urls: reader.urls)
             return FolderScan(
-                root: tree,
-                urls: reader.urls.merging([FolderPath(): root]) { found, _ in found },
-                identifiers: reader.identifiers, format: format(of: root),
-                budgetMemos: budgetMemos(in: tree, urls: reader.urls))
+                ledger: ledger, urls: reader.urls.merging([FolderPath(): root]) { found, _ in found },
+                identifiers: reader.identifiers)
         }
     }
 
-    private static func budgetMemos(in tree: FolderNode, urls: [FolderPath: URL]) -> [FolderPath: BudgetMemo]
-    {
+    private static func memos(of budgets: [Budget], urls: [FolderPath: URL]) -> [FolderPath: BudgetMemo] {
         var memos: [FolderPath: BudgetMemo] = [:]
-        for budget in Ledger.read(root: tree).budgets {
+        for budget in budgets {
             guard let file = urls[FolderPath(budget.path.components + [Memo.fileName])] else { continue }
             switch try? textFile(at: file) {
             case .missing: break

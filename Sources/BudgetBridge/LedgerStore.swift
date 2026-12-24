@@ -293,9 +293,9 @@ final class LedgerStore {
         localReads += 1
 
         if case .success(let found) = local {
-            var hasUnread = found.format == .unread
-            if follow(found.format) {
-                let ledger = read(found)
+            var hasUnread = found.ledger.format == .unread
+            if follow(found.ledger.format) {
+                let ledger = withKnownFormat(found.ledger)
                 hasUnread =
                     hasUnread || !ledger.unread.isEmpty || ledger.budgetMemos.values.contains(.unread)
                 // 前に見えていた場所が一瞬「未取得」に戻らないよう、取得を待てるときは待つ
@@ -318,8 +318,8 @@ final class LedgerStore {
         switch fetched {
         case .success(let found):
             if localReads == startedAt, changesBefore == changes {
-                guard follow(found.format) else { return }
-                show(read(found), of: found)
+                guard follow(found.ledger.format) else { return }
+                show(withKnownFormat(found.ledger), of: found)
             } else {
                 // 待っている間に新しい状態を読んでいるので、古い結果で上書きしない
                 await refresh()
@@ -346,11 +346,10 @@ final class LedgerStore {
         return false
     }
 
-    /// `follow` で決めた番号を添えて読む
-    private func read(_ found: FolderScan) -> Ledger {
-        var ledger = Ledger.read(root: found.root)
+    /// `follow` で決めた番号に替える
+    private func withKnownFormat(_ found: Ledger) -> Ledger {
+        var ledger = found
         ledger.format = format
-        ledger.budgetMemos = found.budgetMemos
         return ledger
     }
 

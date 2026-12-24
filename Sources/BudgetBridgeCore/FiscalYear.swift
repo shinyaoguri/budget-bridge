@@ -4,11 +4,13 @@ import Foundation
 public struct FiscalYear: Hashable, Sendable {
     public let span: DateSpan
 
+    nonisolated(unsafe) private static let pattern = /(20[0-9]{2})年度[^0-9]*/
+
     /// まとまりの名前から読む。`2026年度` で始まらなければ `nil`。
     /// `2026年度-2028年度` のように後ろにも数字があれば、いつ終わるか決められないので `nil`
     public init?(periodName: String) {
         guard
-            let match = NameText.canonical(periodName).wholeMatch(of: /(20[0-9]{2})年度[^0-9]*/),
+            let match = NameText.canonical(periodName).wholeMatch(of: Self.pattern),
             let year = Int(match.1),
             let start = CalendarDate(year: year, month: 4, day: 1),
             let end = CalendarDate(year: year + 1, month: 3, day: 31),
