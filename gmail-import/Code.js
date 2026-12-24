@@ -8,6 +8,7 @@
 
 /** この下に、予算のラベルを作る */
 const PARENT_LABEL = 'BudgetBridge';
+/** 入れ終えたら、この下の、予算と同じ並びのラベルに替える */
 const DONE_LABEL = PARENT_LABEL + '/済み';
 const REVIEW_LABEL = PARENT_LABEL + '/要確認';
 
@@ -89,12 +90,7 @@ function importMail() {
 
 /** 予算ごとのラベルを作る。予算の改名か別の予算かを見分けられないので、使わなくなったラベルは消さない */
 function syncLabels(targets) {
-  const names = new Set([DONE_LABEL, REVIEW_LABEL]);
-  for (const { label } of targets.values()) {
-    // Gmail で入れ子に見えるように、途中のラベルも作る
-    label.split('/').forEach((_, index, parts) => names.add(parts.slice(0, index + 1).join('/')));
-  }
-  [PARENT_LABEL, ...names].forEach((name) => labelNamed(name));
+  [DONE_LABEL, REVIEW_LABEL, ...[...targets.values()].map((target) => target.label)].forEach(labelNamed);
   PropertiesService.getScriptProperties().setProperty('syncedAt', String(Date.now()));
 }
 
@@ -107,9 +103,17 @@ function importThread(thread, targets) {
       sendToReview(thread, plan.problem);
       return;
     }
-    for (const message of plan.messages) importMessage(message, thread, plan.stage);
+    const imported = plan.messages.filter((message) => importMessage(message, thread, plan.stage));
+    const doneName = DONE_LABEL + plan.label.slice(PARENT_LABEL.length);
+    const isDoneElsewhere = thread.getLabels().map((label) => label.getName())
+      .some((name) => name.startsWith(DONE_LABEL + '/') && labelKey(name) !== labelKey(doneName));
+    if (imported.length === 0 && isDoneElsewhere) {
+      // 入れていない予算の名前で、済みにしない
+      sendToReview(thread, 'もう別の予算に入れてあります');
+      return;
+    }
     // 先に済みを付ける。逆だと、間で止まったときにどちらのラベルも残らない
-    thread.addLabel(labelNamed(DONE_LABEL));
+    thread.addLabel(labelNamed(doneName));
     thread.getLabels().filter(isBudgetLabel).forEach((label) => thread.removeLabel(label));
     properties.deleteProperty(triesKey);
   } catch (error) {
@@ -147,7 +151,8 @@ function isBudgetLabel(label) {
 }
 
 function isStatusLabel(name) {
-  return [DONE_LABEL, REVIEW_LABEL].map(labelKey).includes(labelKey(name));
+  const key = labelKey(name);
+  return key === labelKey(REVIEW_LABEL) || (key + '/').startsWith(labelKey(DONE_LABEL) + '/');
 }
 
 /** どの段階に、どのメールを入れるか。決めきれなければ、推測せずに `problem` を返す */
@@ -162,10 +167,10 @@ function planFor(thread, targets) {
   const messages = thread.getMessages().filter(
     (message) => !message.isDraft() && !message.isInTrash() && attachmentsOf(message).length > 0);
   if (messages.length === 0) return { problem: '添付がありません' };
-  return { stage: target.stages[0], messages };
+  return { label: target.label, stage: target.stages[0], messages };
 }
 
-/** 1 通を 1 つの案件にする。途中で止まっていれば続きから行い、済んでいれば何もしない。ゴミ箱へ移されていれば作り直す */
+/** 1 通を 1 つの案件にする。途中で止まっていれば続きから行い、済んでいれば何もせず `false` を返す。ゴミ箱へ移されていれば作り直す */
 function importMessage(message, thread, stage) {
   const properties = PropertiesService.getScriptProperties();
   const key = 'message:' + message.getId();
@@ -176,7 +181,7 @@ function importMessage(message, thread, stage) {
   if (knownId) {
     folder = DriveApp.getFolderById(knownId);
     if (folder.isTrashed()) folder = null;
-    else if (!folder.getName().startsWith(UNFINISHED_PREFIX)) return;
+    else if (!folder.getName().startsWith(UNFINISHED_PREFIX)) return false;
   }
   if (!folder) {
     // ID を覚える前に止まったものがありうる
@@ -193,6 +198,7 @@ function importMessage(message, thread, stage) {
     folder.createFile(MEMO_NAME, memoText(message, thread), 'text/plain');
   }
   folder.setName(unusedName(caseTitle(message.getSubject())));
+  return true;
 }
 
 function memoText(message, thread) {
@@ -335,8 +341,13 @@ function rootFolder() {
   return root;
 }
 
+/** 無ければ作る。Gmail で入れ子に見えるように、途中のラベルも作る */
 function labelNamed(name) {
-  return existingLabel(name) || GmailApp.createLabel(name);
+  const label = existingLabel(name);
+  if (label) return label;
+  const end = name.lastIndexOf('/');
+  if (end > 0) labelNamed(name.slice(0, end));
+  return GmailApp.createLabel(name);
 }
 
 /** 全角と半角、大文字と小文字だけが違うラベルは、同じものとみなす */

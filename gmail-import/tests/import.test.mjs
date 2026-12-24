@@ -6,7 +6,8 @@ import { World } from './fakes.mjs';
 const PARENT = 'BudgetBridge';
 const PERIOD = 'BudgetBridge/2026年度';
 const LABEL = 'BudgetBridge/2026年度/科研費A';
-const DONE = 'BudgetBridge/済み';
+const DONE_ROOT = 'BudgetBridge/済み';
+const DONE = 'BudgetBridge/済み/2026年度/科研費A';
 const REVIEW = 'BudgetBridge/要確認';
 
 function worldWithStage() {
@@ -17,7 +18,7 @@ function worldWithStage() {
 
 const caseNames = (stage) => stage.children().map((it) => it.name);
 
-test('添付を案件に入れ、予算のラベルだけを済みに替える', () => {
+test('添付を案件に入れ、予算のラベルだけを、その予算の済みに替える', () => {
   const { world, stage } = worldWithStage();
   const thread = world.thread([LABEL, '仕事', '予算/科研費A'], [world.message({ files: ['領収書.pdf', '明細.pdf'] })]);
   world.run('importMail');
@@ -39,7 +40,7 @@ test('1 通ごとに案件を分け、同じ名前には番号を足す', () => 
 
 test('似た名前のほかのラベルには、触れない', () => {
   const { world, stage } = worldWithStage();
-  const labels = ['予算/科研費A', '科研費A', 'BudgetBridge2/科研費A', DONE].sort();
+  const labels = ['予算/科研費A', '科研費A', 'BudgetBridge2/科研費A', DONE_ROOT, DONE].sort();
   const thread = world.thread(labels, [world.message()]);
   world.run('importMail');
   assert.deepEqual(caseNames(stage), []);
@@ -97,6 +98,48 @@ test('入れた案件がゴミ箱にあれば、付け直したときにもう�
   assert.deepEqual(kept.map((it) => it.name), ['領収書']);
   assert.deepEqual(kept[0].fileNames(), ['領収書.pdf', 'メモ.txt']);
   assert.deepEqual(thread.labels(), [DONE]);
+});
+
+test('済みのラベルを、途中のものも含めて作る', () => {
+  const { world } = worldWithStage();
+  world.thread([LABEL], [world.message()]);
+  world.run('importMail');
+  for (const name of [DONE_ROOT, `${DONE_ROOT}/2026年度`, DONE]) assert.ok(world.labels.has(name), name);
+});
+
+test('入れたメールに同じ予算のラベルを付け直しても、二重に入れず済みに戻す', () => {
+  const { world, stage } = worldWithStage();
+  const thread = world.thread([LABEL], [world.message()]);
+  world.run('importMail');
+  thread.labelNames.add(LABEL);
+  world.run('importMail');
+  assert.deepEqual(caseNames(stage), ['領収書']);
+  assert.deepEqual(thread.labels(), [DONE]);
+});
+
+test('もう別の予算に入れてあるメールは、入れていない予算の済みにしない', () => {
+  const { world, stage } = worldWithStage();
+  const other = world.stage('2026年度/科研費B_10万円/10_検討中');
+  const thread = world.thread([LABEL], [world.message()]);
+  world.run('importMail');
+  thread.labelNames.add('BudgetBridge/2026年度/科研費B');
+  world.label('BudgetBridge/2026年度/科研費B');
+  world.run('importMail');
+  assert.deepEqual([caseNames(stage), caseNames(other)], [['領収書'], []]);
+  assert.deepEqual(thread.labels(), [DONE, 'BudgetBridge/2026年度/科研費B', REVIEW].sort());
+});
+
+test('同じスレッドの次のメールを別の予算に入れたら、済みを両方残す', () => {
+  const { world } = worldWithStage();
+  const other = world.stage('2026年度/科研費B_10万円/10_検討中');
+  const thread = world.thread([LABEL], [world.message()]);
+  world.run('importMail');
+  thread.messages.push(world.message({ subject: '次の領収書' }));
+  world.label('BudgetBridge/2026年度/科研費B');
+  thread.labelNames.add('BudgetBridge/2026年度/科研費B');
+  world.run('importMail');
+  assert.deepEqual(caseNames(other), ['次の領収書']);
+  assert.deepEqual(thread.labels(), [DONE, `${DONE_ROOT}/2026年度/科研費B`].sort());
 });
 
 test('続けて失敗したら要確認にし、それ以上は試さない', () => {
@@ -203,6 +246,8 @@ test('予算の名前の `/` で入れ子にせず、印と同じ名前の予算
   const world = new World();
   world.folder('10_検討中', world.folder('A/B_1万円', world.root));
   world.stage('済み_1万円/10_検討中');
+  world.stage('済み/科研費A_1万円/10_検討中');
+  world.stage('要確認_1万円/10_検討中');
   assert.deepEqual([...world.context.findTargets(world.root).values()].map((it) => it.label), ['BudgetBridge/A／B']);
 });
 
@@ -226,10 +271,10 @@ test('途中のものも含めて予算のラベルを作り、使わなくな�
   const { world, stage } = worldWithStage();
   world.stage('2026年度/科研費B/検討中');
   world.run('setup');
-  assert.deepEqual([...world.labels.keys()].sort(), [PARENT, PERIOD, LABEL, DONE, REVIEW].sort());
+  assert.deepEqual([...world.labels.keys()].sort(), [PARENT, PERIOD, LABEL, DONE_ROOT, REVIEW].sort());
   stage.parent.name = '科研費C_120万円';
   world.run('setup');
-  assert.deepEqual([...world.labels.keys()].sort(), [PARENT, PERIOD, LABEL, 'BudgetBridge/2026年度/科研費C', DONE, REVIEW].sort());
+  assert.deepEqual([...world.labels.keys()].sort(), [PARENT, PERIOD, LABEL, 'BudgetBridge/2026年度/科研費C', DONE_ROOT, REVIEW].sort());
 });
 
 test('全角と半角だけが違うラベルを、2 つ作らない', () => {
