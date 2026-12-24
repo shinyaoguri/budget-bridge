@@ -42,7 +42,7 @@ extension LedgerFormat {
         case .newer(let number):
             "このフォルダは、新しい版のアプリの形式 (\(number)) で書かれています。残額を間違えたり、書き込んで壊したりしないように、中を出さず、何も変えません。アプリを更新してください"
         case .unreadable:
-            "「\(Self.fileName)」の「形式」を読み取れないので、フォルダを変えません。「形式: \(Self.current)」のように、番号だけを書いた 1 行に直してください"
+            "「\(Self.fileName)」の「形式」を読み取れないので、フォルダを変えません。「形式: \(Self.current)」のように、番号だけを書いた行を、ファイルの先頭に置いてください"
         case .unread: "「\(Self.fileName)」をまだ読めていないので、フォルダを変えません。接続を確かめてください"
         }
     }
