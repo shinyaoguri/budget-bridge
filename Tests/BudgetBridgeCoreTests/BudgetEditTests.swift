@@ -215,7 +215,7 @@ import Testing
         #expect(Self.problem(edit, in: ledger) == .tooFewStages)
     }
 
-    @Test("案件・確認が必要なもの・対象外のものがある段階は消せない", arguments: ["電球_500円", "金額なし", "写真"])
+    @Test("案件・確認が必要なもの・対象外のものがある段階は消せない", arguments: ["電球_500円", "請求書.pdf", "写真"])
     func removeFilled(name: String) throws {
         let budget = Self.year.appending("科研費A_10万円")
         let excluded = name == "写真" ? [budget.appending("30_発注済").appending(name)] : []
@@ -229,7 +229,8 @@ import Testing
                             .folder(
                                 "科研費A_10万円",
                                 [
-                                    .folder("10_検討中"), .folder("30_発注済", [.folder(name)]),
+                                    .folder("10_検討中"),
+                                    .folder("30_発注済", [name.hasSuffix(".pdf") ? .file(name) : .folder(name)]),
                                     .folder("50_完了"),
                                 ])
                         ])
