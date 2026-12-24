@@ -18,14 +18,17 @@ public enum LedgerFormat: Hashable, Sendable {
     public static let fileName = "はじめにお読みください.txt"
     private static let itemName = "形式"
 
-    /// 書いていなければ、番号を付ける前からあるフォルダとみなす
+    /// 書いていなければ、番号を付ける前からあるフォルダとみなす。
+    /// 番号のつもりの行が項目として読めないときは、書いていないのとは区別する
     public init(text: String) {
         let values = Set(
             Memo(text: text).lines
                 .filter { $0.name?.precomposedStringWithCompatibilityMapping == Self.itemName }
                 .map { NameText.canonical($0.value) })
         guard let value = values.first else {
-            self = .supported
+            self =
+                text.split(whereSeparator: \.isNewline).contains(where: Self.looksLikeItem)
+                ? .unreadable : .supported
             return
         }
         guard values.count == 1, value.allSatisfy(\.isDigit), let number = Int(value), number > 0 else {
@@ -33,6 +36,12 @@ public enum LedgerFormat: Hashable, Sendable {
             return
         }
         self = number > Self.current ? .newer(number) : .supported
+    }
+
+    /// 記号と空白を除くと、「形式」で始まって数字が続く行か。`形式 2` や、空行の後ろの `形式: 2` が当てはまる
+    private static func looksLikeItem(_ line: Substring) -> Bool {
+        let text = NameText.canonical(line).filter { $0.isLetter || $0.isNumber }
+        return text.hasPrefix(itemName) && text.dropFirst(itemName.count).first?.isDigit == true
     }
 
     /// 最初の予算を作るときに、ルートに置く案内
