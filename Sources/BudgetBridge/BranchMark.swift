@@ -34,6 +34,8 @@ struct StageLabel: View {
             } icon: {
                 BranchMark(branch: branch)
             }
+            // macOS 27 からは、書かないとメニューの中で印が隠れる
+            .labelStyle(.titleAndIcon)
         } else {
             Text(name)
         }
