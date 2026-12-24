@@ -141,7 +141,7 @@ import Testing
         arrange(store, "C", "A", "B")
         undoManager.removeAllActions()
         let budget = try #require(store.ledger?.budgets.first)
-        var edit = try #require(BudgetEdit(budget))
+        var edit = BudgetEdit(budget)
         edit.name = "Z"
         #expect(await store.save(edit))
         try await wait { names(store) == ["Z", "A", "B"] }

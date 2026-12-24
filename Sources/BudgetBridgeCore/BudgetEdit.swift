@@ -25,11 +25,11 @@ public struct BudgetEdit: Identifiable, Sendable {
     /// 編集を始めたときの内容
     public let original: Budget
 
-    /// ルート自身が予算なら `nil`。名前を変えると、管理するフォルダを見失う
-    ///
+    /// 名前と金額を変えられるか。ルート自身が予算なら、フォルダの名前を変えると管理するフォルダを見失う
+    public var canRename: Bool { !original.path.components.isEmpty }
+
     /// - Parameter memo: 予算のフォルダのメモ。置いていなければ `nil`
-    public init?(_ budget: Budget, memo: BudgetMemo? = nil) {
-        guard !budget.path.components.isEmpty else { return nil }
+    public init(_ budget: Budget, memo: BudgetMemo? = nil) {
         originalMemo = memo
         schedule = ScheduleDraft(memo: memo)
         original = budget
@@ -80,7 +80,7 @@ public struct BudgetEdit: Identifiable, Sendable {
             Set(current.stages) == Set(original.stages)
         else { throw .changedElsewhere }
 
-        let budget = FolderPath(original.path.parent.components + [try budgetFolderName()])
+        let budget = try budgetPath()
         var stages: [(row: NewStage, new: StageFolder)] = []
         for flow in flows { stages += try folders(in: flow) }
         let stageRenames = stages.compactMap { row, new in
@@ -98,7 +98,10 @@ public struct BudgetEdit: Identifiable, Sendable {
         {
             throw .nameTaken(taken.path)
         }
-        var expected = Budget(path: budget, name: name.normalized, amount: try readAmount())
+        var expected =
+            canRename
+            ? Budget(path: budget, name: name.normalized, amount: try readAmount())
+            : Budget(path: budget, name: original.name, amount: original.amount)
         expected.stages = stages.map { _, new in
             StageFolder(
                 path: FolderPath(budget.components + new.path.components.dropFirst(budget.components.count)),
@@ -164,6 +167,10 @@ public struct BudgetEdit: Identifiable, Sendable {
     }
 
     private func readAmount() throws(BudgetProblem) -> Amount? { try NewBudget.amount(from: amount) }
+
+    private func budgetPath() throws(BudgetProblem) -> FolderPath {
+        canRename ? original.path.parent.appending(try budgetFolderName()) : original.path
+    }
 
     /// 名前も金額も変わらなければ、書き方が標準と違っていてもそのまま残す
     private func budgetFolderName() throws(BudgetProblem) -> String {

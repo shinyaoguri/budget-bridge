@@ -155,16 +155,12 @@ import Testing
         try #require(Ledger.read(root: root).budgets.first)
     }
 
-    @Test("金額の無い予算に残額の設定を出さず、ルート自身が予算なら名前の変更と削除を出さない")
+    @Test("ルート自身が予算なら、削除を出さない")
     func groups() throws {
         let normal = try budget(.folder("研究費", [.folder("科研費A_10万円", Self.stages)]))
-        #expect(BudgetCommand.groups(for: normal, among: [normal]) == [[.edit, .stageRules], [.delete]])
-        let withoutAmount = try budget(.folder("研究費", [.folder("科研費A", Self.stages)]))
-        #expect(BudgetCommand.groups(for: withoutAmount, among: [withoutAmount]) == [[.edit], [.delete]])
+        #expect(BudgetCommand.groups(for: normal, among: [normal]) == [[.edit], [.delete]])
         let root = try budget(.folder("科研費A_10万円", Self.stages))
-        #expect(BudgetCommand.groups(for: root, among: [root]) == [[.stageRules]])
-        let bare = try budget(.folder("科研費A", Self.stages))
-        #expect(BudgetCommand.groups(for: bare, among: [bare]).isEmpty)
+        #expect(BudgetCommand.groups(for: root, among: [root]) == [[.edit]])
     }
 
     @Test("端の予算には、動けない向きを出さない")

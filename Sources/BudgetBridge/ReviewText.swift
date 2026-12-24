@@ -304,14 +304,13 @@ extension FolderWriteError {
             case .uncreate, .discardBudget: "作成を取り消しませんでした"
             case .exclude: "対象外にしませんでした"
             case .include: "対象に戻しませんでした"
-            case .setRule: "残額から引く段階を変えませんでした"
             case .addDocument: "書類を足しませんでした"
             case .discardDocument: "取り消しませんでした"
             case .editBudget: "予算を変えませんでした"
             case .renamePeriod: "まとまりの名前を変えませんでした"
             case .deleteBudget: "予算を削除しませんでした"
             }
-        if [.editBudget, .renamePeriod, .setRule].contains(operation) {
+        if [.editBudget, .renamePeriod].contains(operation) {
             switch self {
             case .nameTaken: return "同じ名前のフォルダがあるので、\(kept)"
             case .sourceMissing, .destinationMissing:
