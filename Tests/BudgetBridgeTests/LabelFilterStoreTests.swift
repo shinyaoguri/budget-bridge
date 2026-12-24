@@ -40,7 +40,7 @@ import Testing
         new.draft.title = "机"
         new.draft.amount = "700円"
         new.draft.labels = labels
-        #expect(await store.create(new))
+        try await store.create(new)
         let deadline = ContinuousClock.now + .seconds(30)
         while store.edit?.draft.title != "机" {
             try #require(ContinuousClock.now < deadline)

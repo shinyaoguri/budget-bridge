@@ -66,7 +66,7 @@ import Testing
     func createAndUndo() async throws {
         let store = try await store()
         #expect(store.ledger?.budgets.isEmpty == true)
-        #expect(await store.create(try newBudget(store)) == Self.a)
+        #expect(try await store.create(newBudget(store)) == Self.a)
         try await wait { budgets(store) == [Self.a] }
         #expect(try names("2026年度/科研費A_10万円") == Self.standardFolders)
         #expect(store.ledger?.reviews.isEmpty == true)
@@ -90,7 +90,7 @@ import Testing
                 at: root.appending(path: "2026年度/科研費B_10万円/\(path)"), withIntermediateDirectories: true)
         }
         let store = try await store()
-        #expect(await store.create(try newBudget(store)) == Self.a)
+        #expect(try await store.create(newBudget(store)) == Self.a)
         try await wait { budgets(store).count == 2 }
         #expect(try names("2026年度/科研費A_10万円") == Self.standardFolders)
 
@@ -117,7 +117,7 @@ import Testing
         var new = try newBudget(store)
         #expect(candidates.unused(in: new.stages).map(\.name) == ["見積中"])
         candidates.add(try #require(candidates.unused(in: new.stages).first), to: &new.stages)
-        #expect(await store.create(new) == Self.a)
+        #expect(try await store.create(new) == Self.a)
         try await wait { budgets(store).count == 2 }
         let expected: Set = ["10_(未整理)", "20_(検討中)", "30_発注済", "40_(見積中)", "50_完了"]
         #expect(try names("2026年度/科研費A_10万円") == expected)
@@ -141,7 +141,7 @@ import Testing
             StageCandidates(in: try #require(store.ledger)).all.map(\.name)
         }
         #expect(try names() == ["未整理", "検討中", "発注済", "完了"])
-        #expect(await store.create(new) == Self.a)
+        #expect(try await store.create(new) == Self.a)
         try await wait { budgets(store) == [Self.a] }
         #expect(try names() == ["未整理", "検討中", "発注済", "受取済", "完了"])
         undoManager.undo()
@@ -156,7 +156,7 @@ import Testing
         // 作成と設定の変更を、別々に取り消せるようにする
         undoManager.groupsByEvent = false
         undoManager.beginUndoGrouping()
-        _ = await store.create(try newBudget(store))
+        try await store.create(newBudget(store))
         undoManager.endUndoGrouping()
         try await wait { budgets(store).count == 2 }
         let original = try names("2026年度/科研費A_10万円")
@@ -164,7 +164,7 @@ import Testing
         undoManager.beginUndoGrouping()
         var edit = BudgetEdit(budget)
         edit.flows[0].stages[2].deducts = false
-        #expect(await store.save(edit))
+        try await store.save(edit)
         undoManager.endUndoGrouping()
         #expect(try names("2026年度/科研費A_10万円") == ["10_(未整理)", "20_(検討中)", "30_(発注済)", "40_完了"])
 
@@ -178,7 +178,7 @@ import Testing
     @Test("作った後に案件が入っていれば、取り消さずに残して知らせる")
     func undoWithCase() async throws {
         let store = try await store()
-        _ = await store.create(try newBudget(store))
+        try await store.create(newBudget(store))
         try await wait { budgets(store) == [Self.a] }
         let item = root.appending(path: "2026年度/科研費A_10万円/30_発注済/電球_500円")
         try FileManager.default.createDirectory(at: item, withIntermediateDirectories: false)
@@ -194,8 +194,10 @@ import Testing
         let folder = root.appending(path: "2026年度/科研費A_10万円/資料")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let store = try await store()
-        #expect(await store.create(try newBudget(store)) == nil)
-        #expect(store.problem == FolderWriteError.nameTaken.message(for: .createBudget))
+        await #expect(throws: ChangeRefusal(message: FolderWriteError.nameTaken.message(for: .createBudget)))
+        {
+            try await store.create(newBudget(store))
+        }
         #expect(try names("2026年度/科研費A_10万円") == ["資料"])
         #expect(!undoManager.canUndo)
     }
@@ -203,8 +205,9 @@ import Testing
     @Test("作れない内容なら、何も変えずに理由を残す")
     func refused() async throws {
         let store = try await store()
-        #expect(await store.create(try newBudget(store, name: "")) == nil)
-        #expect(store.problem == BudgetProblem.missingName.message)
+        await #expect(throws: ChangeRefusal(message: BudgetProblem.missingName.message)) {
+            try await store.create(newBudget(store, name: ""))
+        }
         #expect(try names().isEmpty)
     }
 
@@ -214,7 +217,7 @@ import Testing
         let store = try await store()
         var new = try newBudget(store)
         new.schedule.end = "2027-01-31"
-        #expect(await store.create(new) == Self.a)
+        #expect(try await store.create(new) == Self.a)
         let count = isNewPeriod ? 1 : 2
         try await wait { budgets(store).count == count }
         let file = root.appending(path: "2026年度/科研費A_10万円/メモ.txt")

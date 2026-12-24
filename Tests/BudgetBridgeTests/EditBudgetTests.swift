@@ -66,7 +66,7 @@ import Testing
     func editAndUndo() async throws {
         let store = try await store()
         #expect(remaining(store) == 99_500)
-        #expect(await store.save(try edit(store)))
+        try await store.save(edit(store))
         try await wait { budgets(store) == [Self.new] }
         let ledger = try #require(store.ledger)
         #expect(ledger.budgets[0].stages.map(\.stage.name).sorted() == ["完了", "注文済", "相談中"].sorted())
@@ -94,7 +94,7 @@ import Testing
         store.updateEdit(try #require(store.edit).id) { $0.draft.title = "蛍光灯" }
         store.selection.add([FolderPath(Self.old.components + ["10_(検討中)", "机_3000円"])])
 
-        #expect(await store.save(try edit(store)))
+        try await store.save(edit(store))
         try await wait { budgets(store) == [Self.new] }
         #expect(store.budgetSelection == .budget(Self.new))
         #expect(store.selectedCase == FolderPath(Self.new.components + ["20_注文済", "電球_500円"]))
@@ -124,7 +124,7 @@ import Testing
         edit.flows[0].stages.insert(NewStage(name: "見積中"), at: 0)
         edit.flows[0].stages[2].deducts = true
         edit.flows[0].stages[1].deducts = false
-        #expect(await store.save(edit))
+        try await store.save(edit)
         try await wait { budgets(store) == [Self.new] }
         #expect(stages(store) == ["10_見積中", "20_(注文済)", "30_相談中"])
         #expect(remaining(store) == 197_000)
@@ -156,7 +156,7 @@ import Testing
         let unused = candidates.unused(in: edit.flows[0].stages)
         #expect(unused.map(\.name) == ["未整理", "受取済"])
         candidates.add(unused[1], to: &edit.flows[0].stages)
-        #expect(await store.save(edit))
+        try await store.save(edit)
         let names = try FileManager.default.contentsOfDirectory(
             atPath: root.appending(path: "2026年度/科研費A_10万円").path)
         #expect(
@@ -171,8 +171,9 @@ import Testing
         let budget = try #require(store.ledger?.budgets.first)
         var edit = BudgetEdit(budget)
         edit.flows[0].stages.removeLast()
-        #expect(await !store.save(edit))
-        #expect(store.problem == FolderWriteError.notEmpty.message(for: .editBudget))
+        await #expect(throws: ChangeRefusal(message: FolderWriteError.notEmpty.message(for: .editBudget))) {
+            try await store.save(edit)
+        }
         #expect(!undoManager.canUndo)
         #expect(
             FileManager.default.fileExists(
@@ -185,7 +186,7 @@ import Testing
         let budget = try #require(store.ledger?.budgets.first)
         var edit = BudgetEdit(budget)
         edit.flows[0].stages.append(NewStage(name: "精算済"))
-        #expect(await store.save(edit))
+        try await store.save(edit)
         let added = root.appending(path: "2026年度/科研費A_10万円/40_精算済/電池_100円")
         try FileManager.default.createDirectory(at: added, withIntermediateDirectories: false)
         undoManager.undo()
@@ -200,8 +201,10 @@ import Testing
             guard destination.lastPathComponent != "基盤_20万円" else { throw FolderWriteError.notPermitted }
             try FolderWriter.move(source, to: destination)
         }
-        #expect(await !store.save(try edit(store)))
-        #expect(store.problem == FolderWriteError.notPermitted.message(for: .editBudget))
+        await #expect(throws: ChangeRefusal(message: FolderWriteError.notPermitted.message(for: .editBudget)))
+        {
+            try await store.save(edit(store))
+        }
         #expect(!undoManager.canUndo)
         await store.refresh()
         #expect(budgets(store) == [Self.old])
@@ -213,11 +216,12 @@ import Testing
         let store = try await store()
         var edit = try edit(store)
         edit.name = ""
-        #expect(await !store.save(edit))
-        #expect(store.problem == BudgetProblem.missingName.message)
-        store.problem = nil
+        await #expect(throws: ChangeRefusal(message: BudgetProblem.missingName.message)) {
+            try await store.save(edit)
+        }
+        #expect(store.problem == nil)
         let unchanged = BudgetEdit(edit.original)
-        #expect(await store.save(unchanged))
+        try await store.save(unchanged)
         #expect(!undoManager.canUndo)
     }
 
@@ -231,7 +235,7 @@ import Testing
         store.setCollapsed(true, period: Self.old.parent)
         var period = try #require(PeriodRename(Self.old.parent))
         period.name = "R8"
-        #expect(await store.save(period))
+        try await store.save(period)
         let new = FolderPath(["R8", "科研費A_10万円"])
         try await wait { budgets(store) == [new] }
         #expect(store.budgetSelection == .budget(new))
@@ -267,7 +271,7 @@ import Testing
         edit.amount = "20万円"
         edit.schedule?.end = "2027-01-31"
         edit.schedule?.rows.append(.init(label: "発注の締切", date: "2026-12-18"))
-        #expect(await store.save(edit))
+        try await store.save(edit)
         try await wait { budgets(store) == [Self.new] }
         #expect(memo(Self.new) == "終了: 2027-01-31\n発注の締切: 2026-12-18\n")
         let budget = try #require(store.ledger?.budgets.first)
@@ -290,8 +294,8 @@ import Testing
         edit.name = "基盤"
         edit.schedule?.end = "2027-01-31"
         try Data("ほかで書いた".utf8).write(to: memoFile(Self.old))
-        #expect(await store.save(edit) == false)
-        #expect(store.problem?.contains("ほかで書き換えられた") == true)
+        let refusal = await #expect(throws: ChangeRefusal.self) { try await store.save(edit) }
+        #expect(refusal?.message.contains("ほかで書き換えられた") == true)
         #expect(memo(Self.old) == "ほかで書いた")
         #expect(budgets(store) == [Self.old])
     }
@@ -303,8 +307,9 @@ import Testing
         edit.schedule?.end = "2027-01-31"
         try Data("形式: いち\n".utf8).write(to: root.appending(path: "はじめにお読みください.txt"))
         await store.refresh()
-        #expect(await store.save(edit) == false)
-        #expect(store.problem == LedgerFormat.unreadable.message)
+        await #expect(throws: ChangeRefusal(message: try #require(LedgerFormat.unreadable.message))) {
+            try await store.save(edit)
+        }
         #expect(memo(Self.old) == nil)
     }
 

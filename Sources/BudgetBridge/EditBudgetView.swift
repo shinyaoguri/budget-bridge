@@ -27,7 +27,7 @@ struct EditBudgetView: View {
         FolderEditSheet(
             changes: plan.map { $0.lines + dateLines },
             input: [edit.name, edit.amount, edit.flows.map(\.stages), edit.schedule],
-            save: { await store.save(edit) }
+            save: { () async throws(ChangeRefusal) in try await store.save(edit) }
         ) { save, scroller in
             Section {
                 Group {
@@ -116,7 +116,8 @@ struct RenamePeriodView: View {
 
     var body: some View {
         FolderEditSheet(
-            changes: plan.map { $0.map(\.line) }, input: [period.name], save: { await store.save(period) }
+            changes: plan.map { $0.map(\.line) }, input: [period.name],
+            save: { () async throws(ChangeRefusal) in try await store.save(period) }
         ) { save, _ in
             Section("まとまり") {
                 TextField("まとまりの名前", text: $period.name, prompt: Text("例: 2026年度")).onSubmit(save)
@@ -134,87 +135,60 @@ private struct FolderEditSheet<Fields: View>: View {
     let changes: Result<[String], BudgetProblem>
     /// 入力した内容。変わったら、前にできなかった理由を消す
     let input: [AnyHashable]
-    /// 保存できたか
-    let save: () async -> Bool
+    let save: () async throws(ChangeRefusal) -> Void
     @ViewBuilder let fields: (_ save: @escaping () -> Void, _ scroller: ScrollViewProxy) -> Fields
-    @State private var isSaving = false
-    /// 保存しようとして、できなかった理由
-    @State private var failure: String?
+    @State private var submission = SheetSubmission()
 
-    private var canSave: Bool { !isSaving && (try? changes.get())?.isEmpty == false }
+    private var canSave: Bool { (try? changes.get())?.isEmpty == false }
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollViewReader { scroller in
                 Form { fields(submit, scroller) }
                     .formStyle(.grouped)
-                    .disabled(isSaving)
+                    .disabled(submission.isRunning)
             }
-            Divider()
-            VStack(alignment: .leading, spacing: 8) {
-                Text("変わるもの").font(.headline)
-                result
-                if let failure { Label(failure, systemImage: "xmark.octagon.fill").foregroundStyle(.red) }
+            SheetFooter(
+                title: "変わるもの", submission: submission, confirmLabel: "保存", canConfirm: canSave,
+                confirm: submit
+            ) {
+                // 保存した後は、読み直した内容と入力を比べても意味が無い
+                if submission.isRunning {
+                    Text("保存しています…").foregroundStyle(.secondary)
+                } else {
+                    InputOutcome(outcome: changes, ready: list)
+                }
+            } notes: {
+            } extraButtons: {
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding([.horizontal, .top], 20)
-            HStack {
-                if isSaving { ProgressView().controlSize(.small) }
-                Spacer()
-                Button("キャンセル", role: .cancel) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                    // 途中で閉じると、できなかった理由を見せられない
-                    .disabled(isSaving)
-                Button("保存", action: submit)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!canSave)
-            }
-            .padding(16)
         }
-        .interactiveDismissDisabled(isSaving)
-        .onChange(of: input) { failure = nil }
+        .onChange(of: input) { submission.forgetRefusal() }
     }
 
-    @ViewBuilder private var result: some View {
-        // 保存した後は、読み直した内容と入力を比べても意味が無い
-        if isSaving {
-            Text("保存しています…").foregroundStyle(.secondary)
+    @ViewBuilder private func list(_ lines: [String]) -> some View {
+        if lines.isEmpty {
+            Text("変わるものはありません").foregroundStyle(.secondary)
         } else {
-            switch changes {
-            case .success(let lines) where lines.isEmpty:
-                Text("変わるものはありません").foregroundStyle(.secondary)
-            case .success(let lines):
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(lines, id: \.self) { Text($0) }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(lines, id: \.self) { Text($0) }
                 }
-                .frame(maxHeight: 110)
-                .fixedSize(horizontal: false, vertical: true)
-            case .failure(let problem) where problem.isUnfilled:
-                // まだ入れていないだけなので、間違いのようには見せない
-                Text(problem.message).foregroundStyle(.secondary)
-            case .failure(let problem):
-                Label(problem.message, systemImage: "pencil.slash").foregroundStyle(.red)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
             }
+            .frame(maxHeight: 110)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private func submit() {
         guard canSave else { return }
-        isSaving = true
-        failure = nil
         Task {
-            if await save() {
-                dismiss()
-            } else {
-                // 帯はシートの後ろに隠れるので、ここに出す
-                failure = store.problem
-                store.problem = nil
-                isSaving = false
+            let isDone = await submission.run(on: store) { () async throws(ChangeRefusal) in
+                try await save()
+                return []
             }
+            if isDone { dismiss() }
         }
     }
 }

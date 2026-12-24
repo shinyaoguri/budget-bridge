@@ -71,8 +71,7 @@ import Testing
     @Test("作ると、フォルダができて詳細が開く。⌘Z で消え、やり直すとまたできる")
     func createAndUndo() async throws {
         let store = try await store()
-        store.problem = "前の失敗"
-        #expect(await store.create(try newCase(store)))
+        try await store.create(newCase(store))
         try await wait { store.selectedCase == Self.desk }
         #expect(try names() == ["電球_500円", "机_700円"])
         #expect(store.problem == nil)
@@ -91,7 +90,7 @@ import Testing
     @Test("作った後に書類が入っていれば、取り消さずに残して知らせる")
     func undoWithDocument() async throws {
         let store = try await store()
-        #expect(await store.create(try newCase(store)))
+        try await store.create(newCase(store))
         try await wait { store.selectedCase == Self.desk }
         let document = root.appending(path: "科研費A_10万円/10_検討中/机_700円/請求書.pdf")
         try Data("書類".utf8).write(to: document)
@@ -106,7 +105,7 @@ import Testing
     @Test("Finder で開いて .DS_Store ができただけなら、作成を取り消せて、ゴミ箱へ移る")
     func undoAfterOpeningInFinder() async throws {
         let store = try await store()
-        #expect(await store.create(try newCase(store)))
+        try await store.create(newCase(store))
         try await wait { store.selectedCase == Self.desk }
         try Data("Finder".utf8).write(to: root.appending(path: "科研費A_10万円/10_検討中/机_700円/.DS_Store"))
 
@@ -120,7 +119,7 @@ import Testing
     @Test("作った後に改名しても、順に取り消せる")
     func undoAfterRename() async throws {
         let store = try await store()
-        #expect(await store.create(try newCase(store)))
+        try await store.create(newCase(store))
         try await wait { store.selectedCase == Self.desk }
         // 操作ごとに分けて取り消せるように、記録が閉じるのを待つ
         try await wait { undoManager.groupingLevel == 0 }
@@ -140,8 +139,9 @@ import Testing
         let new = try newCase(store)
         let taken = root.appending(path: "科研費A_10万円/10_検討中/机_700円")
         try FileManager.default.createDirectory(at: taken, withIntermediateDirectories: false)
-        #expect(await !store.create(new))
-        #expect(store.problem == FolderWriteError.nameTaken.message(for: .create))
+        await #expect(throws: ChangeRefusal(message: FolderWriteError.nameTaken.message(for: .create))) {
+            try await store.create(new)
+        }
         #expect(!undoManager.canUndo)
         // 読み直した後は、案を出せる
         try await wait { shown(store).contains("机_700円") }
@@ -151,8 +151,9 @@ import Testing
     @Test("作れない内容なら、何も変えずに理由を残す")
     func refused() async throws {
         let store = try await store()
-        #expect(await !store.create(try newCase(store, title: "電球", amount: "500円")))
-        #expect(store.problem == NewCaseProblem.nameTaken(Self.bulb).message)
+        await #expect(throws: ChangeRefusal(message: NewCaseProblem.nameTaken(Self.bulb).message)) {
+            try await store.create(newCase(store, title: "電球", amount: "500円"))
+        }
         #expect(try names() == ["電球_500円"])
         #expect(!undoManager.canUndo)
     }
@@ -174,7 +175,7 @@ import Testing
         await store.readTemplate()
         var new = try newCase(store)
         new.invoiceNumber = " 0001 "
-        #expect(await store.create(new))
+        try await store.create(new)
         #expect(store.problem == nil)
         #expect(try Data(contentsOf: deskMemo) == Data(memo.utf8))
         try await wait { store.selectedCase == Self.desk }
@@ -193,9 +194,10 @@ import Testing
         await store.readTemplate()
         var new = try newCase(store)
         new.invoiceNumber = "0001"
-        #expect(await store.create(new))
+        let notices = try await store.create(new)
         #expect(try Data(contentsOf: deskMemo) == template)
-        #expect(store.problem?.contains("請求書番号をメモに書いていません") == true)
+        #expect(notices.count == 1)
+        #expect(notices.first?.contains("請求書番号をメモに書いていません") == true)
     }
 
     @Test("別の案件に入力の途中なら、作っても詳細を切り替えない")
@@ -203,7 +205,7 @@ import Testing
         let store = try await store()
         store.selectedCase = Self.bulb
         store.updateEdit(try #require(store.edit).id) { $0.draft.amount = "600円" }
-        #expect(await store.create(try newCase(store)))
+        try await store.create(newCase(store))
         try await wait { shown(store).contains("机_700円") }
         #expect(store.selectedCase == Self.bulb)
         #expect(store.edit?.draft.amount == "600円")

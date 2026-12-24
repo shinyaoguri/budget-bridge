@@ -143,14 +143,14 @@ import Testing
         let budget = try #require(store.ledger?.budgets.first)
         var edit = BudgetEdit(budget)
         edit.name = "Z"
-        #expect(await store.save(edit))
+        try await store.save(edit)
         try await wait { names(store) == ["Z", "A", "B"] }
         undoManager.undo()
         try await wait { names(store) == ["C", "A", "B"] }
 
         var period = try #require(PeriodRename(Self.period))
         period.name = "R8"
-        #expect(await store.save(period))
+        try await store.save(period)
         try await wait { store.ledger?.budgets.first?.period == "R8" }
         #expect(names(store) == ["C", "A", "B"])
         #expect(!store.budgetOrder.isArranged(in: Self.period))

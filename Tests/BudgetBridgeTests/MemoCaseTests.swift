@@ -280,7 +280,7 @@ import Testing
         try Data("購入先: \n".utf8).write(to: root.appending(path: "メモのひな形.txt"))
         let store = try await store()
         await store.readTemplate()
-        #expect(await store.create(try newCase(store)))
+        try await store.create(newCase(store))
         #expect(try written("机") == "購入先: \n")
         try await wait { store.selectedCase?.name == "机" }
 
@@ -297,7 +297,7 @@ import Testing
         try Data("購入先: \n".utf8).write(to: root.appending(path: "メモのひな形.txt"))
         let store = try await store()
         await store.readTemplate()
-        #expect(await store.create(try newCase(store)))
+        try await store.create(newCase(store))
         try await wait { store.selectedCase?.name == "机" }
         await store.readMemo()
         store.updateEdit(try #require(store.edit).id) { $0.memo.edit?.draft.setValue("Acme", at: 0) }
@@ -316,7 +316,7 @@ import Testing
         let store = try await store()
         await store.readTemplate()
         #expect(store.template == .failed)
-        #expect(await store.create(try newCase(store)))
+        try await store.create(newCase(store))
         #expect(!FileManager.default.fileExists(atPath: memo("机").path))
     }
 }

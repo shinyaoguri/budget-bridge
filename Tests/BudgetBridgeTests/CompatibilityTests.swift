@@ -164,7 +164,7 @@ import Testing
                 new.draft.title = "新しい案件\(index)"
                 new.draft.amount = "100円"
                 let stage = try #require(found.stages.first { $0.path == new.stage })
-                #expect(await store.create(new))
+                try await store.create(new)
                 var item = FolderMeaning.Case(
                     flow: stage.flow, stage: stage.stage.name, folder: "", title: "新しい案件\(index)",
                     amount: "100円", labels: [], memo: template.map(FolderMeaning.Memo.init(text:)))
@@ -183,7 +183,7 @@ import Testing
             new.name = "新しい予算"
             new.amount = "10万円"
             new.stages = [NewStage(name: "検討中", deducts: false), NewStage(name: "発注済")]
-            #expect(await store.create(new) != nil)
+            try await store.create(new)
             expected.budgets.append(
                 FolderMeaning.Budget(
                     name: "新しい予算", amount: "100000円",
@@ -224,7 +224,7 @@ import Testing
                         budget.cases[item].stage = "変えた段階"
                     }
                 }
-                #expect(await store.save(edit))
+                try await store.save(edit)
                 expected.budgets[index] = budget
                 try await self.expect(
                     store, toMean: expected.recounted, budget.name, comparing: \.withExcludedNames)
@@ -244,7 +244,7 @@ import Testing
                             edit.flows[flow].stages[index].deducts.toggle()
                         }
                     }
-                    #expect(await store.save(edit))
+                    try await store.save(edit)
                     for item in budget.stages.indices where budget.stages[item].name == stage {
                         expected.budgets[index].stages[item].deducts.toggle()
                     }
@@ -281,7 +281,7 @@ import Testing
             for period in Set(expected.budgets.compactMap(\.period)) {
                 var rename = try #require(PeriodRename(FolderPath([period])))
                 rename.name = "改名したまとまり"
-                #expect(await store.save(rename))
+                try await store.save(rename)
                 for index in expected.budgets.indices where expected.budgets[index].period == period {
                     expected.budgets[index].period = rename.name
                 }

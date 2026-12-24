@@ -12,17 +12,13 @@ struct NewCaseView: View {
     let created: (FolderPath) -> Void
     /// 選んでいない方の分け方で打った内容。選び直したら戻す
     @State private var regrouped: NewCase?
-    @State private var isCreating = false
-    /// 作ろうとして、できなかった理由
-    @State private var failure: String?
-    /// 作れた案件についての知らせ。帯はシートの後ろに隠れるので、閉じるまで溜めておく
-    @State private var warnings: [String] = []
+    @State private var submission = SheetSubmission()
 
     private var ledger: Ledger { store.ledger ?? Ledger() }
 
     /// 書類を読めるまでは作れない
     private var canCreate: Bool {
-        !isCreating && new.problem(in: ledger) == nil && (documents == nil || documents?.documents != nil)
+        new.problem(in: ledger) == nil && (documents == nil || documents?.documents != nil)
     }
 
     var body: some View {
@@ -36,17 +32,17 @@ struct NewCaseView: View {
                     DocumentPane(documents: documents)
                 }
                 .frame(width: 540)
-                .disabled(isCreating)
+                .disabled(submission.isRunning)
                 .task { await documents.load() }
                 Divider()
             }
             form
         }
         .frame(height: documents == nil ? 620 : 700)
-        .onChange(of: new.draft) { failure = nil }
+        .onChange(of: new.draft) { submission.forgetRefusal() }
         .onChange(of: documents?.proposal) { fill() }
         // 作っている間に読めた値は、作れなかったときに入れる
-        .onChange(of: isCreating) { fill() }
+        .onChange(of: submission.isRunning) { fill() }
         .task { await store.readTemplate() }
     }
 
@@ -107,54 +103,36 @@ struct NewCaseView: View {
                 }
             }
             .formStyle(.grouped)
-            .disabled(isCreating)
+            .disabled(submission.isRunning)
             // 次の書類へ進んだら、送った位置と打っていた欄を引き継がない
             .id(new.id)
-            Divider()
-            // 名前と、作れない理由は、入力欄を送っても隠れないようにする
-            VStack(alignment: .leading, spacing: 8) {
-                Text("できあがるフォルダ名").font(.headline)
-                result
-                templateNote.font(.callout)
-                documentsNote.font(.callout)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding([.horizontal, .top], 20)
-            HStack {
-                if isCreating { ProgressView().controlSize(.small) }
-                Spacer()
-                Button(documents?.position == nil ? "キャンセル" : "ここでやめる", role: .cancel) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                    .help(documents?.position == nil ? "" : "ここまでに作った案件は残る")
+            SheetFooter(
+                title: "できあがるフォルダ名", submission: submission,
+                cancelLabel: documents?.position == nil ? "キャンセル" : "ここでやめる",
+                cancelHelp: documents?.position == nil ? "" : "ここまでに作った案件は残る",
+                confirmLabel: "作る", canConfirm: canCreate, confirm: create
+            ) {
+                InputOutcome(outcome: destination) { Text($0.name ?? "").textSelection(.enabled) }
+                if let title = new.suggestedTitle(in: ledger) {
+                    Button("件名を「\(title)」にする") { new.draft.title = title }
+                }
+            } notes: {
+                templateNote
+                documentsNote
+            } extraButtons: {
                 // 最後の 1 枚でも残す。消すと隣のボタンがずれて、続けて押したときに押し間違える
                 if documents?.position != nil {
                     Button("飛ばす", action: advance)
-                        .disabled(isCreating)
+                        .disabled(submission.isRunning)
                         .help("この書類の案件は作らずに進む")
                 }
-                Button("作る", action: create)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!canCreate)
             }
-            .padding(16)
         }
         .frame(width: 480)
     }
 
-    @ViewBuilder private var result: some View {
-        switch Result(catching: { () throws(NewCaseProblem) in try new.destination(in: ledger) }) {
-        case .success(let path):
-            Text(path.name ?? "").textSelection(.enabled)
-        case .failure(let problem) where problem.isUnfilled:
-            // まだ入れていないだけなので、間違いのようには見せない
-            Text(problem.message).foregroundStyle(.secondary)
-        case .failure(let problem):
-            Label(problem.message, systemImage: "pencil.slash").foregroundStyle(.red)
-        }
-        if let title = new.suggestedTitle(in: ledger) {
-            Button("件名を「\(title)」にする") { new.draft.title = title }
-        }
-        if let failure { Label(failure, systemImage: "xmark.octagon.fill").foregroundStyle(.red) }
+    private var destination: Result<FolderPath, NewCaseProblem> {
+        Result { () throws(NewCaseProblem) in try new.destination(in: ledger) }
     }
 
     @ViewBuilder private var templateNote: some View {
@@ -218,7 +196,7 @@ struct NewCaseView: View {
     }
 
     private func fill() {
-        if let documents, !isCreating { new.fill(with: documents.proposal) }
+        if let documents, !submission.isRunning { new.fill(with: documents.proposal) }
     }
 
     /// 分け方を選び直す。打った内容は、分け方ごとに残す
@@ -239,30 +217,19 @@ struct NewCaseView: View {
 
     private func show(_ next: NewCase) {
         new = next
-        failure = nil
-        isCreating = false
+        submission.reset()
         fill()
     }
 
-    /// 次の案件を作ると前の知らせは消えるので、溜めた分をまとめて出し直す
-    private func showWarnings() { store.problem = warnings.isEmpty ? nil : warnings.joined(separator: "\n") }
-
     private func create() {
         guard canCreate, let budget = new.budget else { return }
-        isCreating = true
-        failure = nil
         Task {
-            if await store.create(new, documents: documents?.documents ?? []) {
-                if let warning = store.problem { warnings.append(warning) }
-                showWarnings()
-                created(budget)
-                advance()
-            } else {
-                // 帯はシートの後ろに隠れるので、ここに出す
-                failure = store.problem
-                showWarnings()
-                isCreating = false
+            let isDone = await submission.run(on: store) { () async throws(ChangeRefusal) in
+                try await store.create(new, documents: documents?.documents ?? [])
             }
+            guard isDone else { return }
+            created(budget)
+            advance()
         }
     }
 }

@@ -624,41 +624,38 @@ extension LedgerStore {
     /// 案件のフォルダを作り、詳細を開く
     ///
     /// - Parameter documents: 入れる書類
-    /// - Returns: 作れたか。作れなければ `problem` に理由が残る。作れても、元の場所に残った書類か、書けなかった請求書番号があれば `problem` で知らせる
-    func create(_ new: NewCase, documents: [SourceDocument] = []) async -> Bool {
-        guard let ledger else { return refuse() }
+    /// - Returns: 作れても知らせること。元の場所に残った書類と、書けなかった請求書番号
+    @discardableResult
+    func create(_ new: NewCase, documents: [SourceDocument] = []) async throws(ChangeRefusal) -> [String] {
+        let ledger = try readLedger()
         let path: FolderPath
         do { path = try new.destination(in: ledger) } catch {
-            problem = error.message
-            return false
+            throw ChangeRefusal(message: error.message)
         }
         guard let stage = place(path.parent), let name = path.name else {
-            problem = FolderWriteError.destinationMissing.message(for: .create)
-            return false
+            throw refusal(.destinationMissing, .create)
         }
         let found: Data? = if case .ready(let data) = template { data } else { nil }
         let memo = new.memo(from: found)
-        let isDone = await run(
+        let done = try await runOrRefuse(
             .create(.init(folder: stage.child(name), memo: memo.data, documents: documents)))
-        if isDone, memo.isMissingNumber {
-            let message = "「\(Memo.templateFileName)」が UTF-8 のテキストではないので、請求書番号をメモに書いていません"
-            problem = [problem, message].compactMap(\.self).joined(separator: "\n")
-        }
-        return isDone
+        return [
+            SourceDocument.leftBehindMessage(for: done.addedDocuments),
+            memo.isMissingNumber
+                ? "「\(Memo.templateFileName)」が UTF-8 のテキストではないので、請求書番号をメモに書いていません" : nil,
+        ].compactMap(\.self)
     }
 
     /// 予算のフォルダを、段階ごと作る。まとまりのフォルダが無ければ、それも作る
     ///
-    /// - Returns: 作った予算の位置。作れなければ `nil` で、`problem` に理由が残る
-    func create(_ new: NewBudget) async -> FolderPath? {
-        guard let root, let ledger else {
-            _ = refuse()
-            return nil
-        }
+    /// - Returns: 作った予算の位置
+    @discardableResult
+    func create(_ new: NewBudget) async throws(ChangeRefusal) -> FolderPath {
+        let ledger = try readLedger()
+        guard let root else { throw refusal(.destinationMissing, .createBudget) }
         let plan: NewBudget.Plan
         do { plan = try self.plan(for: new, in: ledger) } catch {
-            problem = error.message
-            return nil
+            throw ChangeRefusal(message: error.message)
         }
         var path = plan.budget
         var contents = plan.stages.map { NewFolder($0.name) }
@@ -669,19 +666,25 @@ extension LedgerStore {
             path = path.parent
         }
         let folder = FolderWriter.child(of: urls[path.parent] ?? root, named: path.name ?? "")
-        let isDone = await run(
+        _ = try await runOrRefuse(
             .createBudget(
                 .init(
                     folder: Place(url: folder, path: path), contents: contents, memo: memo, root: root,
                     // 番号を付ける前からあるフォルダには、番号を書き足さない
                     guides: ledger.budgets.isEmpty ? [.people, .agents] : [.agents])))
-        return isDone ? plan.budget : nil
+        return plan.budget
     }
 
-    /// 入力している間に、知らない形式に変わっていたことを伝える
-    private func refuse() -> Bool {
-        problem = format.message
-        return false
+    /// 読めている内容。入力している間に知らない形式に変わっていれば、無くなっている
+    private func readLedger() throws(ChangeRefusal) -> Ledger {
+        guard let ledger else {
+            throw ChangeRefusal(message: format.message ?? LedgerFormat.unread.message ?? "")
+        }
+        return ledger
+    }
+
+    private func refusal(_ error: FolderWriteError, _ operation: FolderChange.Operation) -> ChangeRefusal {
+        ChangeRefusal(message: error.message(for: operation))
     }
 
     func plan(for new: NewBudget, in ledger: Ledger) throws(BudgetProblem) -> NewBudget.Plan {
@@ -696,36 +699,26 @@ extension LedgerStore {
         try period.plan(in: ledger, rootName: root?.lastPathComponent ?? "")
     }
 
-    /// 予算の名前・金額・段階と、期間と日付を変える
-    ///
-    /// - Returns: 変えられたか、変えるところが無かったか。変えられなければ `problem` に理由が残る
-    func save(_ edit: BudgetEdit) async -> Bool {
-        guard let ledger else { return refuse() }
-        do {
-            let plan = try plan(for: edit, in: ledger)
-            return await change(plan, of: edit.original.path, replacing: edit.schedule?.base)
-        } catch {
-            problem = error.message
-            return false
+    /// 予算の名前・金額・段階と、期間と日付を変える。変えるところが無ければ、何もしない
+    func save(_ edit: BudgetEdit) async throws(ChangeRefusal) {
+        let ledger = try readLedger()
+        let plan: BudgetEdit.Plan
+        do { plan = try self.plan(for: edit, in: ledger) } catch {
+            throw ChangeRefusal(message: error.message)
         }
+        try await change(plan, of: edit.original.path, replacing: edit.schedule?.base)
     }
 
-    /// まとまりの名前を変える
-    ///
-    /// - Returns: 変えられたか、変えるところが無かったか。変えられなければ `problem` に理由が残る
-    func save(_ period: PeriodRename) async -> Bool {
-        guard let ledger else { return refuse() }
+    /// まとまりの名前を変える。変えるところが無ければ、何もしない
+    func save(_ period: PeriodRename) async throws(ChangeRefusal) {
+        let ledger = try readLedger()
         let rename: FolderRename?
         do { rename = try plan(for: period, in: ledger) } catch {
-            problem = error.message
-            return false
+            throw ChangeRefusal(message: error.message)
         }
-        guard let rename else { return true }
-        guard let folder = place(rename.from) else {
-            problem = FolderWriteError.sourceMissing.message(for: .renamePeriod)
-            return false
-        }
-        return await run(
+        guard let rename else { return }
+        guard let folder = place(rename.from) else { throw refusal(.sourceMissing, .renamePeriod) }
+        _ = try await runOrRefuse(
             .renamePeriod(.init(source: folder, destination: folder.renamed(to: rename.to.name ?? ""))))
     }
 
@@ -756,38 +749,30 @@ extension LedgerStore {
     /// - Parameter memo: 編集を始めたときのメモ
     private func change(
         _ plan: BudgetEdit.Plan, of budget: FolderPath, replacing memo: String?
-    ) async -> Bool {
-        guard !plan.isEmpty else { return true }
-        guard let folder = urls[budget] else {
-            problem = FolderWriteError.sourceMissing.message(for: .editBudget)
-            return false
-        }
+    ) async throws(ChangeRefusal) {
+        guard !plan.isEmpty else { return }
+        guard let folder = urls[budget] else { throw refusal(.sourceMissing, .editBudget) }
         var steps: [FolderStep] = []
         var last: [FolderStep] = []
         if let new = plan.memo { steps.append(.writeMemo(in: folder, from: memo, to: new)) }
         for path in plan.removed {
-            guard let stage = urls[path] else {
-                problem = FolderWriteError.sourceMissing.message(for: .editBudget)
-                return false
-            }
+            guard let stage = urls[path] else { throw refusal(.sourceMissing, .editBudget) }
             steps.append(.discard(stage))
         }
         for rename in plan.renames {
             guard let source = urls[rename.from], let name = rename.to.name else {
-                problem = FolderWriteError.sourceMissing.message(for: .editBudget)
-                return false
+                throw refusal(.sourceMissing, .editBudget)
             }
             let step = FolderStep.rename(source, to: FolderWriter.renamed(source, to: name))
             if rename.from == budget { last.append(step) } else { steps.append(step) }
         }
         for path in plan.created {
             guard let parent = urls[path.parent], let name = path.name else {
-                problem = FolderWriteError.destinationMissing.message(for: .editBudget)
-                return false
+                throw refusal(.destinationMissing, .editBudget)
             }
             steps.append(.create(FolderWriter.child(of: parent, named: name)))
         }
-        return await run(
+        _ = try await runOrRefuse(
             .editBudget(
                 .init(budget: budget, result: plan.budget, steps: steps + last, renames: plan.renames)))
     }
@@ -871,6 +856,15 @@ extension LedgerStore {
         return failures.isEmpty
     }
 
+    /// 変更を行い、できたら取り消せるようにする。シートから使うので、結果は帯に出さずに返す
+    ///
+    /// - Returns: 実際に行った変更
+    private func runOrRefuse(_ change: FolderChange) async throws(ChangeRefusal) -> FolderChange {
+        let (done, failures) = await run([change])
+        if let failure = failures.first { throw ChangeRefusal(message: failure.reason) }
+        return done.first ?? change
+    }
+
     /// 変更をまとめて行い、できた分を 1 回で取り消せるようにする
     func run(_ changes: [FolderChange]) async -> (done: [FolderChange], failures: [ChangeFailure]) {
         let current = generation
@@ -920,10 +914,19 @@ extension LedgerStore {
 
     /// 案件に入れても、元の場所に残った書類を知らせる。できなかった理由があれば、その後に続ける
     func reportLeftBehind(in changes: [FolderChange]) {
-        guard let message = SourceDocument.leftBehindMessage(for: changes.flatMap(\.addedDocuments)) else {
-            return
-        }
-        problem = [problem, message].compactMap(\.self).joined(separator: "\n")
+        tell([SourceDocument.leftBehindMessage(for: changes.flatMap(\.addedDocuments))].compactMap(\.self))
+    }
+
+    /// 帯に、すでにある知らせの後に続けて出す
+    func tell(_ messages: [String]) {
+        guard !messages.isEmpty else { return }
+        problem = ([problem].compactMap(\.self) + messages).joined(separator: "\n")
+    }
+
+    /// 次の操作を始めるので、前の操作の知らせを帯から消す
+    func clearNotices() {
+        problem = nil
+        notice = nil
     }
 
     /// 変更は 1 つずつ、頼まれた順に行う
