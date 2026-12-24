@@ -142,7 +142,7 @@ private struct BudgetRow: View {
                         .labelStyle(.iconOnly).buttonStyle(.borderless)
                         .help("残額から引く段階を選びます")
                         .popover(isPresented: $isChoosingStages, arrowEdge: .trailing) {
-                            BalanceRulesView(budget: budget)
+                            StageRulesView(budget: budget)
                         }
                 }
                 if balance.isIncomplete {

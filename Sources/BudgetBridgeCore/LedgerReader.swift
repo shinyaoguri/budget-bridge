@@ -8,37 +8,9 @@ extension Ledger {
     ///
     /// 名前の意味は見ない。2 桁の番号で始まる段階が並ぶ場所を手がかりに、
     /// その上を流れ・予算・まとまりとみなす。合わないものは推測で処理せず `reviews` か `others` に残す。
-    ///
-    /// - Parameters:
-    ///   - rules: フォルダごとの `残額の計算.txt`。予算のフォルダのものだけを使う
-    ///   - unreadRules: `残額の計算.txt` があるのに、まだ読めていないフォルダ
-    public static func read(
-        root: FolderNode, rules: [FolderPath: BalanceRules] = [:], unreadRules: Set<FolderPath> = []
-    ) -> Ledger {
+    public static func read(root: FolderNode) -> Ledger {
         var reader = LedgerReader(rootName: root.name)
-        var ledger = reader.read(root)
-        ledger.apply(rules, unread: unreadRules)
-        return ledger
-    }
-}
-
-extension Ledger {
-    private mutating func apply(_ rules: [FolderPath: BalanceRules], unread unreadRules: Set<FolderPath>) {
-        for index in budgets.indices {
-            let budget = budgets[index]
-            let file = budget.path.appending(BalanceRules.fileName)
-            // 黙ってすべて引くと、残額が違うことに気付けない
-            if unreadRules.contains(budget.path) { unread.append(file) }
-            guard let found = rules[budget.path] else { continue }
-            budgets[index].rules = found
-            var problems = found.problems(in: Set(budget.stages.map(\.stage.name)))
-            // 読めていない流れの中にあるかもしれないので、まだ無いとは言えない
-            let stages = Set(budget.stages.map(\.path))
-            if unread.contains(where: { $0 != file && $0.isInside(budget.path) && !stages.contains($0) }) {
-                problems.removeAll { if case .missingStage = $0 { true } else { false } }
-            }
-            if !problems.isEmpty { reviews.append(Review(path: file, reason: .balanceRules(problems))) }
-        }
+        return reader.read(root)
     }
 }
 
@@ -104,6 +76,9 @@ private struct LedgerReader {
         for (folder, stage) in stages {
             let stagePath = path.appending(folder.name)
             if folder.content == .unreadFolder { ledger.unread.append(stagePath) }
+            if stage.hasUnclosedMark {
+                ledger.reviews.append(Review(path: stagePath, reason: .unclosedStageMark))
+            }
             for child in folder.children {
                 let childPath = stagePath.appending(child.name)
                 let isExcluded = ExclusionMark.isMarked(child.name)

@@ -8,21 +8,11 @@ public struct FolderScan: Sendable {
     public let urls: [FolderPath: URL]
     /// ディスク上での番号。名前や場所が変わっても同じなので、ほかで改名されたフォルダを追える
     public let identifiers: [FolderPath: UInt64]
-    /// 段階の外にある `残額の計算.txt`。置いてあるフォルダの位置から引く
-    public let rules: [FolderPath: BalanceRules]
-    /// `残額の計算.txt` があるのに読めなかったフォルダ
-    public let unreadRules: Set<FolderPath>
 
-    public init(
-        root: FolderNode, urls: [FolderPath: URL], identifiers: [FolderPath: UInt64] = [:],
-        rules: [FolderPath: BalanceRules] = [:],
-        unreadRules: Set<FolderPath> = []
-    ) {
+    public init(root: FolderNode, urls: [FolderPath: URL], identifiers: [FolderPath: UInt64] = [:]) {
         self.root = root
         self.urls = urls
         self.identifiers = identifiers
-        self.rules = rules
-        self.unreadRules = unreadRules
     }
 }
 
@@ -53,9 +43,7 @@ public enum FolderScanner {
             return FolderScan(
                 root: .folder(displayName(of: root), children),
                 urls: reader.urls.merging([FolderPath(): root]) { found, _ in found },
-                identifiers: reader.identifiers,
-                rules: reader.rules,
-                unreadRules: reader.unreadRules)
+                identifiers: reader.identifiers)
         }
     }
 
@@ -121,8 +109,6 @@ public enum FolderScanner {
 private struct TreeReader {
     var urls: [FolderPath: URL] = [:]
     var identifiers: [FolderPath: UInt64] = [:]
-    var rules: [FolderPath: BalanceRules] = [:]
-    var unreadRules: Set<FolderPath> = []
 
     /// 段階を探す範囲に加えて、番号を付け忘れた段階の中の案件が持つ書類までを見る
     private static let maxDepth = Ledger.maxDepth + 2
@@ -134,20 +120,9 @@ private struct TreeReader {
             let child = FolderPath(path.components + [entry.name])
             urls[child] = entry.url
             identifiers[child] = entry.identifier
-            if !inStage, entry.kind == .file, entry.name == BalanceRules.fileName {
-                readRules(at: entry.url, of: path)
-            }
             nodes.append(node(for: entry, at: child, inStage: inStage))
         }
         return nodes
-    }
-
-    private mutating func readRules(at file: URL, of folder: FolderPath) {
-        switch try? FolderScanner.textFile(at: file) {
-        case .text(let text): rules[folder] = BalanceRules(text: text)
-        case .missing: break
-        case .unsupported, nil: unreadRules.insert(folder)
-        }
     }
 
     private mutating func node(

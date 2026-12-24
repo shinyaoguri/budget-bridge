@@ -71,9 +71,7 @@ struct NewBudgetView: View {
                     }
             }
             Section {
-                StageList(stages: $new.stages, scroller: scroller) {
-                    new.deducts($0, in: store.ledger ?? Ledger())
-                }
+                StageList(stages: $new.stages, scroller: scroller)
             } header: {
                 StageListHeader(title: "段階")
             } footer: {
@@ -82,22 +80,10 @@ struct NewBudgetView: View {
                         Text("枝の違う段階は、どれか 1 つの枝だけを通ります。次の「―」の段階で合流します")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    missingRules
                 }
             }
         }
         .formStyle(.grouped)
-    }
-
-    /// まねた予算の設定が分からず、チェックの初期値を決められないこと
-    @ViewBuilder private var missingRules: some View {
-        if let model = new.model, new.isMissingRules(in: store.ledger ?? Ledger()) {
-            Label(
-                "「\(model.description)」の設定を読めていないので、残額から引かない段階を引き継げません。チェックを確かめてください",
-                systemImage: "exclamationmark.triangle.fill"
-            )
-            .font(.caption).foregroundStyle(.orange)
-        }
     }
 
     /// フォームの中に置くと行の枠で切れるので、シート全体に重ねる。外を押せば閉じる
@@ -120,8 +106,7 @@ struct NewBudgetView: View {
     @ViewBuilder private var result: some View {
         switch plan {
         case .success(let plan):
-            let file = plan.rules.text.isEmpty ? "" : "と「\(BalanceRules.fileName)」"
-            Text("\(plan.budget.description) の中に、段階 \(plan.stages.count) 個\(file)").textSelection(.enabled)
+            Text("\(plan.budget.description) の中に、段階 \(plan.stages.count) 個").textSelection(.enabled)
         case .failure(let problem) where problem.isUnfilled:
             // まだ入れていないだけなので、間違いのようには見せない
             Text(problem.message).foregroundStyle(.secondary)

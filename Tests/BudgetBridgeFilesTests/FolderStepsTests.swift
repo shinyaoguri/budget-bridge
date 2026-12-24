@@ -8,7 +8,6 @@ import Testing
 @Suite final class FolderStepsTests {
     private let root: URL
     private var budget: URL { root.appending(path: "科研費A_10万円") }
-    private static let rules = "検討中: 引かない\r\n\r\n控え"
 
     init() throws {
         root = FileManager.default.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
@@ -16,7 +15,6 @@ import Testing
             try FileManager.default.createDirectory(
                 at: root.appending(path: "科研費A_10万円/\(path)"), withIntermediateDirectories: true)
         }
-        try Data(Self.rules.utf8).write(to: budget.appending(path: "残額の計算.txt"))
     }
 
     deinit { try? FileManager.default.removeItem(at: root) }
@@ -36,18 +34,16 @@ import Testing
     private var steps: [FolderStep] {
         [
             .rename(budget.appending(path: "10_検討中"), to: budget.appending(path: "10_相談中")),
-            .renameStages(in: budget, [StageRename(from: "検討中", to: "相談中")]),
             .rename(budget, to: root.appending(path: "基盤_20万円")),
         ]
     }
 
-    @Test("フォルダと設定のファイルをまとめて変え、逆の順に行うと完全に元へ戻る")
+    @Test("段階と予算をまとめて変え、逆の順に行うと完全に元へ戻る")
     func performAndReverse() throws {
         let before = try snapshot()
         try FolderWriter.perform(steps)
         let after = try snapshot()
         #expect(after["基盤_20万円/10_相談中/机_3000円"] != nil)
-        #expect(after["基盤_20万円/残額の計算.txt"] == Data("相談中: 引かない\r\n\r\n控え".utf8))
         #expect(after.keys.allSatisfy { !$0.contains("科研費A") && !$0.contains("検討中") })
 
         try FolderWriter.perform(steps.reversed().map(\.reversed))
@@ -60,15 +56,6 @@ import Testing
             at: root.appending(path: "基盤_20万円/資料"), withIntermediateDirectories: true)
         let before = try snapshot()
         #expect(throws: FolderWriteError.nameTaken) { try FolderWriter.perform(self.steps) }
-        #expect(try snapshot() == before)
-    }
-
-    @Test("ファイルを書き換えられなければ、フォルダの名前も元に戻す")
-    func unreadableFile() throws {
-        let file = budget.appending(path: "残額の計算.txt")
-        try #require("検討中: 引かない\n".data(using: .shiftJIS)).write(to: file)
-        let before = try snapshot()
-        #expect(throws: FolderWriteError.self) { try FolderWriter.perform(self.steps) }
         #expect(try snapshot() == before)
     }
 
@@ -85,14 +72,6 @@ import Testing
         }
         let after = try snapshot()
         #expect(after["科研費A_10万円/10_相談中/机_3000円"] != nil)
-        #expect(after["科研費A_10万円/残額の計算.txt"] == Data(Self.rules.utf8))
-    }
-
-    @Test("設定のファイルが無ければ、作らない")
-    func withoutFiles() throws {
-        try FileManager.default.removeItem(at: budget.appending(path: "残額の計算.txt"))
-        try FolderWriter.perform(steps)
-        #expect(try snapshot().keys.allSatisfy { !$0.hasSuffix(".txt") })
     }
 
     @Test("大文字と小文字だけの違いにも変えられる")
@@ -110,32 +89,19 @@ import Testing
         [
             .discard(budget.appending(path: "20_発注済")),
             .create(budget.appending(path: "20_見積中")),
-            .setRules(
-                in: budget,
-                [
-                    RuleChange(stage: "見積中", old: nil, new: false),
-                    RuleChange(stage: "検討中", old: false, new: nil),
-                ]),
         ]
     }
 
-    @Test("段階を消し、作り、残額の設定を変える。逆の順に行うと、同じ段階と設定に戻る")
-    func stagesAndRules() throws {
+    @Test("段階を消し、作る。逆の順に行うと、同じ段階に戻る")
+    func stages() throws {
         let before = try snapshot()
         try FolderWriter.perform(stageSteps, trash: remove)
         let after = try snapshot()
         #expect(after["科研費A_10万円/20_見積中"] != nil)
         #expect(after["科研費A_10万円/20_発注済"] == nil)
-        let file = budget.appending(path: "残額の計算.txt")
-        let rules = BalanceRules(text: try String(contentsOf: file, encoding: .utf8))
-        #expect(rules["見積中"] == false)
-        #expect(rules["検討中"] == nil)
 
         try FolderWriter.perform(stageSteps.reversed().map(\.reversed), trash: remove)
         #expect(Set(try snapshot().keys) == Set(before.keys))
-        let restored = BalanceRules(text: try String(contentsOf: file, encoding: .utf8))
-        #expect(restored["見積中"] == nil)
-        #expect(restored["検討中"] == false)
     }
 
     @Test("消す段階に、読み取りに出てこないファイルが入っていれば、消さずに元に戻す")

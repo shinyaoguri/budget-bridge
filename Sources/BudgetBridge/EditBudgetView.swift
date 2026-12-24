@@ -35,8 +35,7 @@ struct EditBudgetView: View {
             ForEach($edit.flows) { $flow in
                 Section {
                     StageList(
-                        stages: $flow.stages, scroller: scroller, deducts: { edit.deducts($0) },
-                        setDeducts: { edit.setDeducts($0, for: $1) }, isFilled: isFilled
+                        stages: $flow.stages, scroller: scroller, isFilled: isFilled
                     )
                     .onSubmit(save)
                 } header: {
@@ -65,17 +64,6 @@ extension BudgetEdit.Plan {
         return renames.filter { $0.to == budget }.map(\.line) + stages.map(\.line)
             + created.map { "\($0.name ?? "") を作る" }
             + removed.map { "\($0.name ?? "") をゴミ箱へ移す" }
-            + rules.compactMap { rule in
-                // 消す段階の行は、段階と一緒に無くなる
-                guard rule.new != nil || !removed.contains(where: { rule.isFor($0) }) else { return nil }
-                return "「\(rule.stage)」を残額から\(rule.new == false ? "引かない" : "引く")"
-            }
-    }
-}
-
-extension RuleChange {
-    fileprivate func isFor(_ stage: FolderPath) -> Bool {
-        stage.name.flatMap(Stage.init(folderName:))?.name == self.stage
     }
 }
 

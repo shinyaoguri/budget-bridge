@@ -14,7 +14,7 @@ import Testing
                     .folder(
                         "科研費A_120万円",
                         [
-                            .folder("10_検討中", [.folder("Acme モニタ 27インチ_約40000円")]),
+                            .folder("10_(検討中)", [.folder("Acme モニタ 27インチ_約40000円")]),
                             .folder(
                                 "20_発注済",
                                 [
@@ -22,7 +22,7 @@ import Testing
                                     .folder("2026-12-20_Acme 解析ソフト_$120_約18000円+500円"),
                                 ]),
                             .folder("80_完了", [.folder("2026-11-01_Acme 電球_1200円")]),
-                            .folder("90_見送り", [.folder("Acme 椅子_30000円")]),
+                            .folder("90_(見送り)", [.folder("Acme 椅子_30000円")]),
                         ]),
                     .folder(
                         "予算未定", [.folder("10_検討中", [.folder("Acme 工具")]), .folder("80_完了")]),
@@ -37,9 +37,7 @@ import Testing
 
     @Test("設計の例から、予算ごとの残額が出る")
     func sampleBalance() throws {
-        let path = path("2026年度", "科研費A_120万円")
-        let ledger = Ledger.read(
-            root: Self.sample, rules: [path: BalanceRules(text: "検討中: 引かない\n見送り: 引かない\n")])
+        let ledger = Ledger.read(root: Self.sample)
         #expect(ledger.reviews.isEmpty)
         #expect(ledger.others.isEmpty)
         #expect(ledger.budgets.map(\.name) == ["科研費A", "予算未定"])

@@ -2,14 +2,16 @@ import Foundation
 
 /// 手続きの段階。`30_発注済` のような、2 桁の番号で始まるフォルダ。
 ///
-/// 番号は並び順だけを決める。残額から引くかどうかは、予算ごとに名前で決める (`BalanceRules`)。
+/// 番号は並び順だけを決める。`10_(検討中)` のように名前の全体をかっこで囲むと、残額に入れない (docs/decisions/0093)。
 /// 手続きが分かれるときは、`30a_発注済` のように番号の後ろの英字で枝を表す (`StageOrder`)。
 public struct Stage: Hashable, Sendable {
     public let number: Int
     /// どの枝の段階か。`a`〜`z`。どの案件も通る共通の段階なら `nil`
     public let branch: Character?
-    /// 枝の英字を含まない名前
+    /// 枝の英字と、残額に入れない印のかっこを含まない名前
     public let name: String
+    /// 中の案件を残額から引くか
+    public let deducts: Bool
 
     /// 段階のフォルダ名として読めなければ `nil`。
     ///
@@ -46,8 +48,38 @@ public struct Stage: Hashable, Sendable {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return nil }
         self.number = number
-        self.name = trimmed
+        (self.name, deducts) = Self.unmarked(trimmed)
     }
+
+    /// 印のかっこの片方が欠けている。引かないつもりかもしれないが、決めきれないので引く
+    public var hasUnclosedMark: Bool { Self.isUnclosed(name) }
+
+    /// 印の付け外しと取り違えられない名前か
+    static func isPlain(_ name: String) -> Bool { unmarked(name).deducts && !isUnclosed(name) }
+
+    /// 名前の全体を囲むかっこを外す。`発注済(カード)` や `(甲)(乙)` のように、全体を囲んでいなければ印とみなさない
+    private static func unmarked(_ name: String) -> (name: String, deducts: Bool) {
+        var rest = name
+        while let inner = inside(rest) { rest = inner }
+        return (rest, rest == name)
+    }
+
+    private static func inside(_ name: String) -> String? {
+        guard name.first == "(", name.last == ")" else { return nil }
+        var depth = 0
+        for character in name.dropLast() {
+            if character == "(" { depth += 1 } else if character == ")" { depth -= 1 }
+            if depth == 0 { return nil }
+        }
+        let inner = name.dropFirst().dropLast().trimmingCharacters(in: .whitespaces)
+        return depth == 1 && !inner.isEmpty ? inner : nil
+    }
+
+    private static func isUnclosed(_ name: String) -> Bool {
+        (name.first == "(" || name.last == ")") && name.count { $0 == "(" } != name.count { $0 == ")" }
+    }
+
+    private static func marked(_ name: String, deducts: Bool) -> String { deducts ? name : "(\(name))" }
 
     /// 並べた順に番号を付けた、段階のフォルダ名。
     ///
@@ -55,7 +87,9 @@ public struct Stage: Hashable, Sendable {
     /// Finder で間に足せるように、9 つまでは 10 ずつ空ける。それより多ければ、2 桁に収まるように詰める。
     ///
     /// - Returns: 2 桁に収まらない数なら `nil`
-    public static func folderNames(for stages: [(name: String, branch: Character?)]) -> [String]? {
+    public static func folderNames(for stages: [(name: String, branch: Character?, deducts: Bool)])
+        -> [String]?
+    {
         var positions: [Int] = []
         // 次の共通の段階の位置と、今の分岐の中で、枝ごとに次に来る位置
         var end = 0
@@ -77,13 +111,14 @@ public struct Stage: Hashable, Sendable {
         guard end <= 90 else { return nil }
         let step = end <= 9 ? 10 : 89 / (end - 1)
         return zip(stages, positions).map { stage, position in
-            "\(10 + position * step)\(stage.branch.map(String.init) ?? "")_\(stage.name)"
+            "\(10 + position * step)\(stage.branch.map(String.init) ?? "")_"
+                + marked(stage.name, deducts: stage.deducts)
         }
     }
 
-    /// 番号と枝はそのままで、名前だけを変えたフォルダ名
-    func folderName(renamedTo name: String) -> String {
-        "\(number)\(branch.map(String.init) ?? "")_\(name)"
+    /// 番号と枝はそのままで、名前と、残額から引くかどうかだけを変えたフォルダ名
+    func folderName(renamedTo name: String, deducts: Bool) -> String {
+        "\(number)\(branch.map(String.init) ?? "")_" + Self.marked(name, deducts: deducts)
     }
 
     /// 枝に使える文字

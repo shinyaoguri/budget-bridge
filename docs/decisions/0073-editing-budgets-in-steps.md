@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-24、[#73](https://github.com/shinyaoguri/budget-bridge/issues/73))。対象外は [0093](0093-keep-meaning-in-names.md) でフォルダ自身の名前に書くようになり、一覧を合わせて変えることは要らなくなった。手順の列で行い、途中で失敗したら戻すことは変わらない
+採用 (2026-12-24、[#73](https://github.com/shinyaoguri/budget-bridge/issues/73))。対象外と残額の設定は [0093](0093-keep-meaning-in-names.md) でフォルダ自身の名前に書くようになり、2 つのファイルを合わせて変えることは要らなくなった。手順の列で行い、途中で失敗したら戻すことは変わらない
 
 ## 文脈
 

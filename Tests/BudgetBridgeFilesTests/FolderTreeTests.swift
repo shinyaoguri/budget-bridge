@@ -10,7 +10,7 @@ import Testing
     private let root: URL
     private let bin: URL
     private let manager = FileManager.default
-    private let stages: [NewItem] = [.folder("10_検討中"), .folder("20_伺い/承認"), .folder("80_完了")]
+    private let stages: [NewFolder] = ["10_検討中", "20_伺い/承認", "80_完了"].map { NewFolder($0) }
 
     init() throws {
         base = manager.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
@@ -34,7 +34,7 @@ import Testing
         try manager.moveItem(at: url, to: bin.appending(path: url.lastPathComponent))
     }
 
-    private func discard(_ children: [NewItem]) throws {
+    private func discard(_ children: [NewFolder]) throws {
         try FolderWriter.discard(budget, containing: children, trash: trash)
     }
 
@@ -55,7 +55,7 @@ import Testing
     @Test("何階層でも作れる")
     func nested() throws {
         let period = root.appending(path: "2026年度")
-        try FolderWriter.create(period, containing: [.folder("科研費A_10万円", stages)])
+        try FolderWriter.create(period, containing: [NewFolder("科研費A_10万円", stages)])
         #expect(try contents(of: root).contains("2026年度/科研費A_10万円/80_完了"))
     }
 
@@ -70,7 +70,7 @@ import Testing
 
     @Test("組み立ての途中で失敗したら、何も残さない")
     func failure() throws {
-        let tooLong = stages + [.folder("90_" + String(repeating: "あ", count: 300))]
+        let tooLong = stages + [NewFolder("90_" + String(repeating: "あ", count: 300))]
         #expect(throws: FolderWriteError.self) { try FolderWriter.create(budget, containing: tooLong) }
         #expect(try contents(of: root).isEmpty)
         #expect(throws: FolderWriteError.destinationMissing) {
@@ -101,43 +101,6 @@ import Testing
         #expect(throws: FolderWriteError.notEmpty) { try discard(stages) }
         try manager.moveItem(at: stage, to: budget.appending(path: "81_完了"))
         #expect(throws: FolderWriteError.notEmpty) { try discard(stages) }
-        #expect(try contents(of: bin).isEmpty)
-    }
-
-    private var withRules: [NewItem] { stages + [.file("残額の計算.txt", Data("見積中: 引く\n".utf8))] }
-
-    @Test("ファイルも一緒に作り、そのままならゴミ箱へ移せる")
-    func file() throws {
-        try FolderWriter.create(budget, containing: withRules)
-        let file = budget.appending(path: "残額の計算.txt")
-        #expect(try String(contentsOf: file, encoding: .utf8) == "見積中: 引く\n")
-        try discard(withRules)
-        #expect(try contents(of: root).isEmpty)
-        #expect(try contents(of: bin).contains("科研費A_10万円/残額の計算.txt"))
-    }
-
-    @Test("ファイルを書けなければ、フォルダも残さない")
-    func fileFailure() throws {
-        let tooLong = stages + [.file(String(repeating: "あ", count: 300), Data())]
-        #expect(throws: FolderWriteError.self) { try FolderWriter.create(budget, containing: tooLong) }
-        #expect(try contents(of: root).isEmpty)
-    }
-
-    @Test("ファイルが書き換えられたか、消えたか、フォルダやリンクに替わっていれば移さない")
-    func fileChanged() throws {
-        try FolderWriter.create(budget, containing: withRules)
-        let file = budget.appending(path: "残額の計算.txt")
-        try Data("見積中: 引か\n".utf8).write(to: file)
-        #expect(throws: FolderWriteError.notEmpty) { try discard(withRules) }
-        try manager.removeItem(at: file)
-        #expect(throws: FolderWriteError.notEmpty) { try discard(withRules) }
-        try manager.createDirectory(at: file, withIntermediateDirectories: false)
-        #expect(throws: FolderWriteError.notEmpty) { try discard(withRules) }
-        try manager.removeItem(at: file)
-        let original = base.appending(path: "元.txt")
-        try Data("見積中: 引く\n".utf8).write(to: original)
-        try manager.createSymbolicLink(at: file, withDestinationURL: original)
-        #expect(throws: FolderWriteError.notEmpty) { try discard(withRules) }
         #expect(try contents(of: bin).isEmpty)
     }
 
