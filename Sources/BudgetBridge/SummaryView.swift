@@ -139,7 +139,7 @@ private struct RemainingCard: View {
 }
 
 /// 検討中のものもすべて買ったときの残り
-private struct AfterConsidering: View {
+struct AfterConsidering: View {
     let balance: Balance
 
     var body: some View {
@@ -174,11 +174,8 @@ private struct BudgetSummaryRow: View {
                 if let balance {
                     BudgetBar(balance: balance, elapsed: elapsed).frame(height: 12)
                     HStack {
-                        Text(
-                            [balance.budget.yenText, balance.usedText].compactMap(\.self)
-                                .joined(separator: " の ")
-                        )
-                        .font(.callout).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+                        Text(balance.usageText)
+                            .font(.callout).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
                         Spacer()
                         if balance.considering > 0 { AfterConsidering(balance: balance) }
                     }
