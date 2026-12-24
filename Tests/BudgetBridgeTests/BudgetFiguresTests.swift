@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 
 @testable import BudgetBridge
@@ -51,6 +52,16 @@ import Testing
         let budget = try #require(ledger.budgets.first)
         let balance = try #require(ledger.balance(of: budget))
         #expect(Self.figures(balance) == ["予算 1000", "引いた額 300", "検討中 200", "見送り 50"])
+    }
+
+    @Test("予算の画面の上は、狭くてもその幅に収まる。はみ出すと、左の一覧が画面の外へ押し出される", arguments: [1000, 600, 280, 200])
+    @MainActor func headerFitsWidth(width: Double) {
+        let view = BudgetHeader(
+            balance: Self.balance(
+                12_000_000, 5_135_000, notDeducted: 1_650_000, considering: 1_130_000, consideringUncounted: 2
+            ))
+        let size = NSHostingController(rootView: view).sizeThatFits(in: CGSize(width: width, height: 1000))
+        #expect(size.width <= width)
     }
 
     @Test("予算の行には、金額と引いた割合を書く。0 円の予算では、割合を書かない")

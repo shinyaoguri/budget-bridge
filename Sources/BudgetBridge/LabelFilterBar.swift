@@ -22,6 +22,8 @@ struct LabelFilterMenu: View {
                 systemImage: filter.isEmpty
                     ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
         }
+        // 無いと、メニューの印の名前 (chevron.pulldown) が読み上げられる
+        .accessibilityLabel("ラベルで絞り込む")
         .disabled(choices.isEmpty)
         .help(choices.isEmpty ? "この予算には、ラベルの付いた案件がありません" : "ラベルで絞り込む")
     }
