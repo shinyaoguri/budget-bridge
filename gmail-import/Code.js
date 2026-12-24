@@ -1,16 +1,16 @@
 /**
- * Gmail で `BudgetBridge/2026年度/科研費A` のようなラベルを付けたメールの添付を、Google Drive のその予算の、先頭の段階に案件として入れる。
+ * Gmail で `💰/2026年度/科研費A` のようなラベルを付けたメールの添付を、Google Drive のその予算の、先頭の段階に案件として入れる。
  * ラベルは、段階の並ぶフォルダごとに、フォルダの場所と同じ並びで作る。ほかのラベルには触れない。
  * 入れ方と使い方は docs/gmail-import.md、決めたことは docs/decisions/0158-import-into-first-stage.md。
  *
  * 人が実行するのは `preview` (何も変えずに確かめる) と `setup` (ラベルを作り、5 分ごとの実行を始める) だけ。
  */
 
-/** この下に、予算のラベルを作る */
-const PARENT_LABEL = 'BudgetBridge';
-/** 入れ終えたら、この下の、予算と同じ並びのラベルに替える */
-const DONE_LABEL = PARENT_LABEL + '/済み';
-const REVIEW_LABEL = PARENT_LABEL + '/要確認';
+/** ラベルの先頭の 1 文字で、状態を表す。この下に、予算のフォルダと同じ並びのラベルを作る */
+const QUEUE_LABEL = '💰';
+/** 入れ終えたら、この下の同じ並びのラベルに替える */
+const DONE_LABEL = '✅';
+const REVIEW_LABEL = '❓要確認';
 
 const MEMO_NAME = 'メモ.txt';
 /** `_` で始まるフォルダはアプリの対象外なので、作りかけがカンバンに出ない */
@@ -90,7 +90,7 @@ function importMail() {
 
 /** 予算ごとのラベルを作る。予算の改名か別の予算かを見分けられないので、使わなくなったラベルは消さない */
 function syncLabels(targets) {
-  [DONE_LABEL, REVIEW_LABEL, ...[...targets.values()].map((target) => target.label)].forEach(labelNamed);
+  [QUEUE_LABEL, DONE_LABEL, REVIEW_LABEL, ...[...targets.values()].map((target) => target.label)].forEach(labelNamed);
   PropertiesService.getScriptProperties().setProperty('syncedAt', String(Date.now()));
 }
 
@@ -104,7 +104,7 @@ function importThread(thread, targets) {
       return;
     }
     const imported = plan.messages.filter((message) => importMessage(message, thread, plan.stage));
-    const doneName = DONE_LABEL + plan.label.slice(PARENT_LABEL.length);
+    const doneName = DONE_LABEL + plan.label.slice(QUEUE_LABEL.length);
     const isDoneElsewhere = thread.getLabels().map((label) => label.getName())
       .some((name) => name.startsWith(DONE_LABEL + '/') && labelKey(name) !== labelKey(doneName));
     if (imported.length === 0 && isDoneElsewhere) {
@@ -147,12 +147,7 @@ function queuedThreads() {
 /** 途中のラベルだけを付けたメールも、黙って放っておかずに要確認にするため、ここに含める */
 function isBudgetLabel(label) {
   const name = label.getName();
-  return (name === PARENT_LABEL || name.startsWith(PARENT_LABEL + '/')) && !isStatusLabel(name);
-}
-
-function isStatusLabel(name) {
-  const key = labelKey(name);
-  return key === labelKey(REVIEW_LABEL) || (key + '/').startsWith(labelKey(DONE_LABEL) + '/');
+  return name === QUEUE_LABEL || name.startsWith(QUEUE_LABEL + '/');
 }
 
 /** どの段階に、どのメールを入れるか。決めきれなければ、推測せずに `problem` を返す */
@@ -281,14 +276,10 @@ function findTargets(root) {
     // ルートの名前は、段階がルートに並んでいるときだけ使う
     const path = [...parents, name.name.replace(/\//g, '／')];
     if (stages.length >= 2 || (stages.length === 1 && name.hasAmount)) {
-      const label = [PARENT_LABEL, ...(path.length > 1 ? path.slice(1) : path)].join('/');
-      if (isStatusLabel(label)) {
-        console.warn(`「${label}」は印に使うので、この名前の予算には入れません`);
-      } else {
-        const target = targets.get(labelKey(label)) || { label, stages: [] };
-        target.stages.push(firstStage(stages));
-        targets.set(labelKey(label), target);
-      }
+      const label = [QUEUE_LABEL, ...(path.length > 1 ? path.slice(1) : path)].join('/');
+      const target = targets.get(labelKey(label)) || { label, stages: [] };
+      target.stages.push(firstStage(stages));
+      targets.set(labelKey(label), target);
     }
     if (parents.length < MAX_DEPTH) {
       children.filter((child) => !stages.includes(child)).forEach((child) => visit(child, path));
