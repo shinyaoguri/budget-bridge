@@ -1058,8 +1058,6 @@ extension LedgerStore {
             case .create:
                 change.documents = try FolderWriter.create(
                     change.destination, memo: change.memo, documents: change.documents, trash: trash)
-            case .uncreate where change.documents.isEmpty:
-                try FolderWriter.removeEmpty(change.source, memo: change.memo)
             case .uncreate:
                 try FolderWriter.discard(
                     change.source, memo: change.memo, documents: change.documents, trash: trash)

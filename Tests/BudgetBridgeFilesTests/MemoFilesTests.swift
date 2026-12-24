@@ -130,13 +130,28 @@ import Testing
 
     private static let filled = Data("購入先: \n".utf8)
 
+    /// 書類を入れずに作った案件を取り除く。ゴミ箱の代わりに消す
+    private func discard(_ folder: URL, memo: Data?) throws {
+        try FolderWriter.discard(folder, memo: memo, documents: []) {
+            try FileManager.default.removeItem(at: $0)
+        }
+    }
+
+    @Test("何も入れずに作ったフォルダは、空か .DS_Store だけなら取り除ける。もう無ければ知らせる")
+    func discardEmpty() throws {
+        try Data("Finder".utf8).write(to: folder.appending(path: ".DS_Store"))
+        try discard(folder, memo: nil)
+        #expect(try names(in: root.appending(path: "10_検討中")) == [])
+        #expect(throws: FolderWriteError.sourceMissing) { try discard(folder, memo: nil) }
+    }
+
     @Test("ひな形入りのフォルダを作り、元のままなら取り除ける")
     func createWithMemo() throws {
         let new = root.appending(path: "10_検討中/机", directoryHint: .isDirectory)
         try FolderWriter.create(new, memo: Self.filled)
         #expect(try names(in: new) == ["メモ.txt"])
         #expect(try Data(contentsOf: new.appending(path: "メモ.txt")) == Self.filled)
-        try FolderWriter.removeEmpty(new, memo: Self.filled)
+        try discard(new, memo: Self.filled)
         #expect(try names(in: root.appending(path: "10_検討中")) == ["電球_500円"])
     }
 
@@ -152,14 +167,14 @@ import Testing
         #expect(try names(in: root) == ["10_検討中"])
     }
 
-    @Test("メモが書き換えられているか、ほかに何かあれば、何も消さない", arguments: ["メモ.txt", "請求書.pdf", ".DS_Store"])
+    @Test("メモが書き換えられているか、ほかに何かあれば、何も動かさない", arguments: ["メモ.txt", "請求書.pdf"])
     func keepsChanged(file: String) throws {
         try Self.filled.write(to: memo)
         try Data("後から".utf8).write(to: folder.appending(path: file))
         let before = try names()
         let number = try fileNumber()
         #expect(throws: FolderWriteError.notEmpty) {
-            try FolderWriter.removeEmpty(folder, memo: Self.filled)
+            try discard(folder, memo: Self.filled)
         }
         #expect(try names() == before)
         // 一度消して書き直すと、Google Drive では別のファイルになる
@@ -170,7 +185,7 @@ import Testing
     @Test("ひな形を入れずに作ったなら、後から書いたメモを消さない")
     func keepsWrittenMemo() throws {
         try Data("文".utf8).write(to: memo)
-        #expect(throws: FolderWriteError.notEmpty) { try FolderWriter.removeEmpty(folder) }
+        #expect(throws: FolderWriteError.notEmpty) { try discard(folder, memo: nil) }
         #expect(try names() == ["メモ.txt"])
     }
 }

@@ -38,7 +38,9 @@ import Testing
         readMemo: @escaping LedgerStore.ReadMemo = { try FolderScanner.memo(in: $0) }
     ) async throws -> LedgerStore {
         let defaults = TemporaryDefaults()
-        let store = LedgerStore(defaults: defaults, readMemo: readMemo)
+        let store = LedgerStore(
+            defaults: defaults, readMemo: readMemo,
+            trash: { try FileManager.default.removeItem(at: $0) })
         store.undoManager = undoManager
         await store.choose(root)
         store.selectedCase = Self.bulb
