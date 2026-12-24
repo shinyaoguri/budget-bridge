@@ -65,8 +65,9 @@ import Testing
         try await wait { store.problem != nil }
         #expect(store.problem == LedgerFormat.newer(2).message)
         #expect(exists("科研費A_10万円/20_発注済/電球_500円"))
-        #expect(await store.create(NewBudget(in: Ledger(), today: .today)) == nil)
-        #expect(store.problem == LedgerFormat.newer(2).message)
+        await #expect(throws: ChangeRefusal(message: try #require(LedgerFormat.newer(2).message))) {
+            try await store.create(NewBudget(in: Ledger(), today: .today))
+        }
 
         try write("形式: 1\n")
         await store.refresh()
@@ -178,7 +179,7 @@ import Testing
     func firstBudget() async throws {
         try FileManager.default.removeItem(at: root.appending(path: "科研費A_10万円"))
         let store = try await store()
-        #expect(await store.create(try newBudget(store)) != nil)
+        try await store.create(newBudget(store))
         #expect(try String(contentsOf: guide, encoding: .utf8) == LedgerFormat.guide)
         #expect(try String(contentsOf: agents, encoding: .utf8) == RootGuide.agents.text)
         try await wait { store.ledger?.budgets.count == 1 }
@@ -198,7 +199,7 @@ import Testing
         let written = "# 研究室の決まり\n"
         if hasGuide { try Data(written.utf8).write(to: agents) }
         let store = try await store()
-        #expect(await store.create(try newBudget(store)) != nil)
+        try await store.create(newBudget(store))
         #expect(
             try String(contentsOf: agents, encoding: .utf8) == (hasGuide ? written : RootGuide.agents.text))
         try await wait { store.ledger?.budgets.contains { $0.name == "寄付金" } == true }
@@ -214,7 +215,7 @@ import Testing
         // 同じ名前のフォルダがあると、ファイルは置けない
         try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: false)
         let store = try await store()
-        #expect(await store.create(try newBudget(store)) != nil)
+        try await store.create(newBudget(store))
         #expect(store.problem == nil)
         undoManager.undo()
         try await wait { store.ledger?.budgets.contains { $0.name == "寄付金" } == false }
@@ -228,7 +229,7 @@ import Testing
             try write(LedgerFormat.guide)
         }
         let store = try await store()
-        #expect(await store.create(try newBudget(store)) != nil)
+        try await store.create(newBudget(store))
         try await wait { store.ledger?.budgets.contains { $0.name == "寄付金" } == true }
         #expect(exists(LedgerFormat.fileName) == !hasBudget)
         undoManager.undo()

@@ -460,7 +460,7 @@ extension FolderWriteError {
     }
 }
 
-extension NewCaseProblem {
+extension NewCaseProblem: InputProblem {
     /// 間違いではなく、まだ入れていないだけか
     var isUnfilled: Bool { [.noBudget, .noStage, .draft(.name(.missingTitle))].contains(self) }
 
@@ -475,7 +475,7 @@ extension NewCaseProblem {
     }
 }
 
-extension BudgetProblem {
+extension BudgetProblem: InputProblem {
     /// 間違いではなく、まだ入れていないだけか
     var isUnfilled: Bool {
         switch self {

@@ -9,9 +9,7 @@ struct NewBudgetView: View {
     @State var new: NewBudget
     /// 作った予算の位置を受け取る
     let created: (FolderPath) -> Void
-    @State private var isCreating = false
-    /// 作ろうとして、できなかった理由
-    @State private var failure: String?
+    @State private var submission = SheetSubmission()
     /// まとまりの一覧と、それを下に開く欄の位置
     @State private var periods = PeriodList()
     @State private var periodFrame = CGRect.zero
@@ -29,34 +27,30 @@ struct NewBudgetView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollViewReader { scroller in form(scroller) }
-                .disabled(isCreating)
-            Divider()
-            VStack(alignment: .leading, spacing: 8) {
-                Text("できあがるフォルダ").font(.headline)
-                result
-                if new.amount.isEmpty {
-                    Text("金額が無いので、残額は計算しません").font(.callout).foregroundStyle(.secondary)
+                .disabled(submission.isRunning)
+            SheetFooter(
+                title: "できあがるフォルダ", submission: submission, confirmLabel: "作る",
+                canConfirm: (try? plan.get()) != nil, confirm: create
+            ) {
+                InputOutcome(outcome: plan) { plan in
+                    Text(
+                        "\(plan.budget.description) の中に、段階 \(plan.stages.count) 個"
+                            + (plan.memo == nil ? "" : "と、日付を書いた「\(Memo.fileName)」")
+                    ).textSelection(.enabled)
                 }
+            } notes: {
+                if new.amount.isEmpty { Text("金額が無いので、残額は計算しません").foregroundStyle(.secondary) }
+            } extraButtons: {
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding([.horizontal, .top], 20)
-            HStack {
-                if isCreating { ProgressView().controlSize(.small) }
-                Spacer()
-                Button("キャンセル", role: .cancel) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button("作る", action: create)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(isCreating || (try? plan.get()) == nil)
-            }
-            .padding(16)
         }
         .frame(width: 480, height: 720)
-        .overlay(alignment: .topLeading) { if periods.isOpen, !choices.isEmpty, !isCreating { periodList } }
+        .overlay(alignment: .topLeading) {
+            if periods.isOpen, !choices.isEmpty, !submission.isRunning { periodList }
+        }
         .coordinateSpace(.named(Self.sheet))
-        .onChange(of: [new.name, new.amount, new.period]) { failure = nil }
-        .onChange(of: new.stages) { failure = nil }
-        .onChange(of: new.schedule) { failure = nil }
+        .onChange(of: [new.name, new.amount, new.period]) { submission.forgetRefusal() }
+        .onChange(of: new.stages) { submission.forgetRefusal() }
+        .onChange(of: new.schedule) { submission.forgetRefusal() }
     }
 
     private func form(_ scroller: ScrollViewProxy) -> some View {
@@ -110,36 +104,14 @@ struct NewBudgetView: View {
         }
     }
 
-    @ViewBuilder private var result: some View {
-        switch plan {
-        case .success(let plan):
-            Text(
-                "\(plan.budget.description) の中に、段階 \(plan.stages.count) 個"
-                    + (plan.memo == nil ? "" : "と、日付を書いた「\(Memo.fileName)」")
-            ).textSelection(.enabled)
-        case .failure(let problem) where problem.isUnfilled:
-            // まだ入れていないだけなので、間違いのようには見せない
-            Text(problem.message).foregroundStyle(.secondary)
-        case .failure(let problem):
-            Label(problem.message, systemImage: "pencil.slash").foregroundStyle(.red)
-        }
-        if let failure { Label(failure, systemImage: "xmark.octagon.fill").foregroundStyle(.red) }
-    }
-
     private func create() {
-        guard !isCreating, (try? plan.get()) != nil else { return }
-        isCreating = true
-        failure = nil
+        guard (try? plan.get()) != nil else { return }
         Task {
-            if let budget = await store.create(new) {
-                created(budget)
-                dismiss()
-            } else {
-                // 帯はシートの後ろに隠れるので、ここに出す
-                failure = store.problem
-                store.problem = nil
-                isCreating = false
+            let isDone = await submission.run(on: store) { () async throws(ChangeRefusal) in
+                created(try await store.create(new))
+                return []
             }
+            if isDone { dismiss() }
         }
     }
 }

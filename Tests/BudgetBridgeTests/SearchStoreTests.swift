@@ -161,7 +161,7 @@ import Testing
         store.searchText = "工具"
         var new = NewCase(in: try #require(store.ledger), budget: Self.budget)
         new.draft.title = "机"
-        #expect(await store.create(new))
+        try await store.create(new)
         try await wait { store.edit?.draft.title == "机" }
         #expect(store.searchText.isEmpty)
         #expect(store.shownEdit?.draft.title == "机")
@@ -175,7 +175,7 @@ import Testing
         var new = NewCase(in: try #require(store.ledger), budget: Self.other)
         new.draft.title = "机"
         new.invoiceNumber = "INV-0002"
-        #expect(await store.create(new))
+        try await store.create(new)
         try await wait { store.edit?.draft.title == "机" }
         store.searchText = "inv-0002"
         await store.readMemosForSearch()

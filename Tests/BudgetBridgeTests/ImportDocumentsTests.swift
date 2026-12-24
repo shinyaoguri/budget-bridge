@@ -132,7 +132,7 @@ import Testing
         let source = try file("請求書.pdf")
         let documents = DocumentImport([source])
         await documents.load()
-        #expect(await store.create(try newCase(store), documents: try #require(documents.documents)))
+        try await store.create(newCase(store), documents: #require(documents.documents))
         try await wait { store.selectedCase == Self.desk }
         #expect(try names("科研費A_10万円/10_検討中/机_700円") == ["請求書.pdf"])
         #expect(!FileManager.default.fileExists(atPath: source.path))
@@ -156,8 +156,8 @@ import Testing
         let source = try file("a.pdf")
         let documents = DocumentImport([source])
         await documents.load()
-        #expect(await store.create(try newCase(store), documents: try #require(documents.documents)))
-        #expect(store.problem == "「a.pdf」は案件に入れましたが、元の場所から片付けられず、両方に残っています")
+        let notices = try await store.create(newCase(store), documents: #require(documents.documents))
+        #expect(notices == ["「a.pdf」は案件に入れましたが、元の場所から片付けられず、両方に残っています"])
         #expect(FileManager.default.fileExists(atPath: source.path))
     }
 
@@ -177,7 +177,7 @@ import Testing
         let store = try await store()
         let documents = DocumentImport([try file("請求書.pdf")])
         await documents.load()
-        #expect(await store.create(try newCase(store), documents: try #require(documents.documents)))
+        try await store.create(newCase(store), documents: #require(documents.documents))
         try await wait { store.selectedCase == Self.desk }
         try Data().write(to: root.appending(path: "科研費A_10万円/10_検討中/机_700円/領収書.pdf"))
 
@@ -196,11 +196,11 @@ import Testing
         await documents.load()
         documents.group(.separate)
         var new = try newCase(store)
-        #expect(await store.create(new, documents: try #require(documents.documents)))
+        try await store.create(new, documents: #require(documents.documents))
         #expect(documents.advance())
         new = new.following()
         new.draft.title = "棚"
-        #expect(await store.create(new, documents: try #require(documents.documents)))
+        try await store.create(new, documents: #require(documents.documents))
         // 3 枚目は作らずにやめる
         try await wait { store.ledger?.cards.count == 2 }
         #expect(try names("科研費A_10万円/10_検討中") == ["机_700円", "棚"])
@@ -221,7 +221,7 @@ import Testing
         let source = try file("a.pdf")
         let documents = DocumentImport([source])
         await documents.load()
-        #expect(await store.create(try newCase(store), documents: try #require(documents.documents)))
+        try await store.create(newCase(store), documents: #require(documents.documents))
         try await wait { store.selectedCase == Self.desk }
         undoManager.undo()
         try await wait { store.ledger?.cards.isEmpty == true }
@@ -296,7 +296,7 @@ import Testing
         let documents = DocumentImport([url])
         await documents.load()
         #expect(documents.documents?.map(\.isMovable) == [false])
-        #expect(await store.create(try newCase(store)))
+        try await store.create(newCase(store))
         await store.addDocuments([url], to: Self.desk)
         #expect(try names("科研費A_10万円/10_検討中/机_700円") == [url.lastPathComponent])
         #expect(store.problem == nil)

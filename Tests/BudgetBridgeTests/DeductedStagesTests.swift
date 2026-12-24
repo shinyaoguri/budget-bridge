@@ -32,14 +32,14 @@ import Testing
         return store
     }
 
-    private func setDeducts(_ deducts: Bool, _ stage: String, _ store: LedgerStore) async throws -> Bool {
+    private func setDeducts(_ deducts: Bool, _ stage: String, _ store: LedgerStore) async throws {
         var edit = BudgetEdit(try #require(store.ledger?.budgets.first))
         for flow in edit.flows.indices {
             for index in edit.flows[flow].stages.indices where edit.flows[flow].stages[index].name == stage {
                 edit.flows[flow].stages[index].deducts = deducts
             }
         }
-        return await store.save(edit)
+        try await store.save(edit)
     }
 
     private func remaining(_ store: LedgerStore) -> Int? {
@@ -66,7 +66,7 @@ import Testing
         let store = try await store()
         #expect(remaining(store) == 96_430)
         store.selectedCase = FolderPath(Self.budgetPath.components + ["20_発注済", "電球_500円"])
-        #expect(try await setDeducts(false, "発注済", store))
+        try await setDeducts(false, "発注済", store)
         try await wait { remaining(store) == 97_000 }
         #expect(try names() == ["10_検討中", "20_(発注済)", "80_完了", "出張"])
         #expect(try names("出張") == ["20_(発注済)", "80_精算済"])
@@ -77,7 +77,7 @@ import Testing
         #expect(store.selectedCase == FolderPath(Self.budgetPath.components + ["20_発注済", "電球_500円"]))
         undoManager.redo()
         try await wait { remaining(store) == 97_000 }
-        #expect(try await setDeducts(true, "発注済", store))
+        try await setDeducts(true, "発注済", store)
         try await wait { remaining(store) == 96_430 }
         #expect(try names() == ["10_検討中", "20_発注済", "80_完了", "出張"])
     }
@@ -88,8 +88,10 @@ import Testing
             guard !destination.path.contains("出張/20_(") else { throw FolderWriteError.notPermitted }
             try FolderWriter.move(source, to: destination)
         }
-        #expect(try await !setDeducts(false, "発注済", store))
-        #expect(store.problem == FolderWriteError.notPermitted.message(for: .editBudget))
+        await #expect(throws: ChangeRefusal(message: FolderWriteError.notPermitted.message(for: .editBudget)))
+        {
+            try await setDeducts(false, "発注済", store)
+        }
         #expect(try names() == ["10_検討中", "20_発注済", "80_完了", "出張"])
         #expect(!undoManager.canUndo)
     }
@@ -99,13 +101,14 @@ import Testing
         let store = try await store()
         let taken = root.appending(path: "科研費A_10万円/10_(検討中)")
         try FileManager.default.createDirectory(at: taken, withIntermediateDirectories: false)
-        #expect(try await !setDeducts(false, "検討中", store))
-        #expect(store.problem == FolderWriteError.nameTaken.message(for: .editBudget))
+        await #expect(throws: ChangeRefusal(message: FolderWriteError.nameTaken.message(for: .editBudget))) {
+            try await setDeducts(false, "検討中", store)
+        }
         #expect(try names("10_検討中") == ["机_3000円"])
-        store.problem = nil
         try FileManager.default.removeItem(at: root.appending(path: "科研費A_10万円/80_完了"))
-        #expect(try await !setDeducts(false, "完了", store))
-        #expect(store.problem?.contains("予算を変えませんでした") == true)
+        let refusal = await #expect(throws: ChangeRefusal.self) { try await setDeducts(false, "完了", store) }
+        #expect(refusal?.message.contains("予算を変えませんでした") == true)
+        #expect(store.problem == nil)
         #expect(!undoManager.canUndo)
     }
 
@@ -113,7 +116,7 @@ import Testing
     func rootBudget() async throws {
         let store = try await store(choosing: root.appending(path: "科研費A_10万円"))
         #expect(remaining(store) == 96_430)
-        #expect(try await setDeducts(false, "発注済", store))
+        try await setDeducts(false, "発注済", store)
         try await wait { remaining(store) == 97_000 }
         #expect(try names() == ["10_検討中", "20_(発注済)", "80_完了", "出張"])
         undoManager.undo()
