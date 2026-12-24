@@ -67,6 +67,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - フォルダの読み取りと変更は、Google Drive の取得を待って長く止まることがある。画面のスレッドからも、Swift の並行処理のスレッドからも直接呼ばない
 - `.github/ISSUE_TEMPLATE/bug.yml` の名前と、欄の id `diagnostics` を変えない。配ったアプリが、この 2 つを URL に入れて開く
 - `measure-documents` の出力は、公開の Issue に貼る前提。件数・割合・時間だけにし、書類の中身・名前・金額・パスを足さない
+- 正規表現は関数の中に書かず、`nonisolated(unsafe) private static let` に出す。中に書くと呼ぶたびに組み立てられ、案件が数百件あるだけで読み直しに 0.1 秒以上かかる。`Regex` は `Sendable` ではないが、変換の処理を付けないリテラルなら、組み立てた後は読むだけなので共有してよい ([#178](https://github.com/shinyaoguri/budget-bridge/issues/178))
 - 数字の判定に `isNumber` や正規表現の `\d` を使わない。「万」や「一」にも当てはまる。`Character.isDigit` と `[0-9]` を使う
 - 公開リポジトリなので、実在の予算・口座・取引のデータを、テスト用データや Issue にも載せない。例が要るときはダミー値を作る
 - `main` は署名の無いコミットを受け付けない (ruleset `repo-core`)

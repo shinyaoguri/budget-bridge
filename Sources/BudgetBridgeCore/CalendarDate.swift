@@ -34,13 +34,16 @@ public struct CalendarDate: Hashable, Comparable, Sendable {
         case notDate
     }
 
+    nonisolated(unsafe) private static let separated = /([0-9]{4})[-.]([0-9]{1,2})[-.]([0-9]{1,2})/
+    nonisolated(unsafe) private static let joined = /(20[0-9]{2})([0-9]{2})([0-9]{2})/
+
     /// `2026-12-22` `2026.12.22` `20261222` を読む
     static func read(_ text: String) -> Reading {
         let canonical = NameText.canonical(text)
         let fields: (Substring, Substring, Substring)
-        if let match = canonical.wholeMatch(of: /([0-9]{4})[-.]([0-9]{1,2})[-.]([0-9]{1,2})/) {
+        if let match = canonical.wholeMatch(of: separated) {
             fields = (match.1, match.2, match.3)
-        } else if let match = canonical.wholeMatch(of: /(20[0-9]{2})([0-9]{2})([0-9]{2})/) {
+        } else if let match = canonical.wholeMatch(of: joined) {
             fields = (match.1, match.2, match.3)
         } else {
             return .notDate
