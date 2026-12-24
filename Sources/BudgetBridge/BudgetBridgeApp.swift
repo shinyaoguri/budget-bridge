@@ -11,6 +11,7 @@ struct BudgetBridgeApp: App {
     @State private var isChoosingDocuments = false
     @State private var newBudget: NewBudget?
     @State private var folderEdit: FolderEdit?
+    @State private var searchRequests = 0
 
     init() {
         let store = LedgerStore()
@@ -38,7 +39,8 @@ struct BudgetBridgeApp: App {
         Window("BudgetBridge", id: "main") {
             ContentView(
                 isChoosingRoot: $isChoosingRoot, isChoosingDocuments: $isChoosingDocuments,
-                newCase: $newCase, newBudget: $newBudget, folderEdit: $folderEdit
+                newCase: $newCase, newBudget: $newBudget, folderEdit: $folderEdit,
+                searchRequests: searchRequests
             )
             .environment(store)
             .environment(updater.update)
@@ -76,6 +78,11 @@ struct BudgetBridgeApp: App {
                 .disabled(selectedBudgetEdit == nil || isShowingSheet || store.heldSelection != nil)
                 Button("管理するフォルダを選ぶ…") { isChoosingRoot = true }
                     .keyboardShortcut("o")
+            }
+            CommandGroup(after: .textEditing) {
+                Button("案件を探す") { searchRequests += 1 }
+                    .keyboardShortcut("f")
+                    .disabled(store.ledger == nil || isShowingSheet || store.heldSelection != nil)
             }
             CommandGroup(before: .toolbar) {
                 Button("読み直す") { Task { await store.refresh() } }

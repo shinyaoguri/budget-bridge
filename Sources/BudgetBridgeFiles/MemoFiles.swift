@@ -14,6 +14,28 @@ extension FolderScanner {
         try textFile(at: folder.appending(component: Memo.fileName, directoryHint: .notDirectory))
     }
 
+    /// 検索のためにメモを読む
+    ///
+    /// - Parameter fetching: `false` なら、手元に無いメモを取得せずにすぐ失敗する
+    public static func memo(in folder: URL, fetching: Bool) throws -> MemoFile {
+        try withFetching(fetching) {
+            let found = try memo(in: folder)
+            guard found == .missing else { return found }
+            // フォルダが無いか、中身をまだ取得していなければ、メモが無いとは言えない
+            let isDataless = try isDataless(folder)
+            guard fetching || !isDataless else { throw POSIXError(.EDEADLK) }
+            return .missing
+        }
+    }
+
+    private static func isDataless(_ folder: URL) throws -> Bool {
+        var found = stat()
+        guard lstat(folder.path, &found) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        return found.st_flags & UInt32(SF_DATALESS) != 0
+    }
+
     static func textFile(at url: URL) throws -> MemoFile {
         var found = stat()
         guard lstat(url.path, &found) == 0 else {

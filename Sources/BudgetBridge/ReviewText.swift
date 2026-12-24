@@ -148,12 +148,41 @@ extension UnderwayCase {
         return days == 0 ? "今日" : days > 0 ? "\(days) 日" : "\(-days) 日後"
     }
 
-    /// まとまりと予算
-    var place: String { [period, budgetName].compactMap(\.self).joined(separator: "・") }
+    var place: String { placeText(period: period, budgetName: budgetName) }
 
     /// 今の段階と、次に進む段階。分かれるなら、どれも書く
     var stageText: String {
         "\(card.item.stage.name) → \(next.map(\.name).joined(separator: " / "))"
+    }
+}
+
+/// まとまりと予算
+private func placeText(period: String?, budgetName: String) -> String {
+    [period, budgetName].compactMap(\.self).joined(separator: "・")
+}
+
+extension FoundCase {
+    var place: String { placeText(period: period, budgetName: budgetName) }
+
+    /// 流れがあれば、段階の前に書く
+    var stageText: String {
+        [card.item.flow, card.item.stage.name].compactMap(\.self).joined(separator: "・")
+    }
+
+    var amountText: String {
+        guard let amount = name.amount else { return name.foreignAmount?.text ?? "金額なし" }
+        return (amount.isApproximate ? "約" : "") + amount.yen.yenText
+    }
+}
+
+/// 検索で探せていないもの。無いと決めつけて、同じものを買わないようにする
+enum SearchGap {
+    static func folders(_ count: Int) -> String? {
+        count == 0 ? nil : "\(count) 個のフォルダは、まだ読めていないので探していません"
+    }
+
+    static func memos(_ count: Int) -> String? {
+        count == 0 ? nil : "\(count) 件のメモは、この Mac に無いか読めないので探していません"
     }
 }
 

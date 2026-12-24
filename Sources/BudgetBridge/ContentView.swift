@@ -22,6 +22,11 @@ struct ContentView: View {
     @Binding var newBudget: NewBudget?
     /// 変えようとしている予算かまとまり。あればシートを出す
     @Binding var folderEdit: FolderEdit?
+    /// メニューから検索を頼まれた回数。増えたら検索欄へ移る
+    let searchRequests: Int
+    @FocusState private var isSearchFocused: Bool
+    @FocusState private var isResultsFocused: Bool
+    @State private var columns = NavigationSplitViewVisibility.automatic
     @Environment(\.undoManager) private var undoManager
 
     var body: some View {
@@ -83,9 +88,9 @@ struct ContentView: View {
 
     private var main: some View {
         @Bindable var store = store
-        return NavigationSplitView {
+        return NavigationSplitView(columnVisibility: $columns) {
             SidebarView(
-                selection: $store.budgetSelection, createBudget: createBudget,
+                selection: $store.sidebarSelection, createBudget: createBudget,
                 importDocuments: { importDocuments($0, budget: $1) },
                 editFolder: { folderEdit = $0 }
             )
@@ -95,11 +100,17 @@ struct ContentView: View {
                 UpdateBar()
                 if let ledger = store.ledger {
                     NoticeBar(ledger: ledger, scope: scope)
-                    if let budget = store.selectedBudget {
+                    if !store.isSearching, let budget = store.selectedBudget {
                         LabelFilterBar(filter: $store.labelFilter, budgets: [budget])
                     }
                     Divider()
-                    if let budget = store.selectedBudget {
+                    if store.isSearching {
+                        SearchResultsView(
+                            results: store.searchResults, ledger: ledger,
+                            selectedCase: $store.selectedCase, showOnBoard: store.show
+                        )
+                        .focused($isResultsFocused)
+                    } else if let budget = store.selectedBudget {
                         BoardView(
                             board: Board(budget: budget, filter: store.labelFilter),
                             selectedCase: $store.selectedCase,
@@ -133,6 +144,21 @@ struct ContentView: View {
             }
             .navigationTitle(title)
             .navigationSubtitle(status)
+        }
+        // ツールバーに置くと、詳細を開いたときにそのボタンの場所を取り、ボタンを隠してしまう
+        .searchable(text: $store.searchText, placement: .sidebar, prompt: "すべての予算から探す")
+        .searchFocused($isSearchFocused)
+        // 何もしないと、左の一覧の先頭が選ばれて検索が終わる
+        .onKeyPress(.downArrow) {
+            guard isSearchFocused, store.isSearching, !isComposing else { return .ignored }
+            moveToResults()
+            return .handled
+        }
+        .onSubmit(of: .search, moveToResults)
+        .onChange(of: searchRequests) {
+            // 左の一覧を隠していると、検索欄も見えない
+            columns = .all
+            Task { isSearchFocused = true }
         }
         .inspector(isPresented: .constant(store.shownEdit != nil)) {
             if let shownEdit = store.shownEdit {
@@ -182,6 +208,17 @@ struct ContentView: View {
             new: NewCase(in: ledger, budget: budget, column: column), documents: DocumentImport(urls))
     }
 
+    /// 日本語入力の変換中か。↓ は候補を選ぶのに使う
+    private var isComposing: Bool {
+        (NSApp.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() == true
+    }
+
+    /// 検索欄から、結果の一覧へ移る
+    private func moveToResults() {
+        guard store.selectFirstResult() else { return }
+        isResultsFocused = true
+    }
+
     private func createBudget() {
         guard let ledger = store.ledger else { return }
         newBudget = NewBudget(in: ledger, like: selection?.budget, today: .today)
@@ -189,13 +226,18 @@ struct ContentView: View {
 
     private var selection: BudgetSelection? { store.budgetSelection }
 
-    private var scope: FolderPath { store.selectedBudget?.path ?? FolderPath() }
+    /// 知らせを出す範囲。検索は、すべての予算から探す
+    private var scope: FolderPath {
+        store.isSearching ? FolderPath() : store.selectedBudget?.path ?? FolderPath()
+    }
 
     private var isHoldingSelection: Binding<Bool> {
         Binding(get: { store.heldSelection != nil }, set: { if !$0 { store.keepEditing() } })
     }
 
-    private var title: String { store.selectedBudget?.name ?? "すべての予算" }
+    private var title: String {
+        store.isSearching ? "検索" : store.selectedBudget?.name ?? "すべての予算"
+    }
 
     private var status: String {
         if store.isFetching { return "取得しています…" }

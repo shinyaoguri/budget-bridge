@@ -38,6 +38,18 @@ import Testing
         #expect(try FolderScanner.memo(in: folder) == .text(""))
     }
 
+    @Test("検索のために読むときも、メモが無いことと、読めないことを区別する", arguments: [true, false])
+    func forSearch(fetching: Bool) throws {
+        #expect(try FolderScanner.memo(in: folder, fetching: fetching) == .missing)
+        try Data("購入先: Acme".utf8).write(to: memo)
+        #expect(try FolderScanner.memo(in: folder, fetching: fetching) == .text("購入先: Acme"))
+        try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: memo.path)
+        #expect(throws: (any Error).self) { try FolderScanner.memo(in: folder, fetching: fetching) }
+        #expect(throws: (any Error).self) {
+            try FolderScanner.memo(in: root.appending(path: "無いフォルダ/中"), fetching: fetching)
+        }
+    }
+
     @Test("UTF-8 で読めなければ、推測した文を添えて、書き換えられないことを伝える", arguments: [String.Encoding.shiftJIS, .utf16])
     func unsupported(encoding: String.Encoding) throws {
         try #require("購入先: 株式会社アクメ。宛名を確認中です".data(using: encoding)).write(to: memo)
