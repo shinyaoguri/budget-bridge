@@ -167,6 +167,22 @@ import Testing
         #expect(store.shownEdit?.draft.title == "机")
     }
 
+    @Test("アプリで書いた請求書番号で探せる")
+    func invoiceNumber() async throws {
+        let store = try await store()
+        // メモのひな形を読み終えるまでは、案件を作れない
+        await store.readTemplate()
+        var new = NewCase(in: try #require(store.ledger), budget: Self.other)
+        new.draft.title = "机"
+        new.invoiceNumber = "INV-0002"
+        #expect(await store.create(new))
+        try await wait { store.edit?.draft.title == "机" }
+        store.searchText = "inv-0002"
+        await store.readMemosForSearch()
+        #expect(store.searchResults.map(\.name.title) == ["机"])
+        #expect(store.searchResults.map(\.memoLines) == [["請求書番号: INV-0002"]])
+    }
+
     @Test("保存していない入力があれば、結果の別の案件を開く前に確かめる")
     func holdsSelection() async throws {
         let store = try await store()
