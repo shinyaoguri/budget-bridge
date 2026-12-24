@@ -9,6 +9,7 @@ struct CaseDetailView: View {
     let edit: CaseEdit
     let close: () -> Void
     @State private var files: Result<[CaseFile], any Error>?
+    @State private var isChoosingDocuments = false
 
     private var card: Board.Card { edit.card }
     private var url: URL? { store.urls[card.id] }
@@ -52,14 +53,12 @@ struct CaseDetailView: View {
                     Text("書類を足しています…").foregroundStyle(.secondary)
                 }
             }
-            HStack {
-                Text("ここに落とすと、この案件へ移します").font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                if case .success(let files) = files, files.contains(where: \.isPDF) {
-                    Button("書類から読み取る") { Task { await store.readDocuments() } }
-                        .disabled(edit.readings.isReading || edit.isSaving)
-                        .help("中の PDF から金額や日付を読み、上の欄に候補を出します。保存するまで、フォルダ名は変わりません")
-                }
+            AddDocumentsButton { isChoosingDocuments = true }
+            if case .success(let files) = files, files.contains(where: \.isPDF) {
+                Button("書類から読み取る") { Task { await store.readDocuments() } }
+                    .disabled(edit.readings.isReading || edit.isSaving)
+                    .help("中の PDF から金額や日付を読み、上の欄に候補を出します。保存するまで、フォルダ名は変わりません")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .padding(6)
@@ -68,6 +67,11 @@ struct CaseDetailView: View {
         .dropTarget(cornerRadius: 6, move: nil) { documents in
             NSApp.activate()
             Task { await store.addDocuments(documents, to: card.id) }
+        }
+        .fileImporter(
+            isPresented: $isChoosingDocuments, allowedContentTypes: [.data], allowsMultipleSelection: true
+        ) { result in
+            Task { await store.addChosenDocuments(result, to: card.id) }
         }
     }
 
@@ -96,5 +100,33 @@ struct CaseDetailView: View {
             }
         }
         if !Task.isCancelled { files = found }
+    }
+}
+
+/// 書類を足す欄。押すと選ぶ画面を開く
+///
+/// 落としたものは、これを囲む「中の書類」全体が受ける。ここにも落とす先を重ねると、外側に届かなくなる。
+private struct AddDocumentsButton: View {
+    let choose: () -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: choose) {
+            VStack(spacing: 4) {
+                Label("書類を追加…", systemImage: "plus").foregroundStyle(.tint)
+                Text("クリックして選ぶか、ここにドロップすると、この案件へ移します").font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(.quaternary.opacity(isHovering ? 0.6 : 0.2), in: .rect(cornerRadius: 6))
+            .overlay {
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: [4]))
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .help("選んだ書類を、この案件へ移します。元の場所からは無くなり、⌘Z で戻せます")
     }
 }

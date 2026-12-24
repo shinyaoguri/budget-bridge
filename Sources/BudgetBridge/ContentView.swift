@@ -101,13 +101,11 @@ struct ContentView: View {
                     Divider()
                     if let budget = store.selectedBudget {
                         BoardView(
-                            board: Board(budgets: [budget], filter: store.labelFilter),
-                            hasUnread: !ledger.unread.isEmpty,
+                            board: Board(budget: budget, filter: store.labelFilter),
                             selectedCase: $store.selectedCase,
                             create: {
                                 newCase = CaseEntry(new: NewCase(in: ledger, budget: budget.path, column: $0))
                             },
-                            createBudget: createBudget,
                             importDocuments: { importDocuments($0, budget: budget.path, column: $1) })
                     } else if ledger.budgets.isEmpty {
                         EmptyBoardView(hasUnread: !ledger.unread.isEmpty, createBudget: createBudget)

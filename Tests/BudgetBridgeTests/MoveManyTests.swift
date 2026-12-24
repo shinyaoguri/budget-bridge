@@ -10,6 +10,8 @@ import Testing
     private let root: URL
     private let undoManager = UndoManager()
     private static let names = ["電球_500円", "工具_800円", "本棚_900円"]
+    private static let budgetA = FolderPath(["科研費A_10万円"])
+    private static let budgetB = FolderPath(["共同研究B_5万円"])
 
     init() throws {
         root = FileManager.default.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
@@ -28,6 +30,7 @@ import Testing
         let store = LedgerStore(defaults: defaults)
         store.undoManager = undoManager
         await store.choose(root)
+        store.budgetSelection = .budget(Self.budgetA)
         return store
     }
 
@@ -45,6 +48,11 @@ import Testing
 
     private func count(_ store: LedgerStore, in stage: String) -> Int {
         store.ledger?.cards.filter { $0.item.stage.name == stage }.count ?? 0
+    }
+
+    // 予算の並びは Mac の言語で変わるので、順番では探さない
+    private func count(_ store: LedgerStore, inBudget budget: FolderPath) -> Int {
+        store.ledger?.cards.filter { $0.budgetPath == budget }.count ?? 0
     }
 
     private func wait(until condition: () -> Bool) async throws {
@@ -122,11 +130,34 @@ import Testing
         try await wait { count(store, in: "発注済") == 1 }
         await store.move(
             [path("電球_500円"), path("本棚_900円", in: "20_発注済"), path("工具_800円")], to: nil,
-            inBudget: FolderPath(["共同研究B_5万円"]))
+            inBudget: Self.budgetB)
         #expect(try names(in: "共同研究B_5万円/10_検討中") == ["工具_800円", "電球_500円"].sorted())
         #expect(try names(in: "科研費A_10万円/20_発注済") == ["本棚_900円"])
         #expect(
             store.problem?.contains(MoveProblem.noStage(budget: "共同研究B", stage: "発注済").message) == true)
+    }
+
+    @Test("取り消して別の予算へ戻った案件は、選択から外す")
+    func undoToOtherBudget() async throws {
+        let store = try await store()
+        await store.move([path("電球_500円"), path("工具_800円")], to: nil, inBudget: Self.budgetB)
+        try await wait { count(store, inBudget: Self.budgetB) == 2 }
+        store.budgetSelection = .budget(Self.budgetB)
+        let moved = FolderPath(Self.budgetB.components + ["10_検討中", "電球_500円"])
+        store.selection.add([moved])
+
+        undoManager.undo()
+        try await wait { count(store, inBudget: Self.budgetB) == 0 }
+        #expect(store.selection.isEmpty)
+    }
+
+    @Test("移せなかった案件でも、カンバンに出ていない予算のものは選ばない")
+    func failureInOtherBudget() async throws {
+        let store = try await store()
+        store.budgetSelection = .budget(Self.budgetB)
+        await store.move(Self.names.map { path($0) }, to: try column("30_受取済"))
+        #expect(store.problem != nil)
+        #expect(store.selection.isEmpty)
     }
 
     @Test("同じ理由で移せなかったものは、1 行にまとめる")

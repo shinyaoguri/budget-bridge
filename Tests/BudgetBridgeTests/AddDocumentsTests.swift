@@ -119,6 +119,27 @@ import Testing
         #expect(store.edit?.isDirty == false)
     }
 
+    @Test("ファイルを選ぶ画面で選んだ書類も、落としたときと同じように足す")
+    func addChosen() async throws {
+        let store = try await store()
+        let sources = [try file("領収書.pdf"), try file("b.pdf", "合計 1円")]
+        await store.addChosenDocuments(.success(sources), to: Self.bulb)
+        #expect(try names(Self.bulb) == ["領収書.pdf", "b.pdf"])
+        #expect(try received().isEmpty)
+        #expect(store.edit?.draft.date == "2026-12-22")
+        #expect(undoManager.undoActionName == "書類の追加")
+        #expect(store.problem == nil)
+    }
+
+    @Test("書類を選べなければ、何も足さずに理由を出す")
+    func chooseFails() async throws {
+        let store = try await store()
+        await store.addChosenDocuments(.failure(CocoaError(.fileReadNoPermission)), to: Self.bulb)
+        #expect(try names(Self.bulb).isEmpty)
+        #expect(!undoManager.canUndo)
+        #expect(store.problem?.hasPrefix("書類を選べませんでした") == true)
+    }
+
     @Test("⌘Z で書類が元の場所へ戻り、そこから入れた値も消える。やり直すとまた移る")
     func undo() async throws {
         let store = try await store()

@@ -264,8 +264,8 @@ final class LedgerStore {
         {
             labelFilter = LabelFilter()
         }
-        selection.follow(renames, in: visibleCards(in: ledger))
         if let budget = shownBudget?.budget { shownBudget = .budget(budget.relocated(by: renames)) }
+        selection.follow(renames, in: visibleCards(in: ledger))
         for period in collapsedPeriods {
             let new = period.relocated(by: renames)
             guard new != period else { continue }
@@ -283,8 +283,11 @@ final class LedgerStore {
         createdCase = nil
     }
 
+    /// カンバンに出ている案件。選んでおけるのはこれだけなので、選んだ案件は必ず 1 つの予算のものになる
     private func visibleCards(in ledger: Ledger?) -> [Board.Card] {
-        (ledger?.cards ?? []).filter { labelFilter.matches($0.item.name) }
+        (ledger?.cards ?? []).filter {
+            $0.budgetPath == shownBudget?.budget && labelFilter.matches($0.item.name)
+        }
     }
 
     private func followEdit(in ledger: Ledger, identifiers: [FolderPath: UInt64]) {
@@ -746,7 +749,11 @@ extension LedgerStore {
         let total = changes.count + failures.count
         failures += await run(changes).failures
         report(failures, of: total)
-        if items.count > 1, selection.isEmpty { selection.add(failures.compactMap(\.item)) }
+        if items.count > 1, selection.isEmpty {
+            selection.add(failures.compactMap(\.item))
+            // 移している間に、ほかの予算へ切り替えていることがある
+            selection.follow([], in: visibleCards(in: self.ledger))
+        }
     }
 
     func apply(_ move: Move) async {

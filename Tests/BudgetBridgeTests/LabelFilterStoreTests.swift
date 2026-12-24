@@ -30,6 +30,7 @@ import Testing
         let defaults = try #require(UserDefaults(suiteName: "LabelFilterStoreTests-\(UUID().uuidString)"))
         let store = LedgerStore(defaults: defaults)
         await store.choose(root)
+        store.budgetSelection = .budget(Self.budget)
         store.labelFilter.toggle("カード")
         return store
     }
@@ -89,7 +90,7 @@ import Testing
     @Test("予算を切り替えても絞り込みを続け、ルートを選び直したら解除する")
     func scope() async throws {
         let store = try await store()
-        store.budgetSelection = .budget(Self.budget)
+        store.budgetSelection = .all
         #expect(store.labelFilter.labels == ["カード"])
         await store.choose(root)
         #expect(store.labelFilter.isEmpty)
