@@ -10,39 +10,21 @@ public struct NewBudget: Identifiable, Sendable {
     public var amount = ""
     /// 並べた順に、アプリが番号を付ける。名前が空の行は作らない
     public var stages: [NewStage]
-    /// 期間とラベル付きの日付。まねる予算のものは、前の年度の日付なので引き継がない
+    /// 期間とラベル付きの日付
     public var schedule = ScheduleDraft()
 
+    /// 基本の段階。ほかの段階は、使ったことのあるものを `StageCandidates` から選んで足す。
+    ///
     /// 先頭の「未整理」は、何でもとりあえず入れておく場所。段階を決めない案件と、Gmail の添付が入る
-    public static let standardStages = [
-        "未整理", "検討中", "見積中", "発注済", "受取済", "印刷済", "カード処理待", "事務提出済", "財務システム確認済",
-        "見送り",
+    public static let standardStages: [(name: String, deducts: Bool)] = [
+        ("未整理", false), ("検討中", false), ("発注済", true), ("完了", true),
     ]
-    /// 標準の段階のうち、まだ使っていないか、使わないと決めたもの
-    private static let standardIgnored: Set = ["未整理", "検討中", "見積中", "見送り"]
-    /// 標準の段階の終わり方。分けないと、確認済の次が見送りになる
-    private static let standardBranches: [String: Character] = ["財務システム確認済": "a", "見送り": "b"]
 
-    /// - Parameters:
-    ///   - model: 画面で選んでいる予算。段階の並びをまねる。無ければ、最後の予算をまねる
-    public init(in ledger: Ledger, like model: FolderPath? = nil, today: CalendarDate) {
+    public init(in ledger: Ledger, today: CalendarDate) {
         let budgets = ledger.budgets
-        let model = budgets.first { $0.path == model } ?? budgets.last
         let isWithoutPeriods = !budgets.isEmpty && budgets.allSatisfy { $0.period == nil }
         period = isWithoutPeriods ? "" : "\(today.month >= 4 ? today.year : today.year - 1)年度"
-        // 流れに分かれた予算は、段階だけをまねると別の形になる
-        let own = (model?.stages(inFlow: nil) ?? []).map(\.stage)
-        // 番号だけが違う同じ名前の段階は、新しい予算では 1 つにする
-        var seen: Set<String> = []
-        let copied = own.filter { seen.insert(Self.key(of: $0.name)).inserted }
-            .map { NewStage(name: $0.name, branch: $0.branch, deducts: $0.deducts) }
-        stages =
-            copied.count >= 2
-            ? copied
-            : Self.standardStages.map {
-                NewStage(
-                    name: $0, branch: Self.standardBranches[$0], deducts: !Self.standardIgnored.contains($0))
-            }
+        stages = Self.standardStages.map { NewStage(name: $0.name, deducts: $0.deducts) }
     }
 
     /// 作るフォルダ

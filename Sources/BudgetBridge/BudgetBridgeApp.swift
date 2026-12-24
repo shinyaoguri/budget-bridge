@@ -71,7 +71,7 @@ struct BudgetBridgeApp: App {
                     .disabled(!canCreateCase)
                 Button("新しい予算…") {
                     if let ledger = store.ledger {
-                        newBudget = NewBudget(in: ledger, like: selection?.budget, today: .today)
+                        newBudget = NewBudget(in: ledger, today: .today)
                     }
                 }
                 .disabled(store.ledger == nil || isShowingSheet || store.heldSelection != nil)

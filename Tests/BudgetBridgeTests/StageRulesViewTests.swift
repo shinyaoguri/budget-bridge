@@ -6,11 +6,13 @@ import Testing
 @testable import BudgetBridge
 
 @MainActor @Suite struct StageRulesViewTests {
-    @Test("標準の段階は、折り返さずに 1 行で出る")
+    @Test("よく使う段階は、折り返さずに 1 行で出る")
     func standardStagesFitInOneLine() async throws {
-        let standard = try #require(Stage.folderNames(for: NewBudget.standardStages.map { ($0, nil, true) }))
+        // 前の版の標準の段階を含めて、よく使う長い名前
+        let names = NewBudget.standardStages.map(\.name) + ["カード処理待", "事務提出済", "財務システム確認済"]
+        let standard = try #require(Stage.folderNames(for: names.map { ($0, nil, true) }))
         // 折り返しようのない 1 文字の名前
-        let short = try #require(Stage.folderNames(for: "あいうえおかきくけこ".map { (String($0), nil, true) }))
+        let short = try #require(Stage.folderNames(for: "あいうえおかき".map { (String($0), nil, true) }))
         try #require(short.count == standard.count)
         #expect(try await height(stages: standard) == height(stages: short))
     }

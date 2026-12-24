@@ -11,10 +11,7 @@ import Testing
     private let root: URL
     private let bin: URL
     private let undoManager = UndoManager()
-    private static let standardFolders: Set = [
-        "10_(未整理)", "20_(検討中)", "30_(見積中)", "40_発注済", "50_受取済", "60_印刷済", "70_カード処理待",
-        "80_事務提出済", "90a_財務システム確認済", "90b_(見送り)",
-    ]
+    private static let standardFolders: Set = ["10_(未整理)", "20_(検討中)", "30_発注済", "40_完了"]
     private static let a = FolderPath(["2026年度", "科研費A_10万円"])
 
     init() throws {
@@ -95,7 +92,7 @@ import Testing
         let store = try await store()
         #expect(await store.create(try newBudget(store)) == Self.a)
         try await wait { budgets(store).count == 2 }
-        #expect(try names("2026年度/科研費A_10万円") == ["10_検討中", "20_完了"])
+        #expect(try names("2026年度/科研費A_10万円") == Self.standardFolders)
 
         undoManager.undo()
         try await wait { budgets(store).count == 1 }
@@ -112,16 +109,18 @@ import Testing
         }
     }
 
-    @Test("まねた予算の、残額に入れない段階も引き継ぎ、1 回で取り消せて、やり直せる", arguments: ["2025年度", "2026年度"])
-    func inheritDeducts(period: String) async throws {
+    @Test("ほかの予算の段階を候補から足して作り、1 回で取り消せて、やり直せる", arguments: ["2025年度", "2026年度"])
+    func addCandidate(period: String) async throws {
         try makeModel(in: period)
         let store = try await store()
-        #expect(await store.create(try newBudget(store)) == Self.a)
+        let candidates = StageCandidates(in: try #require(store.ledger))
+        var new = try newBudget(store)
+        #expect(candidates.unused(in: new.stages).map(\.name) == ["見積中"])
+        candidates.add(try #require(candidates.unused(in: new.stages).first), to: &new.stages)
+        #expect(await store.create(new) == Self.a)
         try await wait { budgets(store).count == 2 }
-        let expected: Set = ["10_(見積中)", "20_完了"]
+        let expected: Set = ["10_(未整理)", "20_(検討中)", "30_発注済", "40_(見積中)", "50_完了"]
         #expect(try names("2026年度/科研費A_10万円") == expected)
-        let budget = try #require(store.ledger?.budgets.first { $0.path == Self.a })
-        #expect(budget.stageRules.filter { !$0.deducts }.map(\.label) == ["見積中"])
         #expect(store.ledger?.reviews.isEmpty == true)
 
         undoManager.undo()
@@ -133,14 +132,21 @@ import Testing
         #expect(try names("2026年度/科研費A_10万円") == expected)
     }
 
-    @Test("すべての段階を引くことにしたら、かっこを付けない")
-    func withoutMarks() async throws {
-        try makeModel(in: "2025年度")
+    @Test("自由に足した段階は、次の予算の候補に出る。その予算が無くなれば出ない")
+    func nextBudget() async throws {
         let store = try await store()
         var new = try newBudget(store)
-        for index in new.stages.indices { new.stages[index].deducts = true }
+        new.stages.insert(NewStage(name: "受取済"), at: 3)
+        func names() throws -> [String] {
+            StageCandidates(in: try #require(store.ledger)).all.map(\.name)
+        }
+        #expect(try names() == ["未整理", "検討中", "発注済", "完了"])
         #expect(await store.create(new) == Self.a)
-        #expect(try names("2026年度/科研費A_10万円") == ["10_見積中", "20_完了"])
+        try await wait { budgets(store) == [Self.a] }
+        #expect(try names() == ["未整理", "検討中", "発注済", "受取済", "完了"])
+        undoManager.undo()
+        try await wait { budgets(store).isEmpty }
+        #expect(try names() == ["未整理", "検討中", "発注済", "完了"])
     }
 
     @Test("作った後に変えた、残額から引く段階を取り消せば、作成も取り消せる")
@@ -156,9 +162,9 @@ import Testing
         let original = try names("2026年度/科研費A_10万円")
         let budget = try #require(store.ledger?.budgets.first { $0.path == Self.a })
         undoManager.beginUndoGrouping()
-        #expect(await store.setDeducts(false, for: budget.stageRules[1], in: budget))
+        #expect(await store.setDeducts(false, for: budget.stageRules[2], in: budget))
         undoManager.endUndoGrouping()
-        #expect(try names("2026年度/科研費A_10万円") == ["10_(見積中)", "20_(完了)"])
+        #expect(try names("2026年度/科研費A_10万円") == ["10_(未整理)", "20_(検討中)", "30_(発注済)", "40_完了"])
 
         undoManager.undo()
         try await wait { (try? names("2026年度/科研費A_10万円")) == original }
@@ -172,7 +178,7 @@ import Testing
         let store = try await store()
         _ = await store.create(try newBudget(store))
         try await wait { budgets(store) == [Self.a] }
-        let item = root.appending(path: "2026年度/科研費A_10万円/40_発注済/電球_500円")
+        let item = root.appending(path: "2026年度/科研費A_10万円/30_発注済/電球_500円")
         try FileManager.default.createDirectory(at: item, withIntermediateDirectories: false)
 
         undoManager.undo()

@@ -248,7 +248,7 @@ struct ContentView: View {
 
     private func createBudget() {
         guard let ledger = store.ledger else { return }
-        newBudget = NewBudget(in: ledger, like: selection?.budget, today: .today)
+        newBudget = NewBudget(in: ledger, today: .today)
     }
 
     private var selection: BudgetSelection? { store.budgetSelection }

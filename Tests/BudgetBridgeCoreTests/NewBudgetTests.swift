@@ -36,8 +36,7 @@ import Testing
         #expect(plan.budget == FolderPath(["2026年度", "科研費A_120万円"]))
         #expect(
             plan.stages.map(\.name) == [
-                "10_(未整理)", "20_(検討中)", "30_(見積中)", "40_発注済", "50_受取済", "60_印刷済", "70_カード処理待",
-                "80_事務提出済", "90a_財務システム確認済", "90b_(見送り)",
+                "10_(未整理)", "20_(検討中)", "30_発注済", "40_完了",
             ])
         let ledger = Ledger.read(
             root: .folder("研究費", [.folder("2026年度", [.folder("科研費A_120万円", plan.stages)])]))
@@ -104,66 +103,25 @@ import Testing
         #expect(plan.budget == FolderPath(["2027年度", "科研費D_120万円"]))
     }
 
-    @Test("すでに予算があれば、選んでいる予算か最後の予算の段階をまねる")
-    func likeExisting() {
+    @Test("すでに予算があっても、いつも基本の段階で始まる")
+    func always() {
         let ledger = Ledger.read(
-            root: .folder(
-                "研究費",
-                [
-                    .folder("A_10万円", [.folder("85_終わり"), .folder("20_注文")]),
-                    .folder("B_10万円", [.folder("10_検討"), .folder("80_完了")]),
-                    // 流れに分かれているので、段階だけではまねられない
-                    .folder("C_10万円", [.folder("出張", [.folder("20_申請"), .folder("80_精算")])]),
-                ]))
-        func stages(like budget: String?) -> [String] {
-            NewBudget(in: ledger, like: budget.map { FolderPath([$0]) }, today: Self.december).stages.map(
-                \.name)
-        }
-        #expect(stages(like: "A_10万円") == ["注文", "終わり"])
-        #expect(stages(like: "B_10万円") == ["検討", "完了"])
-        #expect(stages(like: nil) == NewBudget.standardStages)
-        // 番号だけが違う同じ名前は、1 つにする
-        let repeated = Ledger.read(
-            root: .folder(
-                "研究費", [.folder("D_10万円", [.folder("10_検討"), .folder("20_注文"), .folder("30_検討")])]))
-        #expect(NewBudget(in: repeated, today: Self.december).stages.map(\.name) == ["検討", "注文"])
+            root: .folder("研究費", [.folder("A_10万円", [.folder("10_検討"), .folder("20_(注文)")])]))
+        let new = NewBudget(in: ledger, today: Self.december)
+        #expect(new.stages.map(\.name) == ["未整理", "検討中", "発注済", "完了"])
+        #expect(ignored(new) == ["未整理", "検討中"])
         // まとまりを使っていないなら、それに合わせる
-        #expect(NewBudget(in: ledger, today: Self.december).period == "")
+        #expect(new.period == "")
     }
 
-    private func ledger(_ stages: String...) -> Ledger {
-        Ledger.read(root: .folder("研究費", [.folder("A_10万円", stages.map { .folder($0) })]))
-    }
-
-    private func like(_ ledger: Ledger) -> NewBudget {
-        var new = NewBudget(in: ledger, today: Self.december)
-        new.name = "B"
-        return new
-    }
-
-    @Test("まねた予算の、残額に入れない段階を引き継ぐ。並べ替えても改名しても変わらず、人が変えられる")
-    func inheritDeducts() throws {
-        let ledger = ledger("10_検討中", "15_(見積中)", "20_発注済", "80_（完了）")
-        var new = like(ledger)
-        #expect(ignored(new) == ["見積中", "完了"])
-        new.stages[0].deducts = false
-        new.stages[3].deducts = true
-        new.stages[1].name = "見積り"
+    @Test("残額から引くかは、並べ替えても改名しても変わらず、人が変えられる")
+    func deducts() throws {
+        var new = new("科研費A")
+        new.stages[0].deducts = true
+        new.stages[1].name = "相談中"
         new.stages.swapAt(1, 2)
-        let plan = try new.plan(in: ledger, rootName: "研究費")
-        #expect(plan.stages.map(\.name) == ["10_(検討中)", "20_発注済", "30_(見積り)", "40_完了"])
-    }
-
-    @Test("標準の段階で始めるときだけ、決まった段階を外す。足した段階は引く")
-    func standardIgnored() {
-        // 段階が 1 つでは、まねられない
-        var new = like(ledger("20_(発注済)"))
-        #expect(ignored(new) == ["未整理", "検討中", "見積中", "見送り"])
-        new.stages.append(NewStage(name: "相談中"))
-        #expect(ignored(new) == ["未整理", "検討中", "見積中", "見送り"])
-        #expect(ignored(like(ledger("10_検討中", "15_見積中"))).isEmpty)
-        // まねるときは、標準の段階を足さない
-        #expect(like(ledger("10_検討中", "15_見積中")).stages.map(\.name) == ["検討中", "見積中"])
+        let plan = try new.plan(in: Ledger(), rootName: "研究費")
+        #expect(plan.stages.map(\.name) == ["10_未整理", "20_発注済", "30_(相談中)", "40_完了"])
     }
 
     @Test(
@@ -233,11 +191,6 @@ import Testing
             plan.stages.map(\.name) == [
                 "10_見積中", "20b_発注済", "20a_カード", "30a_明細待ち", "40_提出済", "50a_印刷済", "60_完了",
             ])
-        // まねると、枝ごとにまとめた順で同じ形になる
-        let ledger = Ledger.read(root: .folder("研究費", [.folder("科研費A_120万円", plan.stages)]))
-        let copy = NewBudget(in: ledger, today: Self.december)
-        #expect(copy.stages.map(\.name) == ["見積中", "カード", "明細待ち", "発注済", "提出済", "印刷済", "完了"])
-        #expect(copy.stages.map(\.branch) == [nil, "a", "a", "b", nil, "a", nil])
     }
 
     @Test("枝に分かれていれば、段階が 90 個より多くても、番号が 2 桁に収まれば作れる")
@@ -264,7 +217,7 @@ import Testing
         #expect(problem(new("科研費_A")) == nil)
     }
 
-    @Test("日付を入れたときだけメモを作る。まねる予算の日付は引き継がない")
+    @Test("日付を入れたときだけメモを作る")
     func dates() throws {
         #expect(try new("科研費A").plan(in: Ledger(), rootName: "研究費").memo == nil)
         var new = new("科研費A", period: " 2026年度 ")
@@ -274,14 +227,5 @@ import Testing
             try new.plan(in: Ledger(), rootName: "研究費").memo == "終了: 2027-01-31\n発注の締切: 2026-12-18\n")
         new.schedule.end = "2026-03-31"
         #expect(problem(new) == .reversedDates)
-
-        var ledger = Ledger.read(
-            root: .folder(
-                "研究費",
-                [.folder("2026年度", [.folder("科研費B_5万円", [.folder("10_検討中"), .folder("80_完了")])])]))
-        let path = try #require(ledger.budgets.first?.path)
-        ledger.budgetMemos[path] = .text("終了: 2027-01-31\n")
-        #expect(NewBudget(in: ledger, like: path, today: Self.december).schedule.changes.isEmpty)
-        #expect(NewBudget(in: ledger, like: path, today: Self.december).schedule.end == "")
     }
 }

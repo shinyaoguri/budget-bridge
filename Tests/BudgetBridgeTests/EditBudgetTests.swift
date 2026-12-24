@@ -142,6 +142,28 @@ import Testing
         #expect(remaining(store) == 197_000)
     }
 
+    @Test("ほかの予算の段階を、候補から間に足せる")
+    func addCandidate() async throws {
+        for stage in ["10_発注済", "20_受取済", "30_完了"] {
+            try FileManager.default.createDirectory(
+                at: root.appending(path: "2026年度/科研費B_10万円/\(stage)"), withIntermediateDirectories: true)
+        }
+        let store = try await store()
+        let ledger = try #require(store.ledger)
+        let budget = try #require(ledger.budgets.first { $0.path == Self.old })
+        var edit = try #require(BudgetEdit(budget))
+        let candidates = StageCandidates(in: ledger, like: budget.path)
+        let unused = candidates.unused(in: edit.flows[0].stages)
+        #expect(unused.map(\.name) == ["未整理", "受取済"])
+        candidates.add(unused[1], to: &edit.flows[0].stages)
+        #expect(await store.save(edit))
+        let names = try FileManager.default.contentsOfDirectory(
+            atPath: root.appending(path: "2026年度/科研費A_10万円").path)
+        #expect(
+            Set(names.map(\.precomposedStringWithCanonicalMapping))
+                == ["10_(検討中)", "20_発注済", "30_受取済", "40_完了"])
+    }
+
     @Test("消す段階にファイルが入っていれば、消さずに理由を残す")
     func removeStageWithFile() async throws {
         let store = try await store()

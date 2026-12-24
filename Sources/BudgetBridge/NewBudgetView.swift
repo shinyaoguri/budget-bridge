@@ -74,7 +74,11 @@ struct NewBudgetView: View {
             ScheduleSection(
                 draft: $new.schedule, fiscalYear: FiscalYear(periodName: new.period), submit: create)
             Section {
-                StageList(stages: $new.stages, scroller: scroller)
+                StageList(
+                    stages: $new.stages,
+                    candidates: StageCandidates(
+                        in: store.ledger ?? Ledger(), like: store.selectedBudget?.path),
+                    scroller: scroller)
             } header: {
                 StageListHeader(title: "段階")
             } footer: {
