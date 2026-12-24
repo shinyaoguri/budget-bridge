@@ -22,7 +22,8 @@ extension Balance {
             notDeducted: balances.reduce(0) { $0 + $1.notDeducted },
             considering: balances.reduce(0) { $0 + $1.considering },
             consideringUncounted: balances.reduce(0) { $0 + $1.consideringUncounted },
-            uncounted: balances.flatMap(\.uncounted))
+            uncounted: balances.flatMap(\.uncounted),
+            isFormatKnown: balances.allSatisfy(\.isFormatKnown))
     }
 }
 

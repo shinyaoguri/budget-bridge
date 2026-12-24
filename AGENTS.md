@@ -48,6 +48,8 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 落とした案件と書類は、`dropTarget` の 1 か所で受ける。落とす先を重ねると、内側だけが受け、外側には何も届かない。カードのように重ねるときは、内側も案件と書類の両方を受け、自分で扱わないものを外側の処理へ渡す。Finder は PDF と画像をファイルの場所 (`fileURL`) では渡さないので、`loadInPlaceFileRepresentation` で元の場所を得る
 - `メモ.txt` などの保存に `Data` の `.atomic` を使わない。Google Drive で別のファイルとして扱われるおそれがある ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
 - 書類は、案件に写しを置き終えてから元をゴミ箱へ移す。逆にしない。リンクの先や、ほかのアプリが管理しているファイルは片付けない ([ADR 0089](docs/decisions/0089-move-documents-into-cases.md))
+- 名前の読み方を変えて、前の版のアプリが残額を違って出すか、書き込んで壊すようになるときは、`LedgerFormat.current` を上げる。メモの項目を足すだけなら上げない。上げても、前の番号のフォルダはその番号の規則のまま読み書きできるようにし、黙って移行しない ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md) の「互換性」)
+- フォルダの変更は `LedgerStore.finish` を通す。知らない形式のフォルダを変えないための確認が、ここにある。メモの保存は別の道なので、同じ確認を `saveMemo` にも置いている
 - 案件の名前は `CaseName.standardFolderName` だけで作る。別の意味に読まれる形や隠しフォルダになる形を、ここで断っている
 - フォルダの読み取りと変更は、Google Drive の取得を待って長く止まることがある。画面のスレッドからも、Swift の並行処理のスレッドからも直接呼ばない
 - `measure-documents` の出力は、公開の Issue に貼る前提。件数・割合・時間だけにし、書類の中身・名前・金額・パスを足さない

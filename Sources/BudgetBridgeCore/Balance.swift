@@ -12,12 +12,14 @@ public struct Balance: Hashable, Sendable {
     public let consideringUncounted: Int
     /// 残額に関わるのに、計算に入れられなかったもの。空でなければ、残額は「不完全」
     public let uncounted: [FolderPath]
+    /// 形式の番号を読めているか。読めていなければ、知らない規則で書かれているかもしれないので「不完全」
+    public var isFormatKnown = true
 
     /// 使える残り
     public var remaining: Int { budget - deducted }
     /// 検討中のものもすべて買ったときの残り
     public var remainingAfterConsidering: Int { remaining - considering }
-    public var isIncomplete: Bool { !uncounted.isEmpty }
+    public var isIncomplete: Bool { !uncounted.isEmpty || !isFormatKnown }
     /// 予算のうち引いた割合。超えていれば 1 より大きい。0 円の予算なら `nil`
     public var usedRatio: Double? { budget > 0 ? Double(deducted) / Double(budget) : nil }
 }
@@ -64,7 +66,8 @@ extension Ledger {
             notDeducted: notDeducted,
             considering: considering.yen,
             consideringUncounted: considering.uncounted,
-            uncounted: uncounted)
+            uncounted: uncounted,
+            isFormatKnown: format == .supported)
     }
 }
 

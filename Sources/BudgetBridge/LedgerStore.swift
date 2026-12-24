@@ -15,6 +15,8 @@ final class LedgerStore {
     /// 一度も読めていなければ `nil`。読み直せなくなっても、前の結果を残す
     private(set) var ledger: Ledger?
     private(set) var urls: [FolderPath: URL] = [:]
+    /// フォルダの形式。このアプリの知らない番号なら `ledger` を出さず、読み書きできると分かるまで何も変えない
+    private(set) var format = LedgerFormat.unread
     private(set) var isFetching = false
     /// ルートを読めないときの理由
     private(set) var failure: String?
@@ -108,6 +110,7 @@ final class LedgerStore {
         foldedColumns = savedFoldedColumns()
         ledger = nil
         urls = [:]
+        format = .unread
         failure = nil
         lastRead = nil
         problem = nil
@@ -200,15 +203,19 @@ final class LedgerStore {
         localReads += 1
 
         if case .success(let found) = local {
-            let ledger = Ledger.read(root: found.root)
-            // 前に見えていた場所が一瞬「未取得」に戻らないよう、取得を待てるときは待つ
-            let known = Set(self.ledger?.unread ?? [])
-            if self.ledger == nil || isFetching || !unshownChanges.isEmpty
-                || known.isSuperset(of: ledger.unread)
-            {
-                show(ledger, of: found)
+            var hasUnread = found.format == .unread
+            if follow(found.format) {
+                let ledger = read(found)
+                hasUnread = hasUnread || !ledger.unread.isEmpty
+                // 前に見えていた場所が一瞬「未取得」に戻らないよう、取得を待てるときは待つ
+                let known = Set(self.ledger?.unread ?? [])
+                if self.ledger == nil || isFetching || !unshownChanges.isEmpty
+                    || known.isSuperset(of: ledger.unread)
+                {
+                    show(ledger, of: found)
+                }
             }
-            if ledger.unread.isEmpty { return }
+            if !hasUnread { return }
         }
         guard !isFetching else { return }
 
@@ -220,7 +227,8 @@ final class LedgerStore {
         switch fetched {
         case .success(let found):
             if localReads == startedAt, changesBefore == changes {
-                show(Ledger.read(root: found.root), of: found)
+                guard follow(found.format) else { return }
+                show(read(found), of: found)
             } else {
                 // 待っている間に新しい状態を読んでいるので、古い結果で上書きしない
                 await refresh()
@@ -228,6 +236,28 @@ final class LedgerStore {
         case .failure(let error):
             failure = error.localizedDescription
         }
+    }
+
+    /// 形式の番号を確かめる。知らない番号なら、残額を間違えて見せないように、前の結果も消す
+    ///
+    /// - Returns: 中を読んで見せてよいか
+    private func follow(_ found: LedgerFormat) -> Bool {
+        // 読めないものは、前に読めた番号を使う
+        if found != .unread { format = found }
+        guard case .newer = format else { return true }
+        failure = nil
+        lastRead = .now
+        ledger = nil
+        urls = [:]
+        selection.clear()
+        return false
+    }
+
+    /// `follow` で決めた番号を添えて読む
+    private func read(_ found: FolderScan) -> Ledger {
+        var ledger = Ledger.read(root: found.root)
+        ledger.format = format
+        return ledger
     }
 
     private func show(_ ledger: Ledger, of scan: FolderScan) {
@@ -328,6 +358,10 @@ extension LedgerStore {
             let text = memo.textToSave,
             let folder = urls[edit.card.id]
         else { return }
+        if let message = format.message {
+            problem = message
+            return
+        }
         updateEdit(edit.id) { $0.memo.edit?.isSaving = true }
         memoChanges += 1
         // 移動や改名の途中で保存しないよう、同じ順番待ちに並ぶ
@@ -525,6 +559,8 @@ struct FolderChange: Sendable {
     var documents: [SourceDocument] = []
     /// 予算を作るときに、中に入れるフォルダ
     var contents: [NewFolder] = []
+    /// 予算を作るときに、形式の番号を書いた案内も置くルート
+    var guideRoot: URL?
     /// 予算か段階を変えるときに、順に行うこと
     var steps: [FolderStep] = []
     /// `steps` で名前が変わるフォルダ
@@ -533,7 +569,7 @@ struct FolderChange: Sendable {
     var reversed: FolderChange {
         FolderChange(
             operation: operation.reversed, source: destination, destination: source, from: to, to: from,
-            memo: memo, documents: documents, contents: contents,
+            memo: memo, documents: documents, contents: contents, guideRoot: guideRoot,
             steps: steps.reversed().map(\.reversed), stepRenames: stepRenames.reversedRenames)
     }
 
@@ -562,7 +598,7 @@ extension LedgerStore {
     /// - Parameter documents: 入れる書類
     /// - Returns: 作れたか。作れなければ `problem` に理由が残る。作れても、元の場所に残った書類があれば `problem` で知らせる
     func create(_ new: NewCase, documents: [SourceDocument] = []) async -> Bool {
-        guard let ledger else { return false }
+        guard let ledger else { return refuse() }
         let path: FolderPath
         do { path = try new.destination(in: ledger) } catch {
             problem = error.message
@@ -584,7 +620,10 @@ extension LedgerStore {
     ///
     /// - Returns: 作った予算の位置。作れなければ `nil` で、`problem` に理由が残る
     func create(_ new: NewBudget) async -> FolderPath? {
-        guard let root, let ledger else { return nil }
+        guard let root, let ledger else {
+            _ = refuse()
+            return nil
+        }
         let plan: NewBudget.Plan
         do { plan = try self.plan(for: new, in: ledger) } catch {
             problem = error.message
@@ -600,8 +639,14 @@ extension LedgerStore {
         let isDone = await run(
             FolderChange(
                 operation: .createBudget, source: folder, destination: folder, from: path, to: path,
-                contents: contents))
+                contents: contents, guideRoot: ledger.budgets.isEmpty ? root : nil))
         return isDone ? plan.budget : nil
+    }
+
+    /// 入力している間に、知らない形式に変わっていたことを伝える
+    private func refuse() -> Bool {
+        problem = format.message
+        return false
     }
 
     func plan(for new: NewBudget, in ledger: Ledger) throws(BudgetProblem) -> NewBudget.Plan {
@@ -620,7 +665,7 @@ extension LedgerStore {
     ///
     /// - Returns: 変えられたか、変えるところが無かったか。変えられなければ `problem` に理由が残る
     func save(_ edit: BudgetEdit) async -> Bool {
-        guard let ledger else { return false }
+        guard let ledger else { return refuse() }
         do {
             let plan = try plan(for: edit, in: ledger)
             return await change(plan, of: edit.original.path)
@@ -634,7 +679,7 @@ extension LedgerStore {
     ///
     /// - Returns: 変えられたか、変えるところが無かったか。変えられなければ `problem` に理由が残る
     func save(_ period: PeriodRename) async -> Bool {
-        guard let ledger else { return false }
+        guard let ledger else { return refuse() }
         let rename: FolderRename?
         do { rename = try plan(for: period, in: ledger) } catch {
             problem = error.message
@@ -803,6 +848,10 @@ extension LedgerStore {
 
     private func finish(_ changes: [FolderChange]) async -> (done: [FolderChange], failures: [ChangeFailure])
     {
+        // 取り消しも含めて、フォルダの変更はすべてここを通る
+        if let message = format.message {
+            return ([], changes.map { _ in ChangeFailure(item: nil, reason: message) })
+        }
         // 間にほかの変更が入らないよう、先に全部並べる
         let tasks = changes.map(enqueue)
         var done: [FolderChange] = []
@@ -877,9 +926,15 @@ extension LedgerStore {
             case .uncreate:
                 try FolderWriter.discard(
                     change.source, memo: change.memo, documents: change.documents, trash: trash)
-            case .createBudget: try FolderWriter.create(change.destination, containing: change.contents)
+            case .createBudget:
+                try FolderWriter.create(change.destination, containing: change.contents)
+                // 無くても 1 とみなすので、置けなくても予算の作成は止めない
+                if let root = change.guideRoot, (try? FolderWriter.addGuide(to: root)) != true {
+                    change.guideRoot = nil
+                }
             case .discardBudget:
                 try FolderWriter.discard(change.source, containing: change.contents, trash: trash)
+                if let root = change.guideRoot { try? FolderWriter.discardGuide(from: root, trash: trash) }
             case .addDocument:
                 // 取り消せるように、実際に付けた名前と、元を片付けたかを覚える
                 change.documents = try change.documents.map {

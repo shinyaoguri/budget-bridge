@@ -77,12 +77,14 @@ public enum NameIssue: Hashable, Sendable {
     case unclearAmount(String)
     /// `…のコピー` のように、複製されたまま残っているかもしれない
     case possibleCopy
+    /// 将来の項目のために空けてある記号で始まる区間
+    case reserved(String)
 
     /// 金額をそのまま信じてよいかに関わるか
     public var affectsAmount: Bool {
         switch self {
         case .multipleAmounts, .unclearAmount, .possibleCopy: true
-        case .missingTitle, .impossibleDate, .multipleForeignAmounts: false
+        case .missingTitle, .impossibleDate, .multipleForeignAmounts, .reserved: false
         }
     }
 }
@@ -131,6 +133,8 @@ private struct CaseNameReader {
         if titles.count >= 2, amounts.isEmpty, let last = titles.last, Self.looksLikeAmount(last) {
             issues.append(.unclearAmount(last))
         }
+
+        issues += titles.filter(Self.isReserved).map(NameIssue.reserved)
 
         if titles.isEmpty { issues.append(.missingTitle) }
         if amounts.count > 1 { issues.append(.multipleAmounts(amounts)) }
@@ -216,6 +220,11 @@ private struct CaseNameReader {
     private static func label(_ word: some StringProtocol) -> String? {
         guard let first = word.first, first == "#" || first == "＃", word.count > 1 else { return nil }
         return String(word.dropFirst())
+    }
+
+    /// 後から項目を足しても、すでにある案件の意味が変わらないように、始まりの記号を空けておく
+    private static func isReserved(_ token: String) -> Bool {
+        NameText.canonical(token).first.map { "@!=%&+~".contains($0) } == true
     }
 
     private static func looksLikeAmount(_ token: String) -> Bool {

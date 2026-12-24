@@ -28,6 +28,22 @@ extension NameIssue {
             "外貨の金額が 2 つ以上あります (\(amounts.map(\.text).joined(separator: "、")))"
         case .unclearAmount(let text): "「\(text)」が金額か決められません。金額なら「円」を付けてください"
         case .possibleCopy: "複製されたまま残っているかもしれません"
+        case .reserved(let text):
+            "「\(text)」の始まりの「\(text.prefix(1))」は、将来の項目のために空けてある記号です。ほかの文字で始めてください"
+        }
+    }
+}
+
+extension LedgerFormat {
+    /// 中を出せないか、変えられない理由。読み書きできるなら `nil`
+    var message: String? {
+        switch self {
+        case .supported: nil
+        case .newer(let number):
+            "このフォルダは、新しい版のアプリの形式 (\(number)) で書かれています。残額を間違えたり、書き込んで壊したりしないように、中を出さず、何も変えません。アプリを更新してください"
+        case .unreadable:
+            "「\(Self.fileName)」の「形式」を読み取れないので、フォルダを変えません。「形式: \(Self.current)」のように、番号だけを書いた 1 行に直してください"
+        case .unread: "「\(Self.fileName)」をまだ読めていないので、フォルダを変えません。接続を確かめてください"
         }
     }
 }
@@ -77,7 +93,7 @@ extension PeriodGroup {
     /// 合計をそのまま信じてよくないことの断り
     var totalNotes: [String] {
         [
-            total.flatMap { $0.isIncomplete ? "不完全: 数えていないもの \($0.uncounted.count) 件" : nil },
+            total?.incompleteNote,
             budgetsWithoutAmount == 0 ? nil : "金額の無い予算 \(budgetsWithoutAmount) 件は含まない",
         ].compactMap(\.self)
     }
@@ -106,11 +122,20 @@ extension Balance {
 
     var usedText: String? { usedPercent.map { "\($0) を引いた" } }
 
+    /// 残額をそのまま信じてよくないことと、その理由
+    var incompleteNote: String? {
+        let reasons = [
+            isFormatKnown ? nil : "形式の番号を読めていない",
+            uncounted.isEmpty ? nil : "数えていないもの \(uncounted.count) 件",
+        ].compactMap(\.self)
+        return reasons.isEmpty ? nil : "不完全: " + reasons.joined(separator: "、")
+    }
+
     var breakdown: String {
         var lines = ["予算 \(budget.yenText)", "引いた額 \(deducted.yenText)", "残り \(remaining.yenText)"]
         if notDeducted > 0 { lines.append("引いていない額 \(notDeducted.yenText)") }
         if considering > 0 { lines.append("そのうち検討中 \(considering.yenText)") }
-        if isIncomplete { lines.append("不完全: 数えていないもの \(uncounted.count) 件") }
+        if let incompleteNote { lines.append(incompleteNote) }
         return lines.joined(separator: "\n")
     }
 }

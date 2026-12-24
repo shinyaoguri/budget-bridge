@@ -25,6 +25,9 @@ struct NoticeBar: View {
                         .labelStyle(.iconOnly).buttonStyle(.borderless)
                 }
             }
+            if let message = store.format.message, store.format != .unread || !store.isFetching {
+                Label(message, systemImage: "lock.fill").foregroundStyle(.orange)
+            }
             notices
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -41,7 +44,7 @@ struct NoticeBar: View {
             NoticeButton(
                 "残額に数えていないもの", systemImage: "yensign.circle", color: .orange, rows: notices.uncounted)
             NoticeButton("その他のフォルダ", systemImage: "folder", color: .secondary, rows: notices.others)
-            if notices.isEmpty {
+            if notices.isEmpty, ledger.format == .supported {
                 Label("確認が必要なものはありません", systemImage: "checkmark.circle").foregroundStyle(.secondary)
             }
             NoticeButton("対象外", systemImage: "eye.slash", color: .secondary, rows: notices.excluded)

@@ -116,6 +116,9 @@ struct ContentView: View {
                     }
                     // 上に出すとカードがずれ、続けて選ぼうとしたものと違うカードを押してしまう
                     if !store.selection.isEmpty { SelectionBar() }
+                } else if case .newer = store.format, let message = store.format.message {
+                    ContentUnavailableView(
+                        "アプリの更新が必要です", systemImage: "arrow.down.app", description: Text(message))
                 } else if let failure = store.failure {
                     ContentUnavailableView {
                         Label("フォルダを読めません", systemImage: "exclamationmark.triangle")
