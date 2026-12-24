@@ -50,6 +50,11 @@ import Testing
         store.ledger?.cards.filter { $0.item.stage.name == stage }.count ?? 0
     }
 
+    // 予算の並びは Mac の言語で変わるので、順番では探さない
+    private func count(_ store: LedgerStore, inBudget budget: FolderPath) -> Int {
+        store.ledger?.cards.filter { $0.budgetPath == budget }.count ?? 0
+    }
+
     private func wait(until condition: () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(30)
         while !condition() {
@@ -136,13 +141,13 @@ import Testing
     func undoToOtherBudget() async throws {
         let store = try await store()
         await store.move([path("電球_500円"), path("工具_800円")], to: nil, inBudget: Self.budgetB)
-        try await wait { store.ledger?.budgets.last?.cases.count == 2 }
+        try await wait { count(store, inBudget: Self.budgetB) == 2 }
         store.budgetSelection = .budget(Self.budgetB)
         let moved = FolderPath(Self.budgetB.components + ["10_検討中", "電球_500円"])
         store.selection.add([moved])
 
         undoManager.undo()
-        try await wait { store.ledger?.budgets.last?.cases.isEmpty == true }
+        try await wait { count(store, inBudget: Self.budgetB) == 0 }
         #expect(store.selection.isEmpty)
     }
 
