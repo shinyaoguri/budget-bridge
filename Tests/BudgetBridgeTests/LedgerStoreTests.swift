@@ -93,6 +93,25 @@ private final class FakeFolder: Sendable {
         #expect(store.collapsedPeriods == [year, top])
     }
 
+    @Test("畳んだ列を、ルートごとに次の起動まで覚える")
+    func remembersFoldedColumns() async throws {
+        let (store, defaults) = try store(FakeFolder(local: [Self.tree("電球")]))
+        let (done, ordered) = (Board.Column.ID(name: "完了"), Board.Column.ID(name: "発注済"))
+        await store.choose(Self.url)
+        #expect(store.foldedColumns.isEmpty)
+        store.setFolded(true, column: done)
+        store.setFolded(true, column: ordered)
+        store.setFolded(false, column: ordered)
+        #expect(LedgerStore(defaults: defaults).foldedColumns == [done])
+
+        await store.choose(URL(filePath: "/ダミー/別"))
+        #expect(store.foldedColumns.isEmpty)
+        store.setFolded(true, column: ordered)
+
+        await store.choose(Self.url)
+        #expect(store.foldedColumns == [done])
+    }
+
     @Test("予算を見せるときは、その予算のまとまりだけを開く")
     func revealsBudget() async throws {
         let (store, defaults) = try store(FakeFolder(local: [Self.tree("電球")]))

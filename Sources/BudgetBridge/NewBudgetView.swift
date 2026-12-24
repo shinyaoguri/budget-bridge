@@ -44,7 +44,7 @@ struct NewBudgetView: View {
                 } header: {
                     Text("段階 (1 行に 1 つ)")
                 } footer: {
-                    Text("番号が意味を決めます。10〜19 は検討中、20〜79 は手続き中、80〜89 は完了、90〜99 は見送りです。")
+                    Text("10〜99 の番号と名前を書きます。番号は並び順を決めます。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 inheritance
@@ -76,26 +76,27 @@ struct NewBudgetView: View {
         .overlay(alignment: .topLeading) { if periods.isOpen, !choices.isEmpty, !isCreating { periodList } }
         .coordinateSpace(.named(Self.sheet))
         .onChange(of: [new.name, new.amount, new.period, new.stages]) { failure = nil }
-        .onChange(of: new.inheritsRules) { failure = nil }
+        .onChange(of: new.ignoresStages) { failure = nil }
     }
 
-    /// まねた予算から、残額から引く段階の設定を引き継ぐか
+    /// 残額に入れない段階を、初めから決めておくか
     @ViewBuilder private var inheritance: some View {
         let ledger = store.ledger ?? Ledger()
-        let rules = new.rulesToInherit(in: ledger)
+        let ignored = new.stagesToIgnore(in: ledger)
         if let model = new.model, new.isMissingRules(in: ledger) {
             Section("残額から引く段階") {
                 Label(
-                    "「\(model.description)」の設定を読めていないので、引き継げません。このまま作ると、番号の既定で計算します",
+                    "「\(model.description)」の設定を読めていないので、引き継げません。このまま作ると、すべての段階を残額から引きます",
                     systemImage: "exclamationmark.triangle.fill"
                 )
                 .foregroundStyle(.orange)
             }
-        } else if let model = new.model, !rules.isEmpty {
+        } else if !ignored.isEmpty {
             Section("残額から引く段階") {
-                Toggle(isOn: $new.inheritsRules) {
-                    Text("「\(model.description)」の設定を引き継ぐ")
-                    Text(rules.map(\.summary).joined(separator: "、"))
+                Toggle(isOn: $new.ignoresStages) {
+                    Text(
+                        new.model.map { "「\($0.description)」の設定を引き継ぐ" } ?? "使ったとみなさない段階を、初めから外す")
+                    Text("残額に入れない段階: \(ignored.joined(separator: "、"))")
                 }
             }
         }

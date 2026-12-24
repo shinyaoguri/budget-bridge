@@ -40,14 +40,13 @@ import Testing
         #expect(columns[0].cards.count == 3)
     }
 
-    @Test("名前が同じでも、残額への効き方が違う段階は合わせない")
-    func keepsPhasesApart() {
+    @Test("番号が大きく違っても、名前が同じ段階は 1 列に合わせる")
+    func mergesDistantNumbers() {
         let ledger = ledger([
-            .folder("科研費A_10万円", [.folder("70_確認済"), .folder("90_見送り")]),
+            .folder("科研費A_10万円", [.folder("15_確認済"), .folder("90_見送り")]),
             .folder("科研費B_10万円", [.folder("20_発注済"), .folder("80_確認済")]),
         ])
-        let columns = Board(budgets: ledger.budgets).columns.filter { $0.name == "確認済" }
-        #expect(columns.map(\.phase) == [.inProgress, .completed])
+        #expect(Board(budgets: ledger.budgets).columns.map(\.name) == ["確認済", "発注済", "見送り"])
     }
 
     @Test("渡した予算の段階と案件だけを並べる")

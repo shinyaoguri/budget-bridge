@@ -37,6 +37,8 @@ final class LedgerStore {
     var selection = CaseSelection()
     /// 左の一覧で畳んでいるまとまり
     private(set) var collapsedPeriods: Set<FolderPath> = []
+    /// カンバンで畳んでいる列
+    private(set) var foldedColumns: Set<Board.Column.ID> = []
     /// 作成・移動・改名を取り消すための記録先。ウィンドウが持つものを使う
     @ObservationIgnored weak var undoManager: UndoManager?
 
@@ -71,6 +73,8 @@ final class LedgerStore {
     private static let rootKey = "rootPath"
     /// ルートの場所ごとの、畳んでいるまとまり。見た目の好みなので、フォルダには残さない
     private static let collapsedKey = "collapsedPeriods"
+    /// ルートの場所ごとの、畳んでいる列の名前
+    private static let foldedKey = "foldedColumns"
 
     init(
         defaults: UserDefaults = .standard,
@@ -90,6 +94,7 @@ final class LedgerStore {
         self.suggest = suggest
         root = defaults.string(forKey: Self.rootKey).map { URL(filePath: $0, directoryHint: .isDirectory) }
         collapsedPeriods = savedCollapsedPeriods()
+        foldedColumns = savedFoldedColumns()
     }
 
     func choose(_ url: URL) async {
@@ -97,6 +102,7 @@ final class LedgerStore {
         generation += 1
         root = url
         collapsedPeriods = savedCollapsedPeriods()
+        foldedColumns = savedFoldedColumns()
         ledger = nil
         urls = [:]
         exclusions = nil
@@ -125,6 +131,20 @@ final class LedgerStore {
         var saved = defaults.dictionary(forKey: Self.collapsedKey) ?? [:]
         saved[root.path] = collapsedPeriods.isEmpty ? nil : collapsedPeriods.map(\.components)
         defaults.set(saved, forKey: Self.collapsedKey)
+    }
+
+    func setFolded(_ isFolded: Bool, column: Board.Column.ID) {
+        guard let root, foldedColumns.contains(column) != isFolded else { return }
+        if isFolded { foldedColumns.insert(column) } else { foldedColumns.remove(column) }
+        var saved = defaults.dictionary(forKey: Self.foldedKey) ?? [:]
+        saved[root.path] = foldedColumns.isEmpty ? nil : foldedColumns.map(\.name)
+        defaults.set(saved, forKey: Self.foldedKey)
+    }
+
+    private func savedFoldedColumns() -> Set<Board.Column.ID> {
+        guard let root else { return [] }
+        let saved = defaults.dictionary(forKey: Self.foldedKey)?[root.path] as? [String]
+        return Set((saved ?? []).map(Board.Column.ID.init(name:)))
     }
 
     /// 予算が畳んだまとまりの中にあれば、見えるように開く
@@ -473,7 +493,7 @@ struct FolderChange: Sendable {
     }
 }
 
-/// 段階 1 つ分の決めごとの変更。`nil` は、書かずに番号の既定に任せること
+/// 段階 1 つ分の決めごとの変更。`nil` は、行が無いこと
 struct RuleChange: Sendable {
     let stage: String
     let old: Bool?
@@ -618,33 +638,23 @@ extension LedgerStore {
     /// - Returns: 変えられたか。変えられなければ `problem` に理由が残る
     @discardableResult
     func setDeducts(_ deducts: Bool, stage: String, in budget: Budget) async -> Bool {
-        await setRules([stage: budget.ruleToWrite(deducts, for: stage)], in: budget)
-    }
-
-    /// 引く段階を、すべて番号の既定に戻す
-    func resetRules(of budget: Budget) async {
-        await setRules(
-            Dictionary(uniqueKeysWithValues: budget.writtenRules.map { ($0, nil) }), in: budget)
+        // 書かれていない段階は引くので、引くなら行を残さない
+        await setRule(deducts ? nil : false, for: stage, in: budget)
     }
 
     /// 見つからない段階の行を消す
-    func removeRule(for stage: String, in budget: Budget) async { await setRules([stage: nil], in: budget) }
+    func removeRule(for stage: String, in budget: Budget) async { await setRule(nil, for: stage, in: budget) }
 
     @discardableResult
-    private func setRules(_ new: [String: Bool?], in budget: Budget) async -> Bool {
+    private func setRule(_ new: Bool?, for stage: String, in budget: Budget) async -> Bool {
         guard let folder = urls[budget.path] else {
             problem = FolderWriteError.sourceMissing.message(for: .setRule)
             return false
         }
-        let changes = new.sorted { $0.key < $1.key }.map { stage, value in
+        return await run(
             FolderChange(
                 operation: .setRule, source: folder, destination: folder, from: budget.path, to: budget.path,
-                rule: RuleChange(stage: stage, old: budget.rules[stage], new: value))
-        }
-        guard !changes.isEmpty else { return true }
-        let failures = await run(changes).failures
-        report(failures, of: changes.count)
-        return failures.isEmpty
+                rule: RuleChange(stage: stage, old: budget.rules[stage], new: new)))
     }
 
     /// 変更を行い、できたら取り消せるようにする。できなければ `problem` に理由を残す

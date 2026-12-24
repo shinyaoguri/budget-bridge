@@ -3,17 +3,8 @@ import Testing
 @testable import BudgetBridgeCore
 
 @Suite struct StageTests {
-    @Test(
-        "番号の範囲が段階の意味を決める",
-        arguments: [
-            (10, Stage.Phase.considering), (19, .considering),
-            (20, .inProgress), (79, .inProgress),
-            (80, .completed), (89, .completed),
-            (90, .dismissed), (99, .dismissed),
-        ])
-    func phase(number: Int, expected: Stage.Phase) {
-        #expect(Stage(folderName: "\(number)_段階")?.phase == expected)
-    }
+    @Test("10〜99 の番号を段階として読む", arguments: [10, 99])
+    func numbers(number: Int) { #expect(Stage(folderName: "\(number)_段階")?.number == number) }
 
     @Test(
         "区切りや全角の違いは同じ段階として読む",

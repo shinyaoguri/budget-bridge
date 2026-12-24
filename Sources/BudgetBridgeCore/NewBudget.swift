@@ -12,13 +12,15 @@ public struct NewBudget: Identifiable, Sendable {
     public var stages: String
     /// 段階の並びをまねた予算。標準の段階にしたなら `nil`
     public let model: FolderPath?
-    /// まねた予算の、残額から引く段階の設定も入れる
-    public var inheritsRules = true
+    /// 残額に入れない段階の設定も入れる
+    public var ignoresStages = true
 
     public static let standardStages = [
         "10_検討中", "15_見積中", "20_発注済", "30_受取済", "40_印刷済", "50_カード処理待", "60_事務提出済",
         "80_財務システム確認済", "90_見送り",
     ]
+    /// 標準の段階のうち、まだ使っていないか、使わないと決めたもの
+    private static let standardIgnored: Set = ["検討中", "見積中", "見送り"]
 
     /// - Parameters:
     ///   - model: 画面で選んでいる予算。段階の並びをまねる。無ければ、最後の予算をまねる
@@ -30,23 +32,22 @@ public struct NewBudget: Identifiable, Sendable {
         // 流れに分かれた予算は、段階だけをまねると別の形になる
         let own = (model?.stages ?? []).filter { $0.flow == nil }
             .sorted { ($0.stage.number, $0.stage.name) < ($1.stage.number, $1.stage.name) }
-        let isUsable = own.count >= 2 && own.contains { $0.stage.phase == .completed }
+        let isUsable = own.count >= 2
         stages = (isUsable ? own.compactMap(\.path.name) : Self.standardStages).joined(separator: "\n")
         self.model = isUsable ? model?.path : nil
     }
 
-    /// まねた予算の設定のうち、今の段階の並びで、番号の既定と違うもの。番号の順
+    /// 今の段階のうち、残額に入れないものの名前。番号の順
     ///
+    /// まねた予算の設定に合わせる。標準の段階なら、決まったものを入れない。
     /// 読み直すと変わるので、覚えずに毎回求める。
-    public func rulesToInherit(in ledger: Ledger) -> [StageRule] {
-        guard let rules = ledger.budgets.first(where: { $0.path == model })?.rules else { return [] }
-        let stages = stageNames.compactMap(Stage.init(folderName:))
-            .sorted { ($0.number, $0.name) < ($1.number, $1.name) }
+    public func stagesToIgnore(in ledger: Ledger) -> [String] {
+        let rules = ledger.budgets.first { $0.path == model }?.rules
         var seen: Set<String> = []
-        return stages.filter { seen.insert($0.name).inserted }.compactMap { stage in
-            rules[stage.name].flatMap { stages.ruleToWrite($0, for: stage.name) }
-                .map { StageRule(name: stage.name, deducts: $0, isChanged: true) }
-        }
+        return stageNames.compactMap(Stage.init(folderName:))
+            .sorted { ($0.number, $0.name) < ($1.number, $1.name) }.map(\.name)
+            .filter { model == nil ? Self.standardIgnored.contains($0) : rules?[$0] == false }
+            .filter { seen.insert($0).inserted }
     }
 
     /// まねた予算の設定を読めていないので、引き継ぐものがあるか分からない
@@ -94,8 +95,8 @@ public struct NewBudget: Identifiable, Sendable {
         guard !excluded.contains(where: path.isInside) else { throw .excluded }
 
         var rules = BalanceRules()
-        for rule in inheritsRules ? rulesToInherit(in: ledger) : [] {
-            guard rules.set(rule.deducts, for: rule.name) else { throw .misread }
+        for stage in ignoresStages ? stagesToIgnore(in: ledger) : [] {
+            guard rules.set(false, for: stage) else { throw .misread }
         }
         let plan = Plan(budget: path, stages: stages.map { .folder($0) }, rules: rules)
         var node = FolderNode.folder(folderName, plan.stages)
@@ -122,16 +123,13 @@ public struct NewBudget: Identifiable, Sendable {
     private func readStages() throws(NewBudgetProblem) -> [String] {
         let names = stageNames
         var seen: Set<String> = []
-        var phases: Set<Stage.Phase> = []
         for name in names {
-            guard let stage = Stage(folderName: name) else { throw .unreadableStage(name) }
+            guard Stage(folderName: name) != nil else { throw .unreadableStage(name) }
             guard seen.insert(name.precomposedStringWithCanonicalMapping.lowercased()).inserted else {
                 throw .repeatedStage(name)
             }
-            phases.insert(stage.phase)
         }
         guard names.count >= 2 else { throw .tooFewStages }
-        guard phases.contains(.completed) else { throw .noCompletedStage }
         return names
     }
 
@@ -151,8 +149,6 @@ public enum NewBudgetProblem: Error, Hashable, Sendable {
     case unreadableStage(String)
     case repeatedStage(String)
     case tooFewStages
-    /// 完了 (80 番台) の段階が無い
-    case noCompletedStage
     /// `.` で始まり、隠しフォルダになる
     case hiddenName
     case unusableCharacter

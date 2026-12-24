@@ -2,7 +2,7 @@ import AppKit
 import BudgetBridgeCore
 import SwiftUI
 
-/// 段階ごとのカンバン。完了と見送りは畳んでおく
+/// 段階ごとのカンバン。どの列も畳める
 struct BoardView: View {
     @Environment(LedgerStore.self) private var store
     let board: Board
@@ -14,7 +14,6 @@ struct BoardView: View {
     let createBudget: () -> Void
     /// 書類を入れた新しい案件を、この列に作る
     let importDocuments: ([URL], Board.Column.ID) -> Void
-    @State private var opened: Set<Board.Column.ID> = []
 
     var body: some View {
         if board.columns.isEmpty {
@@ -24,7 +23,7 @@ struct BoardView: View {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(board.columns) { column in
                         if isFolded(column) {
-                            FoldedColumn(column: column) { opened.insert(column.id) }
+                            FoldedColumn(column: column) { store.setFolded(false, column: column.id) }
                                 .dropTarget {
                                     move($0, to: column)
                                 } importDocuments: {
@@ -35,7 +34,7 @@ struct BoardView: View {
                                 column: column, selectedCase: $selectedCase, shownCase: shownCase,
                                 move: { move($0, to: column) },
                                 create: { create(column.id) },
-                                fold: canFold(column) ? { fold(column) } : nil
+                                fold: { fold(column) }
                             )
                             .dropTarget {
                                 move($0, to: column)
@@ -61,13 +60,12 @@ struct BoardView: View {
     }
 
     private func fold(_ column: Board.Column) {
-        opened.remove(column.id)
+        store.setFolded(true, column: column.id)
         // 見えないものを、選んだままにしない
         store.selection.remove(column.cards.map(\.id))
     }
 
-    private func canFold(_ column: Board.Column) -> Bool { [.completed, .dismissed].contains(column.phase) }
-    private func isFolded(_ column: Board.Column) -> Bool { canFold(column) && !opened.contains(column.id) }
+    private func isFolded(_ column: Board.Column) -> Bool { store.foldedColumns.contains(column.id) }
 }
 
 /// 列が 1 つも無いときの案内
@@ -126,8 +124,7 @@ private struct ColumnView: View {
     /// 案件をこの列へ移す
     let move: ([FolderPath]) -> Void
     let create: () -> Void
-    /// 畳めない列では `nil`
-    let fold: (() -> Void)?
+    let fold: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -138,10 +135,9 @@ private struct ColumnView: View {
                 Button("\(column.name)に新しい案件を作る", systemImage: "plus", action: create)
                     .labelStyle(.iconOnly).buttonStyle(.borderless)
                     .help("この段階に新しい案件を作る")
-                if let fold {
-                    Button("畳む", systemImage: "chevron.left", action: fold)
-                        .labelStyle(.iconOnly).buttonStyle(.borderless)
-                }
+                Button("\(column.name)を畳む", systemImage: "chevron.left", action: fold)
+                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    .help("この列を畳む")
             }
             ScrollView {
                 LazyVStack(spacing: 8) {
@@ -243,8 +239,6 @@ private struct CardView: View {
                 Spacer()
                 if let date = name.date {
                     Text(date.text).foregroundStyle(.secondary).monospacedDigit()
-                } else if card.item.isMissingDate {
-                    Text("日付なし").foregroundStyle(.orange)
                 }
             }
             .font(.callout)

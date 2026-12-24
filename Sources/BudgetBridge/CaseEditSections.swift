@@ -42,9 +42,7 @@ struct CaseEditSections: View {
         }
     }
 
-    private var warnings: [String] {
-        card.item.issues.map(\.message) + (card.item.isMissingDate ? [Review.Reason.missingDate.message] : [])
-    }
+    private var warnings: [String] { card.item.issues.map(\.message) }
 
     private var card: Board.Card { edit.card }
     private var draft: CaseDraft { edit.draft }

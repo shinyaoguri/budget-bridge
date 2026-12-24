@@ -29,7 +29,7 @@ extension Ledger {
         for index in budgets.indices {
             let budget = budgets[index]
             let file = budget.path.appending(BalanceRules.fileName)
-            // 黙って既定で計算すると、残額が違うことに気付けない
+            // 黙ってすべて引くと、残額が違うことに気付けない
             if unreadRules.contains(budget.path) { unread.append(file) }
             guard let found = rules[budget.path] else { continue }
             budgets[index].rules = found
@@ -57,7 +57,6 @@ private struct LedgerReader {
     mutating func read(_ root: FolderNode) -> Ledger {
         _ = visit(root, at: FolderPath())
         reviewDuplicates()
-        reviewCasesWithoutBudget()
         return ledger
     }
 
@@ -101,9 +100,6 @@ private struct LedgerReader {
     }
 
     private mutating func readStages(_ stages: [(folder: FolderNode, stage: Stage)], at path: FolderPath) {
-        if !stages.contains(where: { $0.stage.phase == .completed }) {
-            ledger.reviews.append(Review(path: path, reason: .noCompletedStage))
-        }
         let (budget, flow) = budgetIndex(forStagesAt: path)
         ledger.budgets[budget].stages += stages.map {
             StageFolder(path: path.appending($0.folder.name), stage: $0.stage, flow: flow)
@@ -122,12 +118,10 @@ private struct LedgerReader {
                 }
                 let reading = CaseName.read(child.name)
                 ledger.reviews += reading.issues.map { Review(path: childPath, reason: .name($0)) }
-                let item = Case(
-                    path: childPath, stage: stage, flow: flow, name: reading.name, issues: reading.issues)
-                if item.isMissingDate {
-                    ledger.reviews.append(Review(path: childPath, reason: .missingDate))
-                }
-                ledger.budgets[budget].cases.append(item)
+                ledger.budgets[budget].cases.append(
+                    Case(
+                        path: childPath, stage: stage, flow: flow, name: reading.name, issues: reading.issues)
+                )
             }
         }
     }
@@ -192,14 +186,6 @@ private struct LedgerReader {
         let counts = Dictionary(cases.map { ($0.key, 1) }, uniquingKeysWith: +)
         for item in cases where counts[item.key, default: 0] > 1 {
             ledger.reviews.append(Review(path: item.path, reason: .duplicateName))
-        }
-    }
-
-    private mutating func reviewCasesWithoutBudget() {
-        for budget in ledger.budgets where budget.amount == nil {
-            for item in budget.cases where [.inProgress, .completed].contains(item.stage.phase) {
-                ledger.reviews.append(Review(path: item.path, reason: .noBudgetAmount))
-            }
         }
     }
 }

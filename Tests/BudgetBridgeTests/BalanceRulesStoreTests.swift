@@ -57,36 +57,36 @@ import Testing
     @Test("引く段階を変えると残額が変わり、取り消しとやり直しができる")
     func changeAndUndo() async throws {
         let store = try await store()
-        #expect(remaining(store) == 99_500)
+        #expect(remaining(store) == 96_500)
         #expect(await store.setDeducts(false, stage: "発注済", in: try budget(store)))
-        try await wait { remaining(store) == 100_000 }
+        try await wait { remaining(store) == 97_000 }
         undoManager.undo()
-        try await wait { remaining(store) == 99_500 }
+        try await wait { remaining(store) == 96_500 }
         undoManager.redo()
-        try await wait { remaining(store) == 100_000 }
+        try await wait { remaining(store) == 97_000 }
     }
 
-    @Test("既定と同じに戻すと、行を残さない")
-    func backToDefault() async throws {
+    @Test("引くことに戻すと、行を残さない")
+    func deductAgain() async throws {
         let store = try await store()
-        await store.setDeducts(true, stage: "検討中", in: try budget(store))
-        try await wait { remaining(store) == 96_500 }
         await store.setDeducts(false, stage: "検討中", in: try budget(store))
         try await wait { remaining(store) == 99_500 }
-        #expect(try budget(store).writtenRules.isEmpty)
+        #expect(try String(contentsOf: file, encoding: .utf8).hasPrefix("検討中: 引かない\n"))
+        await store.setDeducts(true, stage: "検討中", in: try budget(store))
+        try await wait { remaining(store) == 96_500 }
+        #expect(try !String(contentsOf: file, encoding: .utf8).contains("検討中"))
     }
 
-    @Test("まとめて既定に戻し、1 回で取り消せる")
-    func reset() async throws {
-        try Data("検討中: 引く\n発注済: 引かない\n見積中: 引く\n".utf8).write(to: file)
+    @Test("見つからない段階の行を消し、取り消せる")
+    func removeMissing() async throws {
+        try Data("発注済: 引かない\n見積中: 引かない\n".utf8).write(to: file)
         let store = try await store()
-        #expect(remaining(store) == 97_000)
         #expect(store.ledger?.reviews.map(\.path) == [Self.filePath])
-        await store.resetRules(of: try budget(store))
-        try await wait { remaining(store) == 99_500 }
-        #expect(store.ledger?.reviews.isEmpty == true)
+        await store.removeRule(for: "見積中", in: try budget(store))
+        try await wait { store.ledger?.reviews.isEmpty == true }
+        #expect(remaining(store) == 97_000)
         undoManager.undo()
-        try await wait { remaining(store) == 97_000 }
+        try await wait { store.ledger?.reviews.map(\.path) == [Self.filePath] }
     }
 
     @Test("書き換えられなければ、理由を出して取り消しにも残さない")
@@ -111,17 +111,17 @@ import Testing
         isReadable.withLock { $0 = false }
         await before.refresh()
         await before.refresh()
-        #expect(remaining(before) == 100_000)
+        #expect(remaining(before) == 97_000)
         #expect(before.ledger?.unread == [])
 
         let first = try await store(scan: scan)
-        #expect(remaining(first) == 99_500)
+        #expect(remaining(first) == 96_500)
         #expect(first.ledger?.unread == [Self.filePath])
         #expect(first.ledger?.balance(of: try budget(first))?.isIncomplete == true)
 
         isReadable.withLock { $0 = true }
         await first.refresh()
-        #expect(remaining(first) == 100_000)
+        #expect(remaining(first) == 97_000)
         #expect(first.ledger?.unread == [])
     }
 
@@ -132,7 +132,7 @@ import Testing
             let found = try FolderScanner.scan(url, fetching: true)
             return fetching ? found : Self.hidingRules(found)
         }
-        #expect(remaining(store) == 100_000)
+        #expect(remaining(store) == 97_000)
     }
 
     @Test("前の設定を使っていても、手元に無い新しい設定を取得しに行く")
@@ -143,21 +143,21 @@ import Testing
             let found = try FolderScanner.scan(url, fetching: true)
             return fetching || isLocal.withLock { $0 } ? found : Self.hidingRules(found)
         }
-        #expect(remaining(store) == 100_000)
+        #expect(remaining(store) == 97_000)
         isLocal.withLock { $0 = false }
-        try Data("検討中: 引く\n".utf8).write(to: file)
+        try Data("検討中: 引かない\n".utf8).write(to: file)
         await store.refresh()
-        #expect(remaining(store) == 96_500)
+        #expect(remaining(store) == 99_500)
     }
 
-    @Test("設定を読めていないことを、番号の既定で計算していると伝える")
+    @Test("設定を読めていないことを、すべて引いて計算していると伝える")
     func notice() async throws {
         try Data("発注済: 引かない\n".utf8).write(to: file)
         let store = try await store { url, fetching in
             Self.hidingRules(try FolderScanner.scan(url, fetching: fetching))
         }
         let notices = Notices(ledger: try #require(store.ledger), scope: FolderPath())
-        #expect(notices.unread.map(\.message) == ["読めていないので、番号の既定で計算しています"])
-        #expect(notices.uncounted.map(\.message) == ["読めていないので、番号の既定で計算しています"])
+        #expect(notices.unread.map(\.message) == ["読めていないので、すべての段階を引いて計算しています"])
+        #expect(notices.uncounted.map(\.message) == ["読めていないので、すべての段階を引いて計算しています"])
     }
 }

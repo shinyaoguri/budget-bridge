@@ -6,7 +6,7 @@ extension FolderWriter {
     ///
     /// 読んでから書くまでを続けて行うので、ほかの行への変更は、その直前までのものが残る。
     ///
-    /// - Parameter deducts: `nil` なら行を消し、番号の既定に戻す
+    /// - Parameter deducts: `nil` なら行を消す。行の無い段階は引く
     public static func setRule(_ deducts: Bool?, for stage: String, in budget: URL) throws(FolderWriteError) {
         let file = budget.appending(component: BalanceRules.fileName, directoryHint: .notDirectory)
         try updateText(at: file) { text throws(FolderWriteError) in
