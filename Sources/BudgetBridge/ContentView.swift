@@ -2,7 +2,7 @@ import AppKit
 import BudgetBridgeCore
 import SwiftUI
 
-/// 左で選んだ、カンバンに出す範囲
+/// 左で選んだもの。予算ならカンバンを、すべてならサマリーを出す
 enum BudgetSelection: Hashable {
     case all
     case budget(FolderPath)
@@ -96,17 +96,22 @@ struct ContentView: View {
                 if let ledger = store.ledger {
                     NoticeBar(ledger: ledger, scope: scope)
                     Divider()
-                    BoardView(
-                        board: Board(budgets: budgets(in: ledger)), hasUnread: !ledger.unread.isEmpty,
-                        selectedCase: $store.selectedCase,
-                        create: {
-                            newCase = CaseEntry(
-                                new: NewCase(in: ledger, budget: selection?.budget, column: $0))
-                        },
-                        createBudget: createBudget,
-                        importDocuments: {
-                            importDocuments($0, budget: selection?.budget, column: $1)
-                        })
+                    if let budget = store.selectedBudget {
+                        BoardView(
+                            board: Board(budgets: [budget]), hasUnread: !ledger.unread.isEmpty,
+                            selectedCase: $store.selectedCase,
+                            create: {
+                                newCase = CaseEntry(new: NewCase(in: ledger, budget: budget.path, column: $0))
+                            },
+                            createBudget: createBudget,
+                            importDocuments: { importDocuments($0, budget: budget.path, column: $1) })
+                    } else if ledger.budgets.isEmpty {
+                        EmptyBoardView(hasUnread: !ledger.unread.isEmpty, createBudget: createBudget)
+                    } else {
+                        SummaryView(periods: ledger.periodGroups, balance: ledger.balance(of:)) {
+                            store.budgetSelection = .budget($0.path)
+                        }
+                    }
                     // 上に出すとカードがずれ、続けて選ぼうとしたものと違うカードを押してしまう
                     if !store.selection.isEmpty { SelectionBar() }
                 } else if let failure = store.failure {
@@ -124,8 +129,8 @@ struct ContentView: View {
             .navigationTitle(title)
             .navigationSubtitle(status)
         }
-        .inspector(isPresented: .constant(shownEdit != nil)) {
-            if let shownEdit {
+        .inspector(isPresented: .constant(store.shownEdit != nil)) {
+            if let shownEdit = store.shownEdit {
                 CaseDetailView(edit: shownEdit) { store.selectedCase = nil }
                     .id(shownEdit.id)
                     .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
@@ -139,7 +144,7 @@ struct ContentView: View {
         .sheet(item: $newCase) { entry in
             NewCaseView(new: entry.new, documents: entry.documents) { budget in
                 // 見ている予算の外に作ったら、作ったものが見えるようにする
-                if selection != .all, selection?.budget != budget { store.budgetSelection = .budget(budget) }
+                if selection?.budget != budget { store.budgetSelection = .budget(budget) }
             }
         }
         .sheet(item: $newBudget) { new in
@@ -179,28 +184,13 @@ struct ContentView: View {
 
     private var selection: BudgetSelection? { store.budgetSelection }
 
-    /// 選んだ予算。フォルダが改名されて見つからなければ、すべてを出す
-    private var selectedBudget: Budget? {
-        guard let path = selection?.budget else { return nil }
-        return store.ledger?.budgets.first { $0.path == path }
-    }
-
-    private var scope: FolderPath { selectedBudget?.path ?? FolderPath() }
-
-    private func budgets(in ledger: Ledger) -> [Budget] { selectedBudget.map { [$0] } ?? ledger.budgets }
-
-    /// 詳細に出す案件。保存していない入力があれば、選んだ予算の外へ動いても、見つからなくなっても出し続ける
-    private var shownEdit: CaseEdit? {
-        guard let edit = store.edit else { return nil }
-        let isInScope = selectedBudget.map { $0.path == edit.card.budgetPath } ?? true
-        return edit.hasUnsavedInput || (isInScope && !edit.isMissing) ? edit : nil
-    }
+    private var scope: FolderPath { store.selectedBudget?.path ?? FolderPath() }
 
     private var isHoldingSelection: Binding<Bool> {
         Binding(get: { store.heldSelection != nil }, set: { if !$0 { store.keepEditing() } })
     }
 
-    private var title: String { selectedBudget?.name ?? "すべての予算" }
+    private var title: String { store.selectedBudget?.name ?? "すべての予算" }
 
     private var status: String {
         if store.isFetching { return "取得しています…" }

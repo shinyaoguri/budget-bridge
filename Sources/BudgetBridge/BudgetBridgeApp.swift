@@ -27,7 +27,7 @@ struct BudgetBridgeApp: App {
 
     /// 左で選んでいる予算の編集
     private var selectedBudgetEdit: BudgetEdit? {
-        store.ledger?.budgets.first { $0.path == selection?.budget }.flatMap(BudgetEdit.init)
+        store.selectedBudget.flatMap(BudgetEdit.init)
     }
 
     private var canCreateCase: Bool {

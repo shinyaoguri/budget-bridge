@@ -95,6 +95,40 @@ extension PeriodGroup {
     }
 }
 
+extension PeriodGroup {
+    /// まとまりが省略されていれば、ただの「予算」
+    var displayName: String { path.name ?? "予算" }
+}
+
+extension Balance {
+    /// 引いた割合。残りがあるのに 100%、超えたのに 100% とは書かないよう、100% から離れる側へ丸める
+    var usedText: String? {
+        usedRatio.map { "\(Int(($0 * 100).rounded($0 > 1 ? .up : .down)))% を引いた" }
+    }
+
+    var breakdown: String {
+        var lines = ["予算 \(budget.yenText)", "引いた額 \(deducted.yenText)", "残り \(remaining.yenText)"]
+        if notDeducted > 0 { lines.append("引いていない額 \(notDeducted.yenText)") }
+        if isIncomplete { lines.append("不完全: 数えていないもの \(uncounted.count) 件") }
+        return lines.joined(separator: "\n")
+    }
+}
+
+extension YearMonth {
+    var display: String { "\(year)/\(month)" }
+}
+
+extension Spending.Month {
+    var display: String { "\(month.display) は \(yen.yenText)、累計 \(cumulative.yenText)" }
+}
+
+extension Spending {
+    /// 推移に入れていない案件があることの断り
+    var undatedNote: String? {
+        undatedCount == 0 ? nil : "日付の無い案件 \(undatedCount) 件 (\(undatedYen.yenText)) は、推移に含まない"
+    }
+}
+
 extension Int {
     var yenText: String { formatted(.number.grouping(.automatic)) + "円" }
 }

@@ -12,13 +12,30 @@ public struct Balance: Hashable, Sendable {
     /// 使える残り
     public var remaining: Int { budget - deducted }
     public var isIncomplete: Bool { !uncounted.isEmpty }
+    /// 予算のうち引いた割合。超えていれば 1 より大きい。0 円の予算なら `nil`
+    public var usedRatio: Double? { budget > 0 ? Double(deducted) / Double(budget) : nil }
+}
+
+extension Budget {
+    /// 残額から引く 1 件
+    struct Deduction: Hashable {
+        let date: CalendarDate?
+        let yen: Int
+    }
+
+    /// 残額から引く案件。金額を決めきれないものは含まない。残額と推移が食い違わないよう、ここだけで選ぶ
+    var deductions: [Deduction] {
+        cases.filter { rules.deducts($0.stage) }.compactMap { item in
+            item.countableAmount.map { Deduction(date: item.name.date, yen: $0.yen) }
+        }
+    }
 }
 
 extension Ledger {
     /// 金額の無い予算なら `nil`
     public func balance(of budget: Budget) -> Balance? {
         guard let amount = budget.amount else { return nil }
-        var (deducted, notDeducted) = (0, 0)
+        var notDeducted = 0
         var uncounted: [FolderPath] = []
 
         for item in budget.cases {
@@ -27,14 +44,14 @@ extension Ledger {
                 if deducts { uncounted.append(item.path) }
                 continue
             }
-            if deducts { deducted += amount.yen } else { notDeducted += amount.yen }
+            if !deducts { notDeducted += amount.yen }
         }
         uncounted += unread.filter { $0.isInside(budget.path) }
         uncounted += reviews.filter { $0.reason.affectsBalance && $0.path.isInside(budget.path) }.map(\.path)
 
         return Balance(
             budget: amount.yen,
-            deducted: deducted,
+            deducted: budget.deductions.reduce(0) { $0 + $1.yen },
             notDeducted: notDeducted,
             uncounted: uncounted)
     }

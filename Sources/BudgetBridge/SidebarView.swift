@@ -12,7 +12,7 @@ struct SidebarView: View {
 
     var body: some View {
         List(selection: $selection) {
-            Label("すべての予算", systemImage: "tray.full").tag(BudgetSelection.all)
+            Label("すべての予算", systemImage: "chart.bar.xaxis").tag(BudgetSelection.all)
             if let ledger = store.ledger {
                 ForEach(ledger.periodGroups, id: \.path) { period in
                     Section(isExpanded: isExpanded(period.path)) {
@@ -70,7 +70,7 @@ private struct PeriodHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
-                Text(period.path.name ?? "予算")
+                Text(period.displayName)
                 if isCollapsed { Text("\(period.budgets.count) 件").monospacedDigit() }
                 if period.needsAttention {
                     Image(systemName: "exclamationmark.triangle.fill")

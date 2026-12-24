@@ -163,6 +163,20 @@ final class LedgerStore {
         }
     }
 
+    /// 左で選んだ予算。「すべての予算」か、フォルダが改名されて見つからなければ `nil`
+    var selectedBudget: Budget? {
+        guard let path = shownBudget?.budget else { return nil }
+        return ledger?.budgets.first { $0.path == path }
+    }
+
+    /// 詳細に出す案件。カンバンに出ている予算のものだけにする。
+    /// 保存していない入力があれば、ほかを見ていても、見つからなくなっても出し続ける
+    var shownEdit: CaseEdit? {
+        guard let edit else { return nil }
+        let isOnBoard = selectedBudget?.path == edit.card.budgetPath && !edit.isMissing
+        return edit.hasUnsavedInput || isOnBoard ? edit : nil
+    }
+
     private func savedCollapsedPeriods() -> Set<FolderPath> {
         guard let root else { return [] }
         let saved = defaults.dictionary(forKey: Self.collapsedKey)?[root.path] as? [[String]]
