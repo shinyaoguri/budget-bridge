@@ -8,6 +8,8 @@ import Testing
 /// 一時的に作った本物のフォルダで、新しい案件の作成を試す
 @MainActor @Suite final class CreateCaseTests {
     private let root: URL
+    /// ゴミ箱の代わり
+    private let bin: URL
     private let undoManager = UndoManager()
     private static let stage = ["科研費A_10万円", "10_検討中"]
     private static let bulb = FolderPath(stage + ["電球_500円"])
@@ -15,6 +17,8 @@ import Testing
 
     init() throws {
         root = FileManager.default.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
+        bin = root.appending(path: ".bin")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
         for path in ["10_検討中/電球_500円", "20_発注済", "80_完了"] {
             try FileManager.default.createDirectory(
                 at: root.appending(path: "科研費A_10万円/\(path)"), withIntermediateDirectories: true)
@@ -25,7 +29,12 @@ import Testing
 
     private func store() async throws -> LedgerStore {
         let defaults = TemporaryDefaults()
-        let store = LedgerStore(defaults: defaults)
+        let bin = bin
+        let store = LedgerStore(
+            defaults: defaults,
+            trash: {
+                try FileManager.default.moveItem(at: $0, to: bin.appending(path: $0.lastPathComponent))
+            })
         store.undoManager = undoManager
         await store.choose(root)
         return store
@@ -92,6 +101,20 @@ import Testing
         #expect(store.problem == FolderWriteError.notEmpty.message(for: .uncreate))
         #expect(try Data(contentsOf: document) == Data("書類".utf8))
         try await wait { !undoManager.canRedo }
+    }
+
+    @Test("Finder で開いて .DS_Store ができただけなら、作成を取り消せて、ゴミ箱へ移る")
+    func undoAfterOpeningInFinder() async throws {
+        let store = try await store()
+        #expect(await store.create(try newCase(store)))
+        try await wait { store.selectedCase == Self.desk }
+        try Data("Finder".utf8).write(to: root.appending(path: "科研費A_10万円/10_検討中/机_700円/.DS_Store"))
+
+        undoManager.undo()
+        try await wait { store.problem != nil || shown(store) == ["電球_500円"] }
+        #expect(store.problem == nil)
+        #expect(try names() == ["電球_500円"])
+        #expect(FileManager.default.fileExists(atPath: bin.appending(path: "机_700円/.DS_Store").path))
     }
 
     @Test("作った後に改名しても、順に取り消せる")

@@ -53,7 +53,7 @@ extension FolderWriter {
         try discard(folder, trash: trash) { _ in true }
     }
 
-    /// 書類を入れて作った案件を、中身が作ったときのままなら、書類を元の場所へ戻してゴミ箱へ移す
+    /// 作った案件を、中身が作ったときのままなら、入れた書類を元の場所へ戻してゴミ箱へ移す
     public static func discard(
         _ folder: URL, memo: Data?, documents: [SourceDocument],
         trash: (URL) throws -> Void = moveToTrash

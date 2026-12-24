@@ -84,27 +84,6 @@ public enum FolderWriter {
         return documents.map { clearingOriginal(of: $0, trash: trash) }
     }
 
-    /// 作ったフォルダを、空のときだけ取り除く。
-    ///
-    /// 空かどうかは調べずに OS に任せる。調べてから消すと、その間に入れられた書類を失いうる。
-    ///
-    /// - Parameter memo: 作ったときに入れた `メモ.txt` の中身。それだけが元のまま入っているなら、空とみなす
-    public static func removeEmpty(_ folder: URL, memo: Data? = nil) throws(FolderWriteError) {
-        try coordinate(folder, options: .forDeleting) { folder in
-            let file = folder.appending(component: Memo.fileName)
-            let holdsOnlyMemo =
-                memo != nil
-                && (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) == [Memo.fileName]
-                && (try? Data(contentsOf: file)) == memo
-            if holdsOnlyMemo { unlink(file.path) }
-            guard rmdir(folder.path) != 0 else { return nil }
-            let code = errno
-            // この間に書類が入れられたので、メモも元に戻す
-            if holdsOnlyMemo { try? memo?.write(to: file, options: .withoutOverwriting) }
-            return code == ENOTEMPTY || code == EEXIST ? .notEmpty : error(for: code, source: folder)
-        }
-    }
-
     /// Google Drive などの同期と順番をそろえて、1 つのフォルダを変更する
     ///
     /// - Parameter body: できなければ、その理由を返す
