@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 配布用の build/BudgetBridge-<VERSION>.zip を作る。署名・公証・Gatekeeper の判定まで行う。
+# 配布用の build/BudgetBridge-<VERSION>.zip と、その dSYM の build/BudgetBridge-<VERSION>.dSYM.zip を作る。
+# 署名・公証・Gatekeeper の判定まで行う。
 #
 #   VERSION            版 (例 0.1.0)
 #   SIGN_IDENTITY      Developer ID の証明書の名前
@@ -46,4 +47,5 @@ xcrun stapler staple "$app"
 spctl --assess --type execute --verbose "$app"
 
 ditto -c -k --keepParent "$app" "$zip"
+mv build/BudgetBridge.dSYM.zip "build/BudgetBridge-$VERSION.dSYM.zip"
 echo "$zip"

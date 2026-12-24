@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build/BudgetBridge.app を組み立てる。Xcode プロジェクトは持たない (docs/decisions/0007)。
+# build/BudgetBridge.app と、その dSYM の build/BudgetBridge.dSYM.zip を組み立てる。Xcode プロジェクトは持たない (docs/decisions/0007)。
 #
 #   VERSION         Info.plist に書く版。既定の 0.0.0 は「リリースした版ではない」の意味
 #   SIGN_IDENTITY   署名に使う証明書。既定の - は、この Mac で動かすためだけの署名 (ad hoc)
@@ -54,4 +54,5 @@ done
 [[ $identity != - ]] || sign+=(--entitlements Resources/AdHoc.entitlements)
 "${sign[@]}" "$app"
 codesign --verify --strict --deep "$app"
+./scripts/make-dsym.sh "$bin" "$app/Contents/MacOS/BudgetBridge" build/BudgetBridge.dSYM.zip
 echo "$app"
