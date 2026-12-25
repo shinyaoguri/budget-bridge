@@ -22,11 +22,13 @@ import Testing
 
     private func store(_ tree: FolderNode = tree) async -> LedgerStore {
         let store = LedgerStore(
-            defaults: TemporaryDefaults(),
+            root: URL(filePath: "/ダミー/研究費"), defaults: TemporaryDefaults(),
             scan: { _, _ in FolderScan(ledger: Ledger.read(root: tree), urls: [:]) })
-        await store.choose(URL(filePath: "/ダミー/研究費"))
+        await store.refresh()
         return store
     }
+
+    private func presenter(_ store: LedgerStore) -> SheetPresenter { SheetPresenter { store } }
 
     /// 開き方のすべて
     enum Opening: CaseIterable {
@@ -61,7 +63,7 @@ import Testing
     @Test("どれかを開いている間は、ほかを頼まれても開かない。閉じると開ける", arguments: Opening.allCases)
     func oneAtATime(first: Opening) async throws {
         let store = await store()
-        let sheets = SheetPresenter(store: store)
+        let sheets = presenter(store)
         #expect(sheets.canOpen)
         try open(first, sheets, store)
         let opened = state(sheets)
@@ -83,7 +85,7 @@ import Testing
     @Test("入力を捨てるかを確かめている間は、何も開かない", arguments: Opening.allCases)
     func whileHolding(opening: Opening) async throws {
         let store = await store()
-        let sheets = SheetPresenter(store: store)
+        let sheets = presenter(store)
         #expect(sheets.canCreateCase)
         store.budgetSelection = .budget(Self.budget)
         store.selectedCase = Self.bulb
@@ -97,7 +99,7 @@ import Testing
 
     @Test("予算が無ければ、案件は作れないが、予算は作れる")
     func withoutBudgets() async throws {
-        let sheets = SheetPresenter(store: await store(.folder("研究費")))
+        let sheets = presenter(await store(.folder("研究費")))
         #expect(!sheets.canCreateCase)
         #expect(!sheets.canEditSelectedBudget)
         sheets.createCase()
@@ -107,7 +109,7 @@ import Testing
 
     @Test("フォルダを選んでいなくても、フォルダの選択と報告は開ける")
     func withoutRoot() {
-        let sheets = SheetPresenter(store: LedgerStore(defaults: TemporaryDefaults()))
+        let sheets = presenter(LedgerStore(root: nil, defaults: TemporaryDefaults()))
         #expect(!sheets.canCreateBudget)
         sheets.createBudget()
         #expect(sheets.sheet == nil)
@@ -121,7 +123,7 @@ import Testing
     @Test("案件は、指した予算と段階から始め、指さなければ、左で選んでいる予算から始める")
     func newCase() async throws {
         let store = await store()
-        let sheets = SheetPresenter(store: store)
+        let sheets = presenter(store)
         sheets.createCase(in: Self.budget, column: Board.Column.ID(name: "発注済"))
         guard case .newCase(let entry) = sheets.sheet else {
             Issue.record("案件のシートではない")
@@ -144,7 +146,7 @@ import Testing
 
     @Test("閉じたと知らされた選択画面が、開いているものと違えば、そのままにする")
     func closesOnlyItsOwn() {
-        let sheets = SheetPresenter(store: LedgerStore(defaults: TemporaryDefaults()))
+        let sheets = presenter(LedgerStore(root: nil, defaults: TemporaryDefaults()))
         sheets.open(.root)
         sheets.close(.documents)
         #expect(sheets.filePicker == .root)

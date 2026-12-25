@@ -33,6 +33,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 予算の期間とラベル付きの日付は、予算のフォルダの `メモ.txt` から `BudgetSchedule` だけで読む。書いていない側は年度で補い、読めないときは年度とみなさず理由を出す。残額には使わない。書くのは `ScheduleDraft` だけで、直した行のほかは元の文字のまま残す ([ADR 0123](docs/decisions/0123-budget-dates-in-memo.md))
 - 検索は、すべての予算の案件を名前と `メモ.txt` から探す。一致の規則と並びは `CaseSearch.swift` (`BudgetBridgeCore`) だけに置く。メモは検索中だけ読み、人が押すまでダウンロードを起こさず、読めなかった数を必ず出す ([ADR 0113](docs/decisions/0113-search-across-budgets.md))
 - 前面にいる間は、フォルダの変更の通知 (`FolderWatcher`) を受けるたびに読み直す。手元に取得していないフォルダの中の変更は通知されないので、30 秒ごとの読み直しも残す ([ADR 0144](docs/decisions/0144-follow-folder-changes.md))
+- `LedgerStore` は管理するフォルダ 1 つだけを扱い、選び直したら `OpenedRoot` が新しいものに差し替える。状態を初期値に戻す処理を書かない。画面の外で `LedgerStore` を持ち続けず、使うたびに `OpenedRoot` から取る ([ADR 0183](docs/decisions/0183-one-store-per-root.md))
 - 予算の並び順は、残額に関わらない見た目の好みとして Mac の中の設定に置く。並べるのは `Ledger.arrange(by:)` だけで、画面ごとに並べ替えない ([ADR 0167](docs/decisions/0167-order-of-budgets.md))
 - 案件が「手続きの途中」か「検討中」かは、`StageOrder.progress(at:)` だけで決める。段階の並びと残額から引くかだけを見て、名前や番号では決めない ([ADR 0101](docs/decisions/0101-summary-for-next-actions.md))
 - アプリのコードは 3 つに分ける。`Sources/BudgetBridgeCore/` は名前とメモの解釈と計算で、画面とファイルシステムに触れるコードを置かない。`Sources/BudgetBridgeFiles/` は実際のフォルダの読み取りと変更。`Sources/BudgetBridge/` は画面

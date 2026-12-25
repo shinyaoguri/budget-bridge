@@ -5,13 +5,14 @@ import AppKit
 /// macOS 27 では、終了のときも `ContentView` の `dismissalConfirmationDialog` が先に確かめ、ここでは聞かない。
 /// 文書が約束しているのはウィンドウを閉じるときだけなので、そうならない場合に備えて残す。
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    weak var store: LedgerStore?
+    /// 今開いているもの。フォルダを選び直すと替わるので、使うたびに聞く
+    var store: @MainActor () -> LedgerStore? = { nil }
     var confirm: @MainActor (_ folderName: String) -> Bool = {
         DiscardAlert.run(folderName: $0, discard: "入力を捨てて終了")
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        store?.mayDiscardInput(confirm) != false ? .terminateNow : .terminateCancel
+        store()?.mayDiscardInput(confirm) != false ? .terminateNow : .terminateCancel
     }
 
     func applicationWillTerminate(_ notification: Notification) { ReceivedFiles.removeAll() }

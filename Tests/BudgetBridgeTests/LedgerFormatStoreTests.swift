@@ -30,9 +30,9 @@ import Testing
     ) async throws -> LedgerStore {
         let defaults = TemporaryDefaults()
         let store = LedgerStore(
-            defaults: defaults, scan: scan, trash: { try FileManager.default.removeItem(at: $0) })
+            root: root, defaults: defaults, scan: scan, trash: { try FileManager.default.removeItem(at: $0) })
         store.undoManager = undoManager
-        await store.choose(root)
+        await store.refresh()
         return store
     }
 

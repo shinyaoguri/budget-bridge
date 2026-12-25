@@ -27,8 +27,8 @@ import Testing
 
     private func open() async throws -> LedgerStore {
         let defaults = TemporaryDefaults()
-        let store = LedgerStore(defaults: defaults)
-        await store.choose(root)
+        let store = LedgerStore(root: root, defaults: defaults)
+        await store.refresh()
         store.selectedCase = Self.bulb
         return store
     }

@@ -49,7 +49,10 @@ private final class FakeFolder: Sendable {
 
     private func store(_ folder: FakeFolder) throws -> (LedgerStore, UserDefaults) {
         let defaults = TemporaryDefaults()
-        return (LedgerStore(defaults: defaults, scan: { try folder.scan($0, fetching: $1) }), defaults)
+        return (
+            LedgerStore(root: Self.url, defaults: defaults, scan: { try folder.scan($0, fetching: $1) }),
+            defaults
+        )
     }
 
     private func titles(_ store: LedgerStore) -> [String]? {
@@ -70,14 +73,14 @@ private final class FakeFolder: Sendable {
         let path = FolderPath(["科研費A_10万円"])
         let defaults = TemporaryDefaults()
         let tree = Self.tree("電球")
-        let store = LedgerStore(defaults: defaults) { _, fetching in
+        let store = LedgerStore(root: Self.url, defaults: defaults) { _, fetching in
             if fetching { gate.wait() }
             var ledger = Ledger.read(root: tree)
             ledger.budgetMemos = [path: fetching ? .text("開始: 2026-04-01\n終了: 2027-01-31") : .unread]
             return FolderScan(ledger: ledger, urls: [:])
         }
         let schedule = { try #require(store.ledger).schedule(of: try #require(store.ledger?.budgets.first)) }
-        let choosing = Task { await store.choose(Self.url) }
+        let choosing = Task { await store.refresh() }
         try await wait { store.ledger != nil }
         #expect(store.ledger.flatMap { $0.balance(of: $0.budgets[0]) }?.remaining == 99_500)
         #expect(try schedule().problem == .unread)
@@ -93,70 +96,22 @@ private final class FakeFolder: Sendable {
         await refreshing.value
     }
 
-    @Test("選んだルートを、次に起動したときも開く")
-    func remembersRoot() async throws {
-        let (store, defaults) = try store(FakeFolder(local: [Self.tree("電球")]))
-        #expect(store.root == nil)
-        await store.choose(Self.url)
-        #expect(titles(store) == ["電球"])
-        #expect(LedgerStore(defaults: defaults).root?.path == Self.url.path)
-    }
-
-    @Test("畳んだまとまりを、ルートごとに次の起動まで覚える")
-    func remembersCollapsedPeriods() async throws {
-        let (store, defaults) = try store(FakeFolder(local: [Self.tree("電球")]))
-        // ルートの直下にある予算のまとまりは、場所が空になる
-        let (year, top) = (FolderPath(["2025年度"]), FolderPath())
-        await store.choose(Self.url)
-        #expect(store.preferences.collapsedPeriods.isEmpty)
-        store.preferences.setCollapsed(true, period: year)
-        store.preferences.setCollapsed(true, period: top)
-        #expect(LedgerStore(defaults: defaults).preferences.collapsedPeriods == [year, top])
-
-        await store.choose(URL(filePath: "/ダミー/別"))
-        #expect(store.preferences.collapsedPeriods.isEmpty)
-        store.preferences.setCollapsed(true, period: year)
-        store.preferences.setCollapsed(false, period: year)
-
-        await store.choose(Self.url)
-        #expect(store.preferences.collapsedPeriods == [year, top])
-    }
-
-    @Test("畳んだ列を、ルートごとに次の起動まで覚える")
-    func remembersFoldedColumns() async throws {
-        let (store, defaults) = try store(FakeFolder(local: [Self.tree("電球")]))
-        let (done, ordered) = (Board.Column.ID(name: "完了"), Board.Column.ID(name: "発注済"))
-        await store.choose(Self.url)
-        #expect(store.preferences.foldedColumns.isEmpty)
-        store.preferences.setFolded(true, column: done)
-        store.preferences.setFolded(true, column: ordered)
-        store.preferences.setFolded(false, column: ordered)
-        #expect(LedgerStore(defaults: defaults).preferences.foldedColumns == [done])
-
-        await store.choose(URL(filePath: "/ダミー/別"))
-        #expect(store.preferences.foldedColumns.isEmpty)
-        store.preferences.setFolded(true, column: ordered)
-
-        await store.choose(Self.url)
-        #expect(store.preferences.foldedColumns == [done])
-    }
-
     @Test("予算を見せるときは、その予算のまとまりだけを開く")
     func revealsBudget() async throws {
         let (store, defaults) = try store(FakeFolder(local: [Self.tree("電球")]))
         let (old, new) = (FolderPath(["2025年度"]), FolderPath(["2026年度"]))
-        await store.choose(Self.url)
+        await store.refresh()
         store.preferences.setCollapsed(true, period: old)
         store.preferences.setCollapsed(true, period: new)
         store.budgetSelection = .budget(FolderPath(["2026年度", "科研費A_10万円"]))
         #expect(store.preferences.collapsedPeriods == [old])
-        #expect(LedgerStore(defaults: defaults).preferences.collapsedPeriods == [old])
+        #expect(LedgerStore(root: Self.url, defaults: defaults).preferences.collapsedPeriods == [old])
     }
 
     @Test("ルートを読めなくなっても、前の結果を残して知らせる")
     func keepsLastResult() async throws {
         let (store, _) = try store(FakeFolder(local: [Self.tree("電球"), nil, Self.tree("工具")]))
-        await store.choose(Self.url)
+        await store.refresh()
         await store.refresh()
         #expect(titles(store) == ["電球"])
         #expect(store.failure != nil)
@@ -172,7 +127,7 @@ private final class FakeFolder: Sendable {
         let (store, _) = try store(
             FakeFolder(
                 local: [Self.tree("電球", unread: true)], remote: [Self.tree("電球")], gate: gate))
-        let reading = Task { await store.choose(Self.url) }
+        let reading = Task { await store.refresh() }
         try await wait { store.isFetching }
         #expect(titles(store) == ["電球"])
         #expect(store.ledger?.unread.count == 1)
@@ -190,7 +145,7 @@ private final class FakeFolder: Sendable {
             FakeFolder(
                 local: [Self.tree("古い", unread: true), Self.tree("新しい")], remote: [Self.tree("古い")],
                 gate: gate))
-        let reading = Task { await store.choose(Self.url) }
+        let reading = Task { await store.refresh() }
         try await wait { store.isFetching }
         await store.refresh()
         #expect(titles(store) == ["新しい"])
@@ -198,34 +153,6 @@ private final class FakeFolder: Sendable {
         gate.signal()
         await reading.value
         #expect(titles(store) == ["新しい"])
-    }
-
-    @Test("ルートを選び直したら、読み込みの途中に届いた前のルートの結果を捨てる")
-    func discardsPreviousRoot() async throws {
-        let next = URL(filePath: "/ダミー/別")
-        let (oldGate, newGate) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
-        let old = FakeFolder(local: [Self.tree("前", unread: true)], remote: [Self.tree("前")], gate: oldGate)
-        let new = FakeFolder(local: [Self.tree("後")])
-        let defaults = TemporaryDefaults()
-        let store = LedgerStore(defaults: defaults) { root, fetching in
-            if root.path == next.path {
-                newGate.wait()
-                return try new.scan(root, fetching: fetching)
-            }
-            return try old.scan(root, fetching: fetching)
-        }
-        let first = Task { await store.choose(Self.url) }
-        try await wait { store.isFetching }
-        let second = Task { await store.choose(next) }
-        try await wait { store.root?.path == next.path }
-
-        oldGate.signal()
-        await first.value
-        #expect(store.ledger == nil)
-
-        newGate.signal()
-        await second.value
-        #expect(titles(store) == ["後"])
     }
 }
 

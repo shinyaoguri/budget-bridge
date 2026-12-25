@@ -29,12 +29,12 @@ import Testing
         let defaults = TemporaryDefaults()
         let bin = bin
         let store = LedgerStore(
-            defaults: defaults,
+            root: root, defaults: defaults,
             trash: {
                 try FileManager.default.moveItem(at: $0, to: bin.appending(path: UUID().uuidString))
             })
         store.undoManager = undoManager
-        await store.choose(root)
+        await store.refresh()
         return store
     }
 

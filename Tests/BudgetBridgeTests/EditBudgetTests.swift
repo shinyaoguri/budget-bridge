@@ -30,10 +30,10 @@ import Testing
         moveFolder: @escaping LedgerStore.MoveFolder = { try FolderWriter.move($0, to: $1) }
     ) async throws -> LedgerStore {
         let store = LedgerStore(
-            defaults: try defaults(), moveFolder: moveFolder,
+            root: root, defaults: try defaults(), moveFolder: moveFolder,
             trash: { try FileManager.default.removeItem(at: $0) })
         store.undoManager = undoManager
-        await store.choose(root)
+        await store.refresh()
         return store
     }
 
@@ -228,9 +228,9 @@ import Testing
     @Test("まとまりの名前を変えると、中の予算の選択と畳んだ状態も追う")
     func period() async throws {
         let defaults = try defaults()
-        let store = LedgerStore(defaults: defaults)
+        let store = LedgerStore(root: root, defaults: defaults)
         store.undoManager = undoManager
-        await store.choose(root)
+        await store.refresh()
         store.budgetSelection = .budget(Self.old)
         store.preferences.setCollapsed(true, period: Self.old.parent)
         var period = try #require(PeriodRename(Self.old.parent))
@@ -241,7 +241,7 @@ import Testing
         #expect(store.budgetSelection == .budget(new))
         #expect(store.preferences.collapsedPeriods == [new.parent])
         #expect(remaining(store) == 99_500)
-        #expect(LedgerStore(defaults: defaults).preferences.collapsedPeriods == [new.parent])
+        #expect(LedgerStore(root: root, defaults: defaults).preferences.collapsedPeriods == [new.parent])
 
         undoManager.undo()
         try await wait { budgets(store) == [Self.old] }

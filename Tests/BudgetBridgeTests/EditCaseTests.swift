@@ -29,9 +29,9 @@ import Testing
         moveFolder: @escaping LedgerStore.MoveFolder = { try FolderWriter.move($0, to: $1) }
     ) async throws -> LedgerStore {
         let defaults = TemporaryDefaults()
-        let store = LedgerStore(defaults: defaults, moveFolder: moveFolder)
+        let store = LedgerStore(root: root, defaults: defaults, moveFolder: moveFolder)
         store.undoManager = undoManager
-        await store.choose(root)
+        await store.refresh()
         store.selectedCase = Self.bulb
         return store
     }

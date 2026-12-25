@@ -28,8 +28,8 @@ import Testing
     /// 「カード」で絞った状態
     private func store() async throws -> LedgerStore {
         let defaults = TemporaryDefaults()
-        let store = LedgerStore(defaults: defaults)
-        await store.choose(root)
+        let store = LedgerStore(root: root, defaults: defaults)
+        await store.refresh()
         store.budgetSelection = .budget(Self.budget)
         store.labelFilter.toggle("カード")
         return store
@@ -87,13 +87,11 @@ import Testing
         #expect(other.labelFilter.isEmpty)
     }
 
-    @Test("予算を切り替えても絞り込みを続け、ルートを選び直したら解除する")
+    @Test("予算を切り替えても絞り込みを続ける")
     func scope() async throws {
         let store = try await store()
         store.budgetSelection = .all
         #expect(store.labelFilter.labels == ["カード"])
-        await store.choose(root)
-        #expect(store.labelFilter.isEmpty)
     }
 
     @Test("絞り込み中は、全体の何件を出しているかを示す")

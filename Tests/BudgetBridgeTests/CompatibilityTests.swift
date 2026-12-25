@@ -28,9 +28,9 @@ import Testing
     private func open(_ sample: FormatSample) async throws -> LedgerStore {
         try sample.write(to: root)
         let store = LedgerStore(
-            defaults: try defaults(), trash: { try FileManager.default.removeItem(at: $0) })
+            root: root, defaults: try defaults(), trash: { try FileManager.default.removeItem(at: $0) })
         store.undoManager = undoManager
-        await store.choose(root)
+        await store.refresh()
         return store
     }
 
@@ -333,7 +333,7 @@ import Testing
     @Test("前の版が覚えた、選んだフォルダと畳み方を引き継ぐ")
     func settings() async throws {
         try FormatSample(named: "format-1/procedure.json").write(to: root)
-        let store = LedgerStore(defaults: try defaults(savedAs: "settings/1.json"))
+        let store = OpenedRoot(defaults: try defaults(savedAs: "settings/1.json")).store
         #expect(store.root?.path == root.path)
         #expect(store.preferences.collapsedPeriods == [FolderPath(["2026年度"])])
         #expect(
@@ -344,7 +344,7 @@ import Testing
 
     @Test("前の版が覚えた、予算の順番を引き継ぐ")
     func budgetOrder() throws {
-        let store = LedgerStore(defaults: try defaults(savedAs: "settings/2.json"))
+        let store = OpenedRoot(defaults: try defaults(savedAs: "settings/2.json")).store
         #expect(store.preferences.collapsedPeriods == [FolderPath(["2025年度"])])
         #expect(
             store.preferences.budgetOrder.paths == [

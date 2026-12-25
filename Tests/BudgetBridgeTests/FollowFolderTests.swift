@@ -44,9 +44,13 @@ import Testing
         let (changes, send) = AsyncStream<Void>.makeStream()
         let folder = folder
         self.send = send
-        store = LedgerStore(
-            defaults: TemporaryDefaults(),
-            scan: { _, _ in folder.scan() }, watch: { _ in changes })
+        store = Self.store(root: URL(filePath: "/ダミー/研究費"), folder, changes)
+    }
+
+    private static func store(root: URL?, _ folder: Folder, _ changes: AsyncStream<Void>) -> LedgerStore {
+        LedgerStore(
+            root: root, defaults: TemporaryDefaults(), scan: { _, _ in folder.scan() },
+            watch: { _ in changes })
     }
 
     private var titles: [String]? { store.ledger?.budgets.flatMap(\.cases).map(\.name.title) }
@@ -61,7 +65,7 @@ import Testing
 
     @Test("フォルダが変わったと知らされたら、読み直して出す")
     func rereads() async throws {
-        await store.choose(URL(filePath: "/ダミー/研究費"))
+        await store.refresh()
         let following = Task { await store.followFolder(isActive: { true }) }
         folder.title.withLock { $0 = "本棚" }
         send.yield()
@@ -72,7 +76,7 @@ import Testing
 
     @Test("読んでいる途中に変わったら、読み終えてからもう一度読む")
     func rereadsAfterCurrentRead() async throws {
-        await store.choose(URL(filePath: "/ダミー/研究費"))
+        await store.refresh()
         let following = Task { await store.followFolder(isActive: { true }) }
         let before = folder.reads.withLock(\.self)
         folder.isHeld.withLock { $0 = true }
@@ -94,7 +98,7 @@ import Testing
 
     @Test("背面にいる間は読まない")
     func staysQuietInBackground() async throws {
-        await store.choose(URL(filePath: "/ダミー/研究費"))
+        await store.refresh()
         let before = folder.reads.withLock(\.self)
         send.yield()
         send.finish()
@@ -105,6 +109,7 @@ import Testing
 
     @Test("フォルダを選んでいなければ、何もせずに終わる")
     func needsRoot() async {
+        let store = Self.store(root: nil, folder, AsyncStream { $0.finish() })
         await store.followFolder(isActive: { true })
         #expect(folder.reads.withLock(\.self) == 0)
     }

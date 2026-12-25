@@ -27,8 +27,9 @@ import Testing
         let defaults = TemporaryDefaults()
         let tree = Self.tree
         let store = LedgerStore(
-            defaults: defaults, scan: { _, _ in FolderScan(ledger: Ledger.read(root: tree), urls: [:]) })
-        await store.choose(URL(filePath: "/ダミー/研究費"))
+            root: URL(filePath: "/ダミー/研究費"), defaults: defaults,
+            scan: { _, _ in FolderScan(ledger: Ledger.read(root: tree), urls: [:]) })
+        await store.refresh()
         return store
     }
 

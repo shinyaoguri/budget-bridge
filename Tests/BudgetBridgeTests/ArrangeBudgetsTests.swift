@@ -30,9 +30,9 @@ import Testing
 
     private func store() async -> LedgerStore {
         let store = LedgerStore(
-            defaults: defaults, trash: { try FileManager.default.removeItem(at: $0) })
+            root: root, defaults: defaults, trash: { try FileManager.default.removeItem(at: $0) })
         store.undoManager = undoManager
-        await store.choose(root)
+        await store.refresh()
         return store
     }
 
@@ -63,27 +63,13 @@ import Testing
         #expect(names(store) == ["C", "A", "B"])
         #expect(try FileManager.default.subpathsOfDirectory(atPath: root.path).sorted() == before)
 
-        let next = LedgerStore(defaults: defaults)
+        let next = LedgerStore(root: root, defaults: defaults)
         await next.refresh()
         #expect(names(next) == ["C", "A", "B"])
         // 後から増えたものは最後に出す
         try makeBudgets("0_10万円")
         await next.refresh()
         #expect(names(next) == ["C", "A", "B", "0"])
-    }
-
-    @Test("ルートごとに別の順を覚える")
-    func perRoot() async throws {
-        let store = await store()
-        arrange(store, "C", "A", "B")
-        let other = root.appending(path: "別")
-        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
-        try FileManager.default.copyItem(
-            at: root.appending(path: "2026年度"), to: other.appending(path: "2026年度"))
-        await store.choose(other)
-        #expect(names(store) == ["A", "B", "C"])
-        await store.choose(root)
-        #expect(names(store).prefix(3) == ["C", "A", "B"])
     }
 
     @Test("上へ・下へ動かす。端より先へは動かさない")
@@ -128,11 +114,9 @@ import Testing
         #expect(!undoManager.canUndo)
         undoManager.redo()
         #expect(names(store) == ["C", "A", "B"])
-        #expect(LedgerStore(defaults: defaults).preferences.budgetOrder == store.preferences.budgetOrder)
-
-        // 別のルートの並びを、⌘Z で変えない
-        await store.choose(root)
-        #expect(!undoManager.canUndo && !undoManager.canRedo)
+        #expect(
+            LedgerStore(root: root, defaults: defaults).preferences.budgetOrder
+                == store.preferences.budgetOrder)
     }
 
     @Test("予算とまとまりを改名しても、その取り消しの後も、順を保つ")
@@ -154,6 +138,8 @@ import Testing
         try await wait { store.ledger?.budgets.first?.period == "R8" }
         #expect(names(store) == ["C", "A", "B"])
         #expect(!store.preferences.budgetOrder.isArranged(in: Self.period))
-        #expect(LedgerStore(defaults: defaults).preferences.budgetOrder == store.preferences.budgetOrder)
+        #expect(
+            LedgerStore(root: root, defaults: defaults).preferences.budgetOrder
+                == store.preferences.budgetOrder)
     }
 }

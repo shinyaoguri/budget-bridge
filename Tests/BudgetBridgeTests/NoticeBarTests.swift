@@ -22,12 +22,12 @@ import Testing
         let defaults = TemporaryDefaults()
         let remaining = Trees(trees)
         let store = LedgerStore(
-            defaults: defaults,
+            root: URL(filePath: "/ダミー/研究費"), defaults: defaults,
             scan: { _, _ in
                 guard let tree = remaining.next() else { throw CocoaError(.fileReadNoSuchFile) }
                 return FolderScan(ledger: Ledger.read(root: tree), urls: [:])
             })
-        await store.choose(URL(filePath: "/ダミー/研究費"))
+        await store.refresh()
         return store
     }
 
