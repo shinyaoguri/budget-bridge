@@ -14,12 +14,12 @@ public struct NewCase: Identifiable, Sendable {
     /// 作る先の段階のフォルダ
     public private(set) var stage: FolderPath?
     /// 作りたい列。`nil` なら、いちばん小さい番号の段階
-    private var column: Board.Column.ID?
+    private var column: StageName?
 
     /// - Parameters:
     ///   - budget: 画面で選んでいる予算。無ければ、予算が 1 つのときだけそれにする
     ///   - column: 作る先に選んだ列
-    public init(in ledger: Ledger, budget: FolderPath? = nil, column: Board.Column.ID? = nil) {
+    public init(in ledger: Ledger, budget: FolderPath? = nil, column: StageName? = nil) {
         self.column = column
         if let budget = budget ?? (ledger.budgets.count == 1 ? ledger.budgets[0].path : nil) {
             choose(budget: budget, in: ledger)
@@ -46,7 +46,7 @@ public struct NewCase: Identifiable, Sendable {
         let stages = ledger.budgets.first { $0.path == budget }?.stages ?? []
         let candidates: [StageFolder]
         if let column {
-            candidates = stages.filter { Board.Column.ID($0.stage) == column }
+            candidates = stages.filter { StageName($0.stage) == column }
         } else {
             let first = stages.map(\.stage.number).min()
             candidates = stages.filter { $0.stage.number == first }
@@ -56,7 +56,7 @@ public struct NewCase: Identifiable, Sendable {
 
     public mutating func choose(stage: StageFolder) {
         self.stage = stage.path
-        column = Board.Column.ID(stage.stage)
+        column = StageName(stage.stage)
     }
 
     /// 書類から読めた値を入れる。人が触った欄は変えない

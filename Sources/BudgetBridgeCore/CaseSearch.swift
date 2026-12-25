@@ -67,10 +67,7 @@ public struct CaseQuery: Hashable, Sendable {
 
 /// 見つかった案件
 public struct FoundCase: Hashable, Sendable, Identifiable {
-    public let card: Board.Card
-    public let budgetName: String
-    /// 予算を置いているまとまり。省略されていれば `nil`
-    public let period: String?
+    public let card: LocatedCase
     /// 名前には無く、メモで当たった行。なぜ出ているのかが分かるように添える
     public let memoLines: [String]
 
@@ -81,9 +78,7 @@ public struct FoundCase: Hashable, Sendable, Identifiable {
 /// すべての予算の案件を、打つたびに探せる形にしたもの。検索している間だけ、メモリに持つ
 public struct CaseSearchIndex: Sendable {
     private struct Entry {
-        let card: Board.Card
-        let budgetName: String
-        let period: String?
+        let card: LocatedCase
         let texts: [String]
     }
 
@@ -103,11 +98,7 @@ public struct CaseSearchIndex: Sendable {
     /// 読み直した結果に合わせる。改名されただけの案件は、メモを読み直すまで前の中身で探す
     public mutating func follow(_ ledger: Ledger, renames: [FolderRename]) {
         entries = ledger.budgets.flatMap { budget in
-            budget.cases.map { item in
-                Entry(
-                    card: Board.Card(item: item, budgetPath: budget.path), budgetName: budget.name,
-                    period: budget.period, texts: Self.texts(of: item, in: budget))
-            }
+            budget.cards.map { Entry(card: $0, texts: Self.texts(of: $0)) }
         }
         .sorted { Self.isOrderedBefore($0.card, $1.card) }
         let paths = Set(entries.map(\.card.id))
@@ -148,25 +139,25 @@ public struct CaseSearchIndex: Sendable {
                 else { return nil }
                 if !found.contains(line.text) { found.append(line.text) }
             }
-            return FoundCase(
-                card: entry.card, budgetName: entry.budgetName, period: entry.period, memoLines: found)
+            return FoundCase(card: entry.card, memoLines: found)
         }
     }
 
-    private static func texts(of item: Case, in budget: Budget) -> [String] {
-        var texts = [item.name.title, item.stage.name, budget.name]
-        texts += [item.flow, budget.period].compactMap(\.self)
+    private static func texts(of card: LocatedCase) -> [String] {
+        let item = card.item
+        var texts = [item.name.title, item.stage.name, card.budgetName]
+        texts += [item.flow, card.period].compactMap(\.self)
         texts += item.name.labels.map { "#\($0)" }
         // 決めきれなかった区間は、どの項目にも入っていないことがある
         if !item.issues.isEmpty, let name = item.path.name { texts.append(name) }
         return texts.map(SearchText.folded)
     }
 
-    private static func isOrderedBefore(_ lhs: Board.Card, _ rhs: Board.Card) -> Bool {
+    private static func isOrderedBefore(_ lhs: LocatedCase, _ rhs: LocatedCase) -> Bool {
         if let left = lhs.item.name.date, let right = rhs.item.name.date, left != right {
             return left > right
         }
-        return Board.isOrderedBefore(lhs, rhs)
+        return LocatedCase.isOrderedBefore(lhs, rhs)
     }
 }
 

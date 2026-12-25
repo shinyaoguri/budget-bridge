@@ -79,7 +79,7 @@ extension Amount {
     }
 }
 
-extension Board.Subtotal {
+extension CaseTotal {
     var display: String { (isApproximate ? "約" : "") + yen.yenText }
 
     /// 足していない案件があることの断り。黙って除くと、合計が正しいように見える
@@ -154,22 +154,18 @@ extension UnderwayCase {
         return days == 0 ? "今日" : days > 0 ? "\(days) 日" : "\(-days) 日後"
     }
 
-    var place: String { placeText(period: period, budgetName: budgetName) }
-
     /// 今の段階と、次に進む段階。分かれるなら、どれも書く
     var stageText: String {
         "\(card.item.stage.name) → \(next.map(\.name).joined(separator: " / "))"
     }
 }
 
-/// まとまりと予算
-private func placeText(period: String?, budgetName: String) -> String {
-    [period, budgetName].compactMap(\.self).joined(separator: "・")
+extension LocatedCase {
+    /// まとまりと予算
+    var place: String { [period, budgetName].compactMap(\.self).joined(separator: "・") }
 }
 
 extension FoundCase {
-    var place: String { placeText(period: period, budgetName: budgetName) }
-
     /// 流れがあれば、段階の前に書く
     var stageText: String {
         [card.item.flow, card.item.stage.name].compactMap(\.self).joined(separator: "・")

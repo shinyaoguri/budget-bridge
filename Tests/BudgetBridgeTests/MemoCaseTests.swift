@@ -258,7 +258,7 @@ import Testing
         await store.readMemo()
         try edit(store, body: "自分の文")
         await store.move(
-            Self.bulb, to: Board.Column.ID(try #require(Stage(folderName: "20_発注済"))))
+            Self.bulb, to: StageName(try #require(Stage(folderName: "20_発注済"))))
         try await wait { store.edit?.card.item.stage.name == "発注済" }
         await store.readMemo()
         #expect(store.edit?.memo.edit?.conflict == nil)

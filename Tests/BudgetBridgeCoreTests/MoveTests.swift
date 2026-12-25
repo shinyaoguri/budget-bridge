@@ -38,8 +38,8 @@ import Testing
     private static let bulb = FolderPath(["科研費A_10万円", "10_検討中", "電球_500円"])
     private static let hotel = FolderPath(["科研費A_10万円", "出張", "20_申請済", "宿_900円"])
 
-    private func column(_ folderName: String) throws -> Board.Column.ID {
-        Board.Column.ID(try #require(Stage(folderName: folderName)))
+    private func column(_ folderName: String) throws -> StageName {
+        StageName(try #require(Stage(folderName: folderName)))
     }
 
     @Test("同じ予算の同じ流れにある段階へ、名前を変えずに移す")

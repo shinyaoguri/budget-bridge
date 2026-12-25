@@ -53,7 +53,7 @@ import Testing
     @Test("使っている間に新しい番号に変わったら、残額を消し、取り消しでも変えない。戻れば、また使える")
     func newer() async throws {
         let store = try await store()
-        await store.move(Self.item, to: Board.Column.ID(name: "発注済"))
+        await store.move(Self.item, to: StageName(name: "発注済"))
         try await wait { store.ledger?.budgets.first?.cases.first?.stage.name == "発注済" }
         try write("形式: 2\n")
         await store.refresh()
@@ -93,7 +93,7 @@ import Testing
         try write("形式: いち\n")
         let store = try await store()
         #expect(try notes(store) == [Self.unknownFormat, Self.unknownFormat, "説明"])
-        await store.move(Self.item, to: Board.Column.ID(name: "発注済"))
+        await store.move(Self.item, to: StageName(name: "発注済"))
         #expect(store.problem == LedgerFormat.unreadable.message)
         #expect(exists("科研費A_10万円/10_検討中/電球_500円"))
         #expect(!undoManager.canUndo)

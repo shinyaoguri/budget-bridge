@@ -157,7 +157,7 @@ import Testing
 }
 
 @Suite struct CaseEditTests {
-    private func card(_ name: String, stage: String = "20_発注済") throws -> Board.Card {
+    private func card(_ name: String, stage: String = "20_発注済") throws -> LocatedCase {
         let root = FolderNode.folder("科研費A_10万円", [.folder(stage, [.folder(name)]), .folder("89_完了")])
         return try #require(Ledger.read(root: root).cards.first)
     }

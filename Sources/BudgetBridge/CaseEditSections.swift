@@ -44,7 +44,7 @@ struct CaseEditSections: View {
 
     private var warnings: [String] { card.item.issues.map(\.message) }
 
-    private var card: Board.Card { edit.card }
+    private var card: LocatedCase { edit.card }
     private var draft: CaseDraft { edit.draft }
     private var draftBinding: Binding<CaseDraft> {
         Binding(

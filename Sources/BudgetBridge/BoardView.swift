@@ -8,9 +8,9 @@ struct BoardView: View {
     let board: Board
     @Binding var selectedCase: FolderPath?
     /// この列に新しい案件を作る
-    let create: (Board.Column.ID) -> Void
+    let create: (StageName) -> Void
     /// 書類を入れた新しい案件を、この列に作る
-    let importDocuments: ([URL], Board.Column.ID) -> Void
+    let importDocuments: ([URL], StageName) -> Void
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -115,7 +115,7 @@ private struct FoldedColumn: View {
 
 /// 列の案件の合計と、足していない件数
 private struct SubtotalView: View {
-    let subtotal: Board.Subtotal
+    let subtotal: CaseTotal
 
     var body: some View {
         // 隣の列とカードの上端が揃うように、断りを次の行へ送らない
@@ -179,7 +179,7 @@ private struct ColumnView: View {
         }
     }
 
-    private func cardButton(_ card: Board.Card) -> some View {
+    private func cardButton(_ card: LocatedCase) -> some View {
         Button {
             click(card)
         } label: {
@@ -204,7 +204,7 @@ private struct ColumnView: View {
 
 extension ColumnView {
     /// ⌘ で 1 件ずつ、⇧ で範囲を選ぶ。どちらも、開いている詳細には触れない
-    private func click(_ card: Board.Card) {
+    private func click(_ card: LocatedCase) {
         let modifiers = NSApp.currentEvent?.modifierFlags ?? []
         if modifiers.contains(.command) {
             store.selection.toggle(card.id, opened: shownCase)
@@ -216,17 +216,17 @@ extension ColumnView {
         }
     }
 
-    private func isSelected(_ card: Board.Card) -> Bool {
+    private func isSelected(_ card: LocatedCase) -> Bool {
         store.selection.isEmpty ? selectedCase == card.id : store.selection.items.contains(card.id)
     }
 
     /// 選んだものをドラッグしたら、選んだもの全部を運ぶ
-    private func dragged(with card: Board.Card) -> [FolderPath] {
+    private func dragged(with card: LocatedCase) -> [FolderPath] {
         guard store.selection.items.contains(card.id) else { return [card.id] }
         return (store.ledger?.cards ?? []).map(\.id).filter { store.selection.items.contains($0) }
     }
 
-    @ViewBuilder private func menu(for card: Board.Card) -> some View {
+    @ViewBuilder private func menu(for card: LocatedCase) -> some View {
         let items = store.selection.items
         if items.count > 1, items.contains(card.id) {
             Section("選んだ \(items.count) 件") { MoveManyMenu(items: items) }
@@ -239,7 +239,7 @@ extension ColumnView {
 }
 
 private struct DragPreview: View {
-    let card: Board.Card
+    let card: LocatedCase
     let count: Int
 
     var body: some View {
@@ -254,7 +254,7 @@ private struct DragPreview: View {
 }
 
 private struct CardView: View {
-    let card: Board.Card
+    let card: LocatedCase
     let isSelected: Bool
 
     private var name: CaseName { card.item.name }

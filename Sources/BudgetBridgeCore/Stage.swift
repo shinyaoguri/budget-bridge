@@ -127,3 +127,11 @@ public struct Stage: Hashable, Sendable {
     /// 番号の直後にあれば、段階ではなく日付や数量とみなす文字
     private static let counters: Set<Character> = ["年", "月", "日", "円", "万", "個", "枚", "回", "本", "件", "%"]
 }
+
+/// 段階の名前。番号・枝・残額に入れない印が違っても、名前が同じなら同じ段階とみなすときに使う
+public struct StageName: Hashable, Sendable {
+    public let name: String
+
+    public init(name: String) { self.name = name }
+    public init(_ stage: Stage) { self.init(name: stage.name) }
+}

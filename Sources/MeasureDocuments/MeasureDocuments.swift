@@ -31,7 +31,7 @@ enum MeasureDocuments {
     }
 
     static func measure(
-        _ cards: [Board.Card], in urls: [FolderPath: URL], usesModel: Bool = TitleSuggester.isAvailable,
+        _ cards: [LocatedCase], in urls: [FolderPath: URL], usesModel: Bool = TitleSuggester.isAvailable,
         progress: @Sendable (_ done: Int, _ total: Int) -> Void = { _, _ in }
     ) async -> (documents: [Measured], cases: [MeasuredCase]) {
         let documents = cards.enumerated().flatMap { index, card in

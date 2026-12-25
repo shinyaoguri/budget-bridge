@@ -212,7 +212,7 @@ import Testing
         #expect(bulb.elapsedText(on: try Self.today(2026, 5)) == "30 日")
         #expect(bulb.elapsedText(on: try Self.today(2026, 4)) == "今日")
         #expect(bulb.elapsedText(on: try Self.today(2026, 3)) == "31 日後")
-        #expect(bulb.place == "2026年度・科研費A")
+        #expect(bulb.card.place == "2026年度・科研費A")
         #expect(bulb.stageText == "発注済 → 完了")
         let desk = try #require(underway.first { $0.name.title == "机" })
         #expect(desk.elapsedText(on: try Self.today(2026, 5)) == "日付なし")

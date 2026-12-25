@@ -33,14 +33,14 @@ extension Ledger {
     /// - Parameter budgetPath: `nil` なら、今と同じ予算
     /// - Returns: すでにそこにあれば `nil`
     public func move(
-        _ item: FolderPath, to column: Board.Column.ID, inBudget budgetPath: FolderPath? = nil
+        _ item: FolderPath, to column: StageName, inBudget budgetPath: FolderPath? = nil
     ) throws(MoveProblem) -> Move? {
         guard let source = budgets.first(where: { $0.cases.contains { $0.path == item } }),
             let found = source.cases.first(where: { $0.path == item }),
             let budget = budgets.first(where: { $0.path == budgetPath ?? source.path })
         else { throw .notFound }
 
-        let sameName = budget.stages.filter { Board.Column.ID($0.stage) == column }
+        let sameName = budget.stages.filter { StageName($0.stage) == column }
         // 同じ列に合わせられた段階が 2 つあっても、もうその中にあるなら動かさない
         if sameName.contains(where: { $0.path == item.parent }) { return nil }
 

@@ -98,7 +98,7 @@ import Testing
     func forgetsUndo() async throws {
         let store = try await store()
         await store.move(
-            FolderPath(Self.b.components + ["10_検討中", "机_800円"]), to: Board.Column.ID(name: "発注済"))
+            FolderPath(Self.b.components + ["10_検討中", "机_800円"]), to: StageName(name: "発注済"))
         #expect(undoManager.canUndo)
         #expect(await store.delete(try budget(Self.a, in: store)))
         #expect(!undoManager.canUndo && !undoManager.canRedo)
@@ -108,7 +108,7 @@ import Testing
     func refused() async throws {
         let store = try await store { _ in throw POSIXError(.EPERM) }
         store.budgetSelection = .budget(Self.a)
-        await store.move(Self.item, to: Board.Column.ID(name: "発注済"))
+        await store.move(Self.item, to: StageName(name: "発注済"))
         let before = try contents(of: root)
         #expect(await store.delete(try budget(Self.a, in: store)) == false)
         #expect(store.problem == "変更する権限が無いので、予算を削除しませんでした")

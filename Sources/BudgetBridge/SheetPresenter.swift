@@ -55,7 +55,7 @@ enum OpenSheet: Identifiable {
     var canEditSelectedBudget: Bool { canOpen && store.selectedBudget != nil }
 
     /// - Parameter budget: `nil` なら、左で選んでいる予算
-    func createCase(in budget: FolderPath? = nil, column: Board.Column.ID? = nil) {
+    func createCase(in budget: FolderPath? = nil, column: StageName? = nil) {
         guard canCreateCase, let ledger = store.ledger else { return }
         sheet = .newCase(
             CaseEntry(
@@ -65,7 +65,7 @@ enum OpenSheet: Identifiable {
     /// 書類を見ながら新しい案件を作る画面を開く。ほかの入力の途中なら、何もしない
     ///
     /// - Parameter budget: `nil` なら、左で選んでいる予算
-    func importDocuments(_ urls: [URL], to budget: FolderPath? = nil, column: Board.Column.ID? = nil) {
+    func importDocuments(_ urls: [URL], to budget: FolderPath? = nil, column: StageName? = nil) {
         guard canOpen, let ledger = store.ledger, !urls.isEmpty else { return }
         // Finder から落とした後、そのまま打てるようにする
         NSApp?.activate()
