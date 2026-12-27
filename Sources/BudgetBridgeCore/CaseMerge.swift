@@ -27,7 +27,7 @@ public struct CaseMerge: Identifiable, Sendable {
 
     /// まとめる先に選べる案件。同じ予算のものを先に、それぞれ日付の新しい順に並べる
     public var candidates: [FoundCase] {
-        let found = index.results(for: CaseQuery(query)).filter { $0.id != source.id }
+        let found = (CaseQuery(query).map(index.results) ?? index.all).filter { $0.id != source.id }
         return found.filter { $0.card.budgetPath == source.budgetPath }
             + found.filter { $0.card.budgetPath != source.budgetPath }
     }
@@ -37,7 +37,7 @@ public struct CaseMerge: Identifiable, Sendable {
         guard !isSourceMissing else { throw .sourceMissing }
         guard let target, target != source.id,
             // 選んだ後に打ち変えて一覧から外れても、選んだままにする
-            let found = index.results(for: nil).first(where: { $0.id == target })
+            let found = index.all.first(where: { $0.id == target })
         else { throw .noTarget }
         return found.card
     }
