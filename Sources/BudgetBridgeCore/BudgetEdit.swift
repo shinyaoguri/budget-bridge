@@ -35,8 +35,7 @@ public struct BudgetEdit: Identifiable, Sendable {
         original = budget
         name = budget.name
         amount = budget.amount.map(NewBudget.text(of:)) ?? ""
-        var seen: Set<String?> = []
-        flows = budget.stages.map(\.flow).filter { seen.insert($0).inserted }.map { flow in
+        flows = budget.flows.map { flow in
             let stages = budget.stages(inFlow: flow)
             return Flow(
                 name: flow, path: stages.first?.path.parent ?? budget.path, stages: stages.map(NewStage.init))
@@ -48,10 +47,12 @@ public struct BudgetEdit: Identifiable, Sendable {
     /// ここで分かるのは、読み取ったものだけ。ほかのファイルがあるかは、消す直前に確かめる。
     public func canRemove(_ stage: NewStage, in ledger: Ledger) -> Bool {
         guard let path = stage.folder?.path else { return true }
-        let known =
-            ledger.budgets.flatMap(\.cases).map(\.path) + ledger.reviews.map(\.path) + ledger.excluded
-            + ledger.unread
-        return !known.contains { $0.isInside(path) }
+        // 段階の中の案件は、必ずその予算のもの
+        let holdsCase = ledger.budgets.contains { budget in
+            path.isInside(budget.path) && budget.cases.contains { $0.path.isInside(path) }
+        }
+        return !holdsCase && !ledger.reviews.contains { $0.path.isInside(path) }
+            && !(ledger.excluded + ledger.unread).contains { $0.isInside(path) }
     }
 
     /// 変えるフォルダ

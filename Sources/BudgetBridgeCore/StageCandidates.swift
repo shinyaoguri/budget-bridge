@@ -19,8 +19,7 @@ public struct StageCandidates: Hashable, Sendable {
         all = NewBudget.standardStages.map { Candidate(name: $0.name, deducts: $0.deducts) }
         let budgets = Array(ledger.budgets.reversed())
         for budget in budgets.filter({ $0.path == model }) + budgets.filter({ $0.path != model }) {
-            var seen: Set<String?> = []
-            for flow in budget.stages.map(\.flow) where seen.insert(flow).inserted {
+            for flow in budget.flows {
                 merge(StageOrder(budget.stages.filter { $0.flow == flow }.map(\.stage)))
             }
         }

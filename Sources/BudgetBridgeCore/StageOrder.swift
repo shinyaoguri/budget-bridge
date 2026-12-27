@@ -59,18 +59,27 @@ public struct StageOrder: Sendable {
 }
 
 extension Budget {
+    /// 段階のある流れ。フォルダの並びの順で、どの画面でもこの順に出す
+    public var flows: [String?] {
+        var seen: Set<String?> = []
+        return stages.map(\.flow).filter { seen.insert($0).inserted }
+    }
+
     /// 1 つの流れの段階。`StageOrder` の順
-    public func stages(inFlow flow: String?) -> [StageFolder] {
+    public func stages(inFlow flow: String?) -> [StageFolder] { ordered(inFlow: flow).folders }
+
+    private func ordered(inFlow flow: String?) -> (folders: [StageFolder], order: StageOrder) {
         let own = stages.filter { $0.flow == flow }
+        let order = StageOrder(own.map(\.stage))
         // 書き方だけが違うフォルダは、同じ段階として読まれる
         let folders = Dictionary(grouping: own, by: \.stage)
-        return StageOrder(own.map(\.stage)).stages.flatMap { folders[$0] ?? [] }
+        return (order.stages.flatMap { folders[$0] ?? [] }, order)
     }
 
     /// 案件が次に進む段階
     public func stages(after item: Case) -> [StageFolder] {
-        let own = stages(inFlow: item.flow)
-        let next = StageOrder(own.map(\.stage)).next(after: item.stage)
-        return own.filter { next.contains($0.stage) }
+        let (folders, order) = ordered(inFlow: item.flow)
+        let next = order.next(after: item.stage)
+        return folders.filter { next.contains($0.stage) }
     }
 }

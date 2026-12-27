@@ -76,11 +76,9 @@ struct NewBudgetView: View {
             } header: {
                 StageListHeader(title: "段階")
             } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    if new.stages.contains(where: { $0.branch != nil }) {
-                        Text("枝の違う段階は、どれか 1 つの枝だけを通ります。次の「―」の段階で合流します")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
+                if new.stages.contains(where: { $0.branch != nil }) {
+                    Text("枝の違う段階は、どれか 1 つの枝だけを通ります。次の「―」の段階で合流します")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
         }

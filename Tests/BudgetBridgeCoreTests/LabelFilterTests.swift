@@ -47,13 +47,14 @@ import Testing
     }
 
     @Test("選べるのは、加えても案件が残るラベルだけ。選んであるものは、0 件でも外せるように残す")
-    func choices() {
+    func choices() throws {
+        let budget = try #require(budgets.first)
         func choices(_ filter: LabelFilter) -> [String: Int] {
-            Dictionary(uniqueKeysWithValues: filter.choices(in: budgets).map { ($0.label, $0.count) })
+            Dictionary(uniqueKeysWithValues: filter.choices(in: budget).map { ($0.label, $0.count) })
         }
         #expect(choices(filter()) == ["カード": 2, "展示": 1, "展示会": 1])
         #expect(choices(filter("カード")) == ["カード": 2, "展示": 1])
         #expect(choices(filter("無い")) == ["無い": 0])
-        #expect(filter().choices(in: []).isEmpty)
+        #expect(filter().choices(in: Budget(path: budget.path, name: "空", amount: nil)).isEmpty)
     }
 }

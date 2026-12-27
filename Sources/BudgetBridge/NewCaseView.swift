@@ -179,8 +179,7 @@ struct NewCaseView: View {
     /// 選んだ予算の段階。流れごとに、段階の順
     private var stages: [StageFolder] {
         guard let budget = ledger.budgets.first(where: { $0.path == new.budget }) else { return [] }
-        return Set(budget.stages.map(\.flow)).sorted { ($0 ?? "") < ($1 ?? "") }
-            .flatMap { budget.stages(inFlow: $0) }
+        return budget.flows.flatMap { budget.stages(inFlow: $0) }
     }
 
     private var budget: Binding<FolderPath?> {
