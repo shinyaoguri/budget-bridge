@@ -126,10 +126,12 @@ public struct CaseSearchIndex: Sendable {
     public var unreadMemos: [FolderPath] { entries.map(\.card.id).filter(failed.contains) }
 
     /// 日付の新しい順。日付の無いものは後ろ
-    public func results(for query: CaseQuery) -> [FoundCase] {
+    ///
+    /// - Parameter query: `nil` なら、すべての案件
+    public func results(for query: CaseQuery?) -> [FoundCase] {
         entries.compactMap { entry in
             var found: [String] = []
-            for term in query.terms {
+            for term in query?.terms ?? [] {
                 if entry.texts.contains(where: { $0.contains(term.text) })
                     || term.matches(entry.card.item.name)
                 {

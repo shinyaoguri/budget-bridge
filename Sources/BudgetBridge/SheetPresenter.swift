@@ -6,6 +6,7 @@ import SwiftUI
 enum OpenSheet: Identifiable {
     case newCase(CaseEntry)
     case newBudget(NewBudget)
+    case mergeCase(CaseMerge)
     case folderEdit(FolderEdit)
     case problemReport(ProblemReport)
 
@@ -13,6 +14,7 @@ enum OpenSheet: Identifiable {
         switch self {
         case .newCase(let entry): entry.id
         case .newBudget(let new): new.id
+        case .mergeCase(let merge): merge.id
         case .folderEdit(let edit): edit.id
         case .problemReport(let report): report.id
         }
@@ -73,6 +75,12 @@ enum OpenSheet: Identifiable {
             CaseEntry(
                 new: NewCase(in: ledger, budget: budget ?? store.budgetSelection?.budget, column: column),
                 documents: DocumentImport(urls)))
+    }
+
+    /// 案件をまとめる先を選ぶ画面を開く
+    func merge(_ card: LocatedCase) {
+        guard canOpen, let ledger = store.ledger else { return }
+        sheet = .mergeCase(CaseMerge(card, in: ledger))
     }
 
     func createBudget() {

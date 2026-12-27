@@ -301,7 +301,8 @@ extension FolderChange.Operation {
         case .exclude: "対象外にしませんでした"
         case .include: "対象に戻しませんでした"
         case .addDocument: "書類を足しませんでした"
-        case .discardDocument: "取り消しませんでした"
+        case .discardDocument, .separate: "取り消しませんでした"
+        case .merge: "まとめませんでした"
         case .editBudget: "予算を変えませんでした"
         case .renamePeriod: "まとまりの名前を変えませんでした"
         case .deleteBudget: "予算を削除しませんでした"
@@ -311,7 +312,7 @@ extension FolderChange.Operation {
     /// 何を変える操作か。できなかった理由の言い方は、これで決まる
     fileprivate enum Target {
         case movedCase, caseFolder, exclusionMark, newBudget, budgetFolders, deletedBudget
-        case newDocument, addedDocument
+        case newDocument, addedDocument, mergedCases
     }
 
     fileprivate var target: Target {
@@ -324,6 +325,7 @@ extension FolderChange.Operation {
         case .deleteBudget: .deletedBudget
         case .addDocument: .newDocument
         case .discardDocument: .addedDocument
+        case .merge, .separate: .mergedCases
         }
     }
 }
@@ -334,6 +336,7 @@ extension FolderChange.Operation.Target {
         case .movedCase: "移動先に同じ名前の案件がある"
         case .caseFolder, .deletedBudget, .newDocument, .addedDocument: "同じ段階に同じ名前の案件がある"
         case .exclusionMark: "名前を変えた先に同じ名前のものがある"
+        case .mergedCases: "同じ名前のものがすでにある"
         case .newBudget, .budgetFolders: "同じ名前のフォルダがある"
         }
     }
@@ -347,6 +350,7 @@ extension FolderChange.Operation.Target {
         case .budgetFolders: "変えるフォルダ"
         case .deletedBudget: "予算のフォルダ"
         case .addedDocument: "足した書類"
+        case .mergedCases: "案件か、その中のもの"
         }
     }
 
@@ -356,6 +360,7 @@ extension FolderChange.Operation.Target {
         case .movedCase: "移動先の段階のフォルダ"
         case .caseFolder, .deletedBudget, .newDocument, .addedDocument: "段階のフォルダ"
         case .newBudget: "作る場所のフォルダ"
+        case .mergedCases: "案件か段階のフォルダ"
         case .exclusionMark, .budgetFolders: nil
         }
     }
@@ -366,6 +371,7 @@ extension FolderChange.Operation.Target {
             "案件のフォルダの中が、作ったときと違う"
         case .newBudget: "作ったフォルダの中が、作ったときと違う"
         case .budgetFolders: "消そうとした段階の中にファイルなどがある"
+        case .mergedCases: "案件の中が、ほかで変わった"
         }
     }
 }
@@ -394,7 +400,11 @@ extension FolderWriteError {
             name == existing
                 ? "「\(Self.shown(name))」は、すでに入っているので、足しませんでした"
                 : "「\(Self.shown(name))」と同じ中身の書類が「\(Self.shown(existing))」としてすでに入っているので、足しませんでした"
+        case .memoChanged where target == .mergedCases:
+            "「\(Memo.fileName)」がほかで書き換えられたので、\(kept)"
         case .memoChanged: "予算の「\(Memo.fileName)」がほかで書き換えられたので、\(kept)。閉じて、開き直してください"
+        case .leftHalfway where target == .mergedCases:
+            "途中でできなくなり、元に戻せませんでした。2 つの案件の中を確かめてください"
         case .leftHalfway: "途中でできなくなり、変えた分を元に戻せませんでした。フォルダの名前を確かめてください"
         case .other(let reason, _): "\(kept): \(reason)"
         }
@@ -510,6 +520,40 @@ extension BudgetProblem: InputProblem {
         case .unwritableDates:
             "このままでは、入力したとおりの日付として読まれません。予算のフォルダの「\(Memo.fileName)」を直接直してください"
         }
+    }
+}
+
+extension CaseMergeProblem: InputProblem {
+    var isUnfilled: Bool { self == .noTarget }
+
+    var message: String {
+        switch self {
+        case .noTarget: "まとめる先の案件を選んでください"
+        case .sourceMissing: "まとめる案件が見つかりません。ほかで動かされたか、改名されたかもしれません"
+        }
+    }
+}
+
+extension CaseName.MergedField {
+    var title: String {
+        switch self {
+        case .date: "日付"
+        case .foreignAmount: "外貨"
+        case .amount: "金額"
+        case .labels: "ラベル"
+        }
+    }
+
+    /// 案件の、この項目の値
+    func text(of name: CaseName) -> String {
+        let text: String? =
+            switch self {
+            case .date: name.date?.text
+            case .foreignAmount: name.foreignAmount?.text
+            case .amount: name.amount?.display
+            case .labels: name.labels.isEmpty ? nil : name.labels.map { "#\($0)" }.joined(separator: " ")
+            }
+        return text ?? "なし"
     }
 }
 

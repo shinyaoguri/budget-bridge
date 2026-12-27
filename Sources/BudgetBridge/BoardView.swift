@@ -233,6 +233,7 @@ extension ColumnView {
         } else {
             MoveMenu(card: card)
             Divider()
+            MergeCaseButton(card: card)
             Button("管理の対象にしない") { Task { await store.setExcluded(true, card.id) } }
         }
     }

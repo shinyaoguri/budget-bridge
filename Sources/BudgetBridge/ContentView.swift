@@ -204,6 +204,7 @@ struct ContentView: View {
                 if selection?.budget != budget { store.budgetSelection = .budget(budget) }
             }
         case .newBudget(let new): NewBudgetView(new: new) { store.budgetSelection = .budget($0) }
+        case .mergeCase(let merge): MergeCaseView(merge: merge)
         case .folderEdit(.budget(let edit)): EditBudgetView(edit: edit)
         case .folderEdit(.period(let period)): RenamePeriodView(period: period)
         case .problemReport(let report): ProblemReportView(report: report)
