@@ -25,6 +25,9 @@ const TIME_LIMIT_MS = 4 * 60 * 1000;
 /** メールが無いときに、予算が増えていないかを見る間隔 */
 const SYNC_INTERVAL_MS = 15 * 60 * 1000;
 
+/** `userLabels` が覚えておくもの。Apps Script は実行のたびに読み込み直すので、次の回には残らない */
+let knownLabels = null;
+
 /** 何も変えずに、次の実行で行うことをログに出す */
 function preview() {
   const targets = findTargetsWithLog();
@@ -137,7 +140,7 @@ function sendToReview(thread, problem) {
 /** 予算のラベルが付いていて、要確認ではないスレッド */
 function queuedThreads() {
   const threads = new Map();
-  for (const label of GmailApp.getUserLabels().filter(isBudgetLabel)) {
+  for (const label of userLabels().filter(isBudgetLabel)) {
     for (const thread of label.getThreads(0, 100)) threads.set(thread.getId(), thread);
   }
   return [...threads.values()].filter(
@@ -338,12 +341,20 @@ function labelNamed(name) {
   if (label) return label;
   const end = name.lastIndexOf('/');
   if (end > 0) labelNamed(name.slice(0, end));
-  return GmailApp.createLabel(name);
+  const created = GmailApp.createLabel(name);
+  userLabels().push(created);
+  return created;
+}
+
+/** すべてのラベル。予算の数だけ取り直さないよう、1 回の実行で 1 度だけ取る */
+function userLabels() {
+  if (!knownLabels) knownLabels = GmailApp.getUserLabels();
+  return knownLabels;
 }
 
 /** 全角と半角、大文字と小文字だけが違うラベルは、同じものとみなす */
 function existingLabel(name) {
-  return GmailApp.getUserLabels().find((label) => labelKey(label.getName()) === labelKey(name)) || null;
+  return userLabels().find((label) => labelKey(label.getName()) === labelKey(name)) || null;
 }
 
 function labelKey(name) {
