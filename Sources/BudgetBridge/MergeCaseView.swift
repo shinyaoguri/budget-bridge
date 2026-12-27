@@ -146,3 +146,28 @@ private struct MergeComparison: View {
         }
     }
 }
+
+/// 案件を別の案件に重ねて落としたときの確認
+struct OverlapAlert: ViewModifier {
+    @Environment(LedgerStore.self) private var store
+    @Environment(SheetPresenter.self) private var sheets
+
+    func body(content: Content) -> some View {
+        content.alert(
+            sheets.overlap?.title ?? "",
+            isPresented: Binding(get: { sheets.overlap != nil }, set: { if !$0 { sheets.closeOverlap() } }),
+            presenting: sheets.overlap
+        ) { overlap in
+            Button("まとめる") { Task { await store.merge(overlap) } }
+            // 列へ移すつもりで、カードの上に落としたときのため
+            if let stage = overlap.otherStage {
+                Button("「\(stage.name)」へ移すだけ") {
+                    Task { await store.move(overlap.source.id, to: stage) }
+                }
+            }
+            Button("キャンセル", role: .cancel) {}
+        } message: { overlap in
+            Text(overlap.message)
+        }
+    }
+}

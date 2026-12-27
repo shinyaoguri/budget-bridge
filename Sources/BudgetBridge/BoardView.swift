@@ -11,6 +11,8 @@ struct BoardView: View {
     let create: (StageName) -> Void
     /// 書類を入れた新しい案件を、この列に作る
     let importDocuments: ([URL], StageName) -> Void
+    /// 案件を、別の案件のカードに重ねて落とした。扱わなければ `false` を返し、その列へ移す
+    let dropOnCard: ([FolderPath], LocatedCase) -> Bool
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -27,6 +29,7 @@ struct BoardView: View {
                         ColumnView(
                             column: column, selectedCase: $selectedCase, shownCase: shownCase,
                             move: { move($0, to: column) },
+                            dropOnCard: dropOnCard,
                             create: { create(column.id) },
                             fold: { fold(column) }
                         )
@@ -148,6 +151,7 @@ private struct ColumnView: View {
     let shownCase: FolderPath?
     /// 案件をこの列へ移す
     let move: ([FolderPath]) -> Void
+    let dropOnCard: ([FolderPath], LocatedCase) -> Bool
     let create: () -> Void
     let fold: () -> Void
 
@@ -203,7 +207,10 @@ private struct ColumnView: View {
             DragPreview(card: card, count: isPicked(card) ? store.selection.items.count : 1)
         }
         .contextMenu { menu(for: card) }
-        .dropTarget(cornerRadius: Look.cardRadius, isInside: true, move: move) { documents in
+        // いくつか選んで運ぶときは、列へ移すことになる
+        .dropTarget(cornerRadius: Look.cardRadius, isInside: store.selection.items.count > 1) { items in
+            if !dropOnCard(items, card) { move(items) }
+        } importDocuments: { documents in
             // Finder から落とした後、そのまま内容を直せるようにする
             NSApp.activate()
             Task { await store.addDocuments(documents, to: card.id) }

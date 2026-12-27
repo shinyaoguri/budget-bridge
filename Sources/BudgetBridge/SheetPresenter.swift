@@ -40,6 +40,8 @@ enum OpenSheet: Identifiable {
     private(set) var filePicker: FilePicker?
     /// ゴミ箱へ移すかを確かめている予算。閉じるときは `nil` にする
     private(set) var budgetToDelete: Budget?
+    /// 別の案件に重ねて落とした案件。まとめるかを確かめている。閉じるときは `nil` にする
+    private(set) var overlap: CaseOverlap?
     @ObservationIgnored private let currentStore: () -> LedgerStore
     private var store: LedgerStore { currentStore() }
 
@@ -48,7 +50,8 @@ enum OpenSheet: Identifiable {
 
     /// ほかに何も開いていないか。入力を捨てるかを確かめている間も、開いているとみなす
     var canOpen: Bool {
-        sheet == nil && filePicker == nil && budgetToDelete == nil && store.heldSelection == nil
+        sheet == nil && filePicker == nil && budgetToDelete == nil && overlap == nil
+            && store.heldSelection == nil
     }
 
     var canCreateCase: Bool { canOpen && store.ledger?.budgets.isEmpty == false }
@@ -108,6 +111,20 @@ enum OpenSheet: Identifiable {
     }
 
     func closeDeletion() { budgetToDelete = nil }
+
+    /// 案件を別の案件に重ねて落とした。1 件だけなら、まとめるかを確かめる
+    ///
+    /// - Returns: 扱ったか。いくつかをまとめて落としたときは、列へ移すつもりとみなして扱わない
+    func drop(_ items: [FolderPath], on target: LocatedCase) -> Bool {
+        guard items.count == 1, let item = items.first else { return false }
+        // 少し動かして離しただけのときと、見つからないときは、何もしない
+        guard canOpen, item != target.id, let source = store.ledger?.cards.first(where: { $0.id == item })
+        else { return true }
+        overlap = CaseOverlap(source: source, target: target)
+        return true
+    }
+
+    func closeOverlap() { overlap = nil }
 
     func reportProblem() {
         guard canOpen else { return }

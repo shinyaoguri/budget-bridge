@@ -523,6 +523,52 @@ extension BudgetProblem: InputProblem {
     }
 }
 
+/// 案件を、別の案件に重ねて落としたこと
+struct CaseOverlap: Equatable {
+    let source: LocatedCase
+    let target: LocatedCase
+
+    /// 重ねた先の段階。今と同じなら `nil`
+    var otherStage: StageName? {
+        let stage = StageName(target.item.stage)
+        return stage == StageName(source.item.stage) ? nil : stage
+    }
+
+    /// まとめると、違う金額が失われるか。金額の無い案件をまとめるだけなら、失うものは無い
+    var hasOtherAmount: Bool {
+        source.item.name.amount != nil && source.item.name.amount != target.item.name.amount
+    }
+
+    var title: String {
+        let question = "「\(source.shownTitle)」を「\(target.shownTitle)」にまとめますか？"
+        return hasOtherAmount ? "金額が違います。" + question : question
+    }
+
+    var message: String {
+        let (old, new) = (source.item.name, target.item.name)
+        var lines: [String] = []
+        if hasOtherAmount {
+            let amounts = [old, new].map(CaseName.MergedField.amount.text)
+            lines.append(
+                "まとめる案件: \(amounts[0])\nまとめる先: \(amounts[1])\nまとめる先の金額のまま変わりません。違っていれば、まとめた後に直してください。")
+        }
+        let differing = new.fieldsDiffering(from: old)
+        let lost = CaseName.MergedField.allCases.filter {
+            $0 != .amount && differing.contains($0) && $0.hasValue(in: old)
+        }
+        if !lost.isEmpty {
+            let values = lost.map { "\($0.title) \($0.text(of: old))" }.joined(separator: "、")
+            lines.append("まとめる案件の\(values)は引き継ぎません。")
+        }
+        lines.append("書類とメモを移し、元の案件をゴミ箱へ移します。⌘Z で戻せます。")
+        return lines.joined(separator: "\n\n")
+    }
+}
+
+extension LocatedCase {
+    fileprivate var shownTitle: String { item.name.title.isEmpty ? folderName : item.name.title }
+}
+
 extension CaseMergeProblem: InputProblem {
     var isUnfilled: Bool { self == .noTarget }
 
@@ -544,16 +590,18 @@ extension CaseName.MergedField {
         }
     }
 
+    fileprivate func hasValue(in name: CaseName) -> Bool { value(of: name) != nil }
+
     /// 案件の、この項目の値
-    func text(of name: CaseName) -> String {
-        let text: String? =
-            switch self {
-            case .date: name.date?.text
-            case .foreignAmount: name.foreignAmount?.text
-            case .amount: name.amount?.display
-            case .labels: name.labels.isEmpty ? nil : name.labels.map { "#\($0)" }.joined(separator: " ")
-            }
-        return text ?? "なし"
+    func text(of name: CaseName) -> String { value(of: name) ?? "なし" }
+
+    private func value(of name: CaseName) -> String? {
+        switch self {
+        case .date: name.date?.text
+        case .foreignAmount: name.foreignAmount?.text
+        case .amount: name.amount?.display
+        case .labels: name.labels.isEmpty ? nil : name.labels.map { "#\($0)" }.joined(separator: " ")
+        }
     }
 }
 

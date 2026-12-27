@@ -33,7 +33,7 @@ import Testing
     /// 開き方のすべて
     enum Opening: CaseIterable {
         case createCase, importDocuments, createBudget, edit, rename, report, chooseRoot, chooseDocuments
-        case addDocuments, delete, merge
+        case addDocuments, delete, merge, overlap
     }
 
     private func open(_ opening: Opening, _ sheets: SheetPresenter, _ store: LedgerStore) throws {
@@ -49,15 +49,34 @@ import Testing
         case .chooseDocuments: sheets.open(.documents)
         case .addDocuments: sheets.open(.addedDocuments)
         case .delete: sheets.confirmDeletion(of: budget)
+        case .overlap:
+            _ = sheets.drop([SheetPresenterTests.tool], on: try card(SheetPresenterTests.bulb, in: store))
         case .merge: sheets.merge(try #require(store.ledger?.cards.first))
         }
+    }
+
+    private func card(_ path: FolderPath, in store: LedgerStore) throws -> LocatedCase {
+        try #require(store.ledger?.cards.first { $0.id == path })
+    }
+
+    @Test("カードに重ねたのが 1 件なら確かめ、自分の上なら何もしない。いくつかなら、列へ移すことに任せる")
+    func dropOnCard() async throws {
+        let store = await store()
+        let sheets = presenter(store)
+        let bulb = try card(Self.bulb, in: store)
+        #expect(!sheets.drop([Self.tool, Self.bulb], on: bulb))
+        #expect(sheets.drop([Self.bulb], on: bulb))
+        #expect(sheets.overlap == nil)
+        #expect(sheets.drop([Self.tool], on: bulb))
+        #expect(sheets.overlap?.source.id == Self.tool)
+        #expect(sheets.overlap?.target.id == Self.bulb)
     }
 
     /// 開いているものを表す文。何も開いていなければ空
     private func state(_ sheets: SheetPresenter) -> [String] {
         [
             sheets.sheet.map { "\($0.id)" }, sheets.filePicker.map { "\($0)" },
-            sheets.budgetToDelete.map { "\($0.path)" },
+            sheets.budgetToDelete.map { "\($0.path)" }, sheets.overlap.map { "\($0.source.id)" },
         ].compactMap(\.self)
     }
 
@@ -79,6 +98,7 @@ import Testing
         sheets.sheet = nil
         if let picker = sheets.filePicker { sheets.close(picker) }
         sheets.closeDeletion()
+        sheets.closeOverlap()
         #expect(state(sheets).isEmpty)
         #expect(sheets.canOpen)
     }

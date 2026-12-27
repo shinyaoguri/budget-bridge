@@ -620,6 +620,14 @@ extension LedgerStore {
         ]
     }
 
+    /// 重ねて落とした案件をまとめる。シートが無いので、できなかった理由は帯に出す
+    func merge(_ overlap: CaseOverlap) async {
+        clearNotices()
+        do { tell(try await merge(overlap.source.id, into: overlap.target.id)) } catch {
+            problem = error.message
+        }
+    }
+
     /// 予算のフォルダを、段階ごと作る。まとまりのフォルダが無ければ、それも作る
     ///
     /// - Returns: 作った予算の位置

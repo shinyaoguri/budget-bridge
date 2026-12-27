@@ -127,7 +127,10 @@ struct ContentView: View {
                             board: Board(budget: budget, filter: store.labelFilter),
                             selectedCase: $store.selectedCase,
                             create: { sheets.createCase(in: budget.path, column: $0) },
-                            importDocuments: { sheets.importDocuments($0, to: budget.path, column: $1) })
+                            importDocuments: { sheets.importDocuments($0, to: budget.path, column: $1) },
+                            dropOnCard: sheets.drop
+                        )
+                        .modifier(OverlapAlert())
                     } else if ledger.budgets.isEmpty {
                         EmptyBoardView(hasUnread: !ledger.unread.isEmpty, createBudget: sheets.createBudget)
                     } else {

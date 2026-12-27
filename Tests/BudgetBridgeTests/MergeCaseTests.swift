@@ -127,6 +127,54 @@ import Testing
         #expect(!undoManager.canUndo)
     }
 
+    private func overlap(_ source: String, _ target: String, stage: String = "20_発注済") throws -> CaseOverlap {
+        let ledger = Ledger.read(
+            root: .folder(
+                "研究費",
+                [
+                    .folder(
+                        "科研費A_10万円",
+                        [
+                            .folder("10_(未整理)", [.folder(source)]), .folder(stage, [.folder(target)]),
+                            .folder("80_完了"),
+                        ])
+                ]))
+        let cards = ledger.cards
+        return CaseOverlap(
+            source: try #require(cards.first { $0.folderName == source }),
+            target: try #require(cards.first { $0.folderName == target }))
+    }
+
+    @Test("重ねたとき、失う金額があるときだけ、金額が違うと知らせる")
+    func overlapText() throws {
+        let other = try overlap("2026-12-20_領収書_300円_#展示", "電球_500円")
+        #expect(other.title == "金額が違います。「領収書」を「電球」にまとめますか？")
+        #expect(other.message.contains("まとめる案件: 300円\nまとめる先: 500円"))
+        #expect(other.message.contains("日付 2026-12-20、ラベル #展示は引き継ぎません"))
+        #expect(other.otherStage?.name == "発注済")
+
+        for (source, target) in [("領収書_500円", "電球_500円"), ("領収書", "電球_500円")] {
+            let same = try overlap(source, target)
+            #expect(same.title == "「領収書」を「電球」にまとめますか？")
+            #expect(!same.message.contains("引き継ぎません"))
+        }
+        #expect(try overlap("領収書_300円", "電球").hasOtherAmount)
+    }
+
+    @Test("重ねてまとめる。できなければ、理由を帯に出す")
+    func mergeOverlap() async throws {
+        let store = await store()
+        let cards = try #require(store.ledger?.cards)
+        let overlap = CaseOverlap(
+            source: try #require(cards.first { $0.id == Self.receipt }),
+            target: try #require(cards.first { $0.id == Self.bulb }))
+        await store.merge(overlap)
+        try await wait { shown(store) == [Self.bulb] }
+        #expect(store.problem == nil)
+        await store.merge(overlap)
+        #expect(store.problem == FolderWriteError.sourceMissing.message(for: .merge))
+    }
+
     @Test("読めないメモを別のファイルとして残したら、そのことを知らせる")
     func separateMemo() async throws {
         try Data([0x83, 0x81]).write(to: url(Self.receipt).appending(path: "メモ.txt"))

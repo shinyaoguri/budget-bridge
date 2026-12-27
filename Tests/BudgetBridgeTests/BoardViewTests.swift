@@ -51,7 +51,8 @@ import Testing
         }
 
         let view = BoardView(
-            board: board, selectedCase: .constant(nil), create: { _ in }, importDocuments: { _, _ in }
+            board: board, selectedCase: .constant(nil), create: { _ in }, importDocuments: { _, _ in },
+            dropOnCard: { _, _ in false }
         ).environment(store)
         let space = CGSize(width: 800, height: 600)
         #expect(NSHostingController(rootView: view).sizeThatFits(in: space).height == space.height)
