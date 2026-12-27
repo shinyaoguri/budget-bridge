@@ -73,4 +73,19 @@ import Testing
                 ["科研費A_10万円 > 20a_発注済", "科研費A_10万円 > 20b_見送り"], ["科研費A_10万円 > 出張 > 30_精算済"],
             ])
     }
+
+    @Test("流れは、フォルダの並びのまま 1 度ずつ出す。文字コードの順にすると、Finder や編集の画面と並びが変わる")
+    func flows() throws {
+        func flow(_ name: String) -> FolderNode { .folder(name, [.folder("10_検討中"), .folder("30_精算済")]) }
+        let ledger = Ledger.read(
+            root: .folder(
+                "研究費",
+                [
+                    .folder(
+                        "科研費A_10万円", [.folder("10_検討中"), .folder("20_発注済"), flow("出張 9月"), flow("出張 10月")])
+                ]))
+        let budget = try #require(ledger.budgets.first)
+        #expect(budget.flows == [nil, "出張 9月", "出張 10月"])
+        #expect(BudgetEdit(budget).flows.map(\.name) == budget.flows)
+    }
 }

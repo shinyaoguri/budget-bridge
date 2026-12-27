@@ -23,9 +23,9 @@ public struct LabelFilter: Hashable, Sendable {
     }
 
     /// 選べるラベル。加えると 1 件も残らないものは出さない。選んであるものは、外せるようにいつも出す
-    public func choices(in budgets: [Budget]) -> [Choice] {
+    public func choices(in budget: Budget) -> [Choice] {
         var counts = Dictionary(uniqueKeysWithValues: labels.map { ($0, 0) })
-        for item in budgets.flatMap(\.cases) where matches(item.name) {
+        for item in budget.cases where matches(item.name) {
             // 同じラベルが 2 回書かれていても、案件は 1 件
             for label in Set(item.name.labels) { counts[label, default: 0] += 1 }
         }

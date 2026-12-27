@@ -103,7 +103,7 @@ struct ContentView: View {
                     }
                     NoticeBar(ledger: ledger, scope: scope)
                     if !store.isSearching, let budget = store.selectedBudget {
-                        LabelFilterBar(filter: $store.labelFilter, budgets: [budget])
+                        LabelFilterBar(filter: $store.labelFilter, budget: budget)
                     }
                     if store.isSearching {
                         SearchResultsView(

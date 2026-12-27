@@ -97,6 +97,6 @@ import Testing
     @Test("絞り込み中は、全体の何件を出しているかを示す")
     func summary() async throws {
         let store = try await store()
-        #expect(store.labelFilter.summary(of: try #require(store.ledger).budgets) == "2 件中 1 件を表示")
+        #expect(store.labelFilter.summary(of: try #require(store.ledger?.budgets.first)) == "2 件中 1 件を表示")
     }
 }

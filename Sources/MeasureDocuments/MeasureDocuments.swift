@@ -36,7 +36,7 @@ enum MeasureDocuments {
     ) async -> (documents: [Measured], cases: [MeasuredCase]) {
         let documents = cards.enumerated().flatMap { index, card in
             let files = urls[card.id].flatMap { try? FolderScanner.files(in: $0) } ?? []
-            return files.filter { !$0.isFolder && $0.name.lowercased().hasSuffix(".pdf") }
+            return files.filter(\.isPDF)
                 .map { (item: index, name: card.item.name, file: $0) }
         }
         var results: [Measured] = []
