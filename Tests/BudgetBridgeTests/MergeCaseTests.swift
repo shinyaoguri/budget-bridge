@@ -11,8 +11,8 @@ import Testing
     private let root: URL
     private let bin: URL
     private let undoManager = UndoManager()
-    private static let receipt = FolderPath(["科研費A_10万円", "10_(未整理)", "領収書_300円"])
-    private static let bulb = FolderPath(["科研費A_10万円", "20_発注済", "電球_500円"])
+    nonisolated private static let receipt = FolderPath(["科研費A_10万円", "10_(未整理)", "領収書_300円"])
+    nonisolated private static let bulb = FolderPath(["科研費A_10万円", "20_発注済", "電球_500円"])
 
     init() throws {
         base = FileManager.default.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
