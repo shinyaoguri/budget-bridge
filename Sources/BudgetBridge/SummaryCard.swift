@@ -42,15 +42,13 @@ struct SummaryCard<Content: View>: View {
 struct YenFigure: View {
     let yen: Int
     var size: Font.TextStyle = .title3
-    /// 負なら赤にする
-    var warnsNegative = true
     var isApproximate = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
             Text((isApproximate ? "約" : "") + yen.formatted(.number.grouping(.automatic)))
                 .font(.system(size, design: .rounded).weight(.semibold)).monospacedDigit()
-                .foregroundStyle(warnsNegative && yen < 0 ? .red : .primary)
+                .foregroundStyle(yen < 0 ? .red : .primary)
             Text("円").font(.caption.weight(.medium)).foregroundStyle(.secondary)
         }
         .lineLimit(1)

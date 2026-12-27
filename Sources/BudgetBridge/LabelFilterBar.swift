@@ -7,7 +7,7 @@ struct LabelFilterMenu: View {
     let budget: Budget
 
     var body: some View {
-        let choices = filter.choices(in: [budget])
+        let choices = filter.choices(in: budget)
         Menu {
             ForEach(choices, id: \.label) { choice in
                 Toggle(
@@ -32,8 +32,7 @@ struct LabelFilterMenu: View {
 /// 絞っている条件。一部しか出ていないことを、絞っている間はいつも示す
 struct LabelFilterBar: View {
     @Binding var filter: LabelFilter
-    /// 今見ている範囲の予算
-    let budgets: [Budget]
+    let budget: Budget
 
     var body: some View {
         if !filter.isEmpty {
@@ -51,7 +50,7 @@ struct LabelFilterBar: View {
                     .help("「#\(label)」を条件から外す")
                     .accessibilityLabel("「#\(label)」を条件から外す")
                 }
-                Text(filter.summary(of: budgets)).foregroundStyle(.secondary).monospacedDigit()
+                Text(filter.summary(of: budget)).foregroundStyle(.secondary).monospacedDigit()
                     .fixedSize()
                 Button("解除") { filter = LabelFilter() }.buttonStyle(.link).fixedSize()
                     .help("すべての案件を出す")
@@ -64,8 +63,7 @@ struct LabelFilterBar: View {
 
 extension LabelFilter {
     /// 件数と小計が一部の分だと分かるようにする
-    func summary(of budgets: [Budget]) -> String {
-        let cases = budgets.flatMap(\.cases)
-        return "\(cases.count) 件中 \(cases.count { matches($0.name) }) 件を表示"
+    func summary(of budget: Budget) -> String {
+        "\(budget.cases.count) 件中 \(budget.cases.count { matches($0.name) }) 件を表示"
     }
 }

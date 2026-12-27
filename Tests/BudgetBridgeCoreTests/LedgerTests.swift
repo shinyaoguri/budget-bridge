@@ -135,6 +135,29 @@ import Testing
         #expect(ledger.balance(of: ledger.budgets[0])?.uncounted.count == 3)
     }
 
+    @Test(
+        "段階の直下のファイルは、PDF でなくても知らせる",
+        arguments: ["見積書.xlsx", "領収書.jpg", "見積書.pages", "拡張子なし", "メモ.txt"])
+    func looseFiles(name: String) {
+        let ledger = Ledger.read(
+            root: budget([.folder("20_発注済", [.file(name), .file(".DS_Store")]), .folder("80_完了")]))
+        #expect(
+            ledger.reviews == [
+                Review(path: path("2026年度", "科研費A_10万円", "20_発注済", name), reason: .looseDocument)
+            ])
+        #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == true)
+    }
+
+    @Test("無い段階へ案件を移して段階と読まれても、中の書類から気付ける")
+    func caseReadAsStage() {
+        let ledger = Ledger.read(
+            root: budget([
+                .folder("20_発注済"), .folder("25_受取済", [.file("納品書.jpg")]), .folder("80_完了"),
+            ]))
+        #expect(ledger.reviews.map(\.reason) == [.looseDocument])
+        #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == true)
+    }
+
     @Test("番号の範囲に関わる確認はせず、段階が 1 つしか無いことだけを知らせる")
     func stageReviews() {
         // 80 番台が無く、日付も予算の金額も無い
@@ -291,7 +314,8 @@ import Testing
             Set(ledger.excluded)
                 == Set(
                     [
-                        ["20_発注済", "_カタログ集"], ["20_発注済", "_控え.pdf"], ["＿Acme 工具_800円"], ["_90_見送り"],
+                        ["20_発注済", "_カタログ集"], ["20_発注済", "_控え.pdf"], ["20_発注済", "_控え.txt"],
+                        ["＿Acme 工具_800円"], ["_90_見送り"],
                     ].map { FolderPath(base + $0) }))
     }
 

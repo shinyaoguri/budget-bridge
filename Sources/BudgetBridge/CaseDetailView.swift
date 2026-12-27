@@ -8,7 +8,6 @@ struct CaseDetailView: View {
     @Environment(LedgerStore.self) private var store
     let edit: CaseEdit
     let close: () -> Void
-    @State private var files: Result<[CaseFile], any Error>?
     @Environment(SheetPresenter.self) private var sheets
 
     private var card: LocatedCase { edit.card }
@@ -37,7 +36,7 @@ struct CaseDetailView: View {
             Button("詳細を閉じる", systemImage: "sidebar.trailing", action: close)
         }
         // 読み直すたびに、開いている案件の中も読み直す
-        .task(id: Reading(url: url, at: store.lastRead)) { await readFiles() }
+        .task(id: Reading(url: url, at: store.lastRead)) { await store.readFiles() }
         .task(id: Reading(url: url, at: store.lastRead)) { await store.readMemo() }
     }
 
@@ -57,7 +56,7 @@ struct CaseDetailView: View {
                 }
             }
             AddDocumentsButton { sheets.open(.addedDocuments) }
-            if case .success(let files) = files, files.contains(where: \.isPDF) {
+            if case .success(let files) = store.files, files.contains(where: \.isPDF) {
                 Button("書類から読み取る") { Task { await store.readDocuments() } }
                     .disabled(edit.readings.isReading || edit.isSaving)
                     .help("中の PDF から金額や日付を読み、上の欄に候補を出します。保存するまで、フォルダ名は変わりません")
@@ -82,7 +81,7 @@ struct CaseDetailView: View {
     }
 
     @ViewBuilder private var fileList: some View {
-        switch files {
+        switch store.files {
         case nil: ProgressView().controlSize(.small)
         case .failure(let error): Text(error.localizedDescription).foregroundStyle(.secondary)
         case .success(let files) where files.isEmpty: Text("書類はありません").foregroundStyle(.secondary)
@@ -96,16 +95,6 @@ struct CaseDetailView: View {
                 .buttonStyle(.link)
             }
         }
-    }
-
-    private func readFiles() async {
-        guard let url else { return }
-        let found: Result<[CaseFile], any Error> = await withCheckedContinuation { continuation in
-            Thread.detachNewThread {
-                continuation.resume(returning: Result { try FolderScanner.files(in: url) })
-            }
-        }
-        if !Task.isCancelled { files = found }
     }
 }
 

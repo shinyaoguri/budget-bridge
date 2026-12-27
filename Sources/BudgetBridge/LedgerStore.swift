@@ -9,6 +9,7 @@ final class LedgerStore {
     typealias Scan = @Sendable (_ root: URL, _ fetching: Bool) throws -> FolderScan
     typealias MoveFolder = @Sendable (_ source: URL, _ destination: URL) throws -> Void
     typealias ReadMemo = @Sendable (_ folder: URL) throws -> MemoFile
+    typealias ListFiles = @Sendable (_ folder: URL) throws -> [CaseFile]
     typealias SearchMemo = @Sendable (_ folder: URL, _ fetching: Bool) throws -> MemoFile
     typealias Trash = @Sendable (_ folder: URL) throws -> Void
     typealias Watch = @Sendable (_ root: URL) -> AsyncStream<Void>
@@ -33,7 +34,15 @@ final class LedgerStore {
     /// 新しい案件に入れるメモ
     private(set) var template = MemoTemplate.loading
     /// 詳細を開いている案件と、保存していない入力。移動や改名をしても追い続ける
-    private(set) var edit: CaseEdit?
+    private(set) var edit: CaseEdit? {
+        didSet {
+            let new = edit.map(OpenedCase.init)
+            if new != openedCase { openedCase = new }
+        }
+    }
+    /// `edit` のうち、1 文字打つたびには変わらないもの。
+    /// 詳細の外の画面が `edit` を読むと、打つたびにカンバンや残額まで作り直すので、こちらを読む
+    private(set) var openedCase: OpenedCase?
     /// 保存していない入力があるので、まだ応じていない選択
     private(set) var heldSelection: HeldSelection?
     /// まとめて動かすために選んだ案件
@@ -69,11 +78,16 @@ final class LedgerStore {
     @ObservationIgnored private var createdCase: FolderPath?
     /// メモを読んでいる途中の案件。取得を待っている間に、同じものを重ねて読まない
     @ObservationIgnored private var memoReads: Set<URL> = []
+    /// 開いている案件の中の書類。別の案件のものを出さないよう、どの編集で読んだかと一緒に持つ
+    private var listedFiles: ListedFiles?
+    /// 書類の一覧を読んでいる途中の案件と、その間にもう一度頼まれたか
+    @ObservationIgnored private var fileReads: [URL: Bool] = [:]
     /// メモの保存を始めたか終えた回数。保存より前に始めた読み取りの結果を捨てるために使う
     @ObservationIgnored private var memoChanges = 0
     @ObservationIgnored private let scan: Scan
     @ObservationIgnored private let moveFolder: MoveFolder
     @ObservationIgnored private let readMemoFile: ReadMemo
+    @ObservationIgnored private let listFiles: ListFiles
     @ObservationIgnored let searchMemo: SearchMemo
     @ObservationIgnored private let trash: Trash
     @ObservationIgnored let extract: DocumentImport.Extract
@@ -87,6 +101,7 @@ final class LedgerStore {
         scan: @escaping Scan = { try FolderScanner.scan($0, fetching: $1) },
         moveFolder: @escaping MoveFolder = { try FolderWriter.move($0, to: $1) },
         readMemo: @escaping ReadMemo = { try FolderScanner.memo(in: $0) },
+        listFiles: @escaping ListFiles = { try FolderScanner.files(in: $0) },
         searchMemo: @escaping SearchMemo = { try FolderScanner.memo(in: $0, fetching: $1) },
         trash: @escaping Trash = { try FolderWriter.moveToTrash($0) },
         extract: @escaping DocumentImport.Extract = DocumentImport.extractText,
@@ -99,6 +114,7 @@ final class LedgerStore {
         self.scan = scan
         self.moveFolder = moveFolder
         readMemoFile = readMemo
+        self.listFiles = listFiles
         self.searchMemo = searchMemo
         self.trash = trash
         self.extract = extract
@@ -165,10 +181,13 @@ final class LedgerStore {
 
     /// 詳細に出す案件。カンバンに出ている予算のものだけにする。検索中は、どの予算のものでも出す。
     /// 保存していない入力があれば、ほかを見ていても、見つからなくなっても出し続ける
-    var shownEdit: CaseEdit? {
-        guard let edit else { return nil }
-        let isInScope = isSearching || selectedBudget?.path == edit.card.budgetPath
-        return edit.hasUnsavedInput || isInScope && !edit.isMissing ? edit : nil
+    var shownEdit: CaseEdit? { isShowingEdit ? edit : nil }
+
+    /// `shownEdit` があるか
+    var isShowingEdit: Bool {
+        guard let openedCase else { return false }
+        let isInScope = isSearching || selectedBudget?.path == openedCase.card.budgetPath
+        return openedCase.hasUnsavedInput || isInScope && !openedCase.isMissing
     }
 
     /// ルートの下が変わったと知らされるたびに読み直す。やめるまで戻らない。
@@ -321,6 +340,12 @@ func onOwnThread<Value: Sendable>(
     }
 }
 
+/// ある編集で読んだ、案件の中の書類
+private struct ListedFiles {
+    let edit: CaseEdit.ID
+    let files: Result<[CaseFile], any Error>
+}
+
 /// 新しい案件に入れるメモの、読み取りの状態
 enum MemoTemplate: Equatable {
     case loading
@@ -332,6 +357,31 @@ enum MemoTemplate: Equatable {
 }
 
 extension LedgerStore {
+    /// 開いている案件の中の書類。まだ読めていなければ `nil`
+    var files: Result<[CaseFile], any Error>? {
+        guard let listedFiles, listedFiles.edit == edit?.id else { return nil }
+        return listedFiles.files
+    }
+
+    /// 開いている案件の中の書類を読む。
+    ///
+    /// 取得を待って止まることがあるので、同じ案件を重ねて読まない。読んでいる間に頼まれたら、終わってからもう一度読む
+    func readFiles() async {
+        guard let edit, let folder = urls[edit.card.id] else { return }
+        guard fileReads[folder] == nil else {
+            fileReads[folder] = true
+            return
+        }
+        fileReads[folder] = false
+        let list = listFiles
+        let found = await onOwnThread { try list(folder) }
+        let isStale = fileReads.removeValue(forKey: folder) == true
+        // 待っている間に、別の案件を開いたか、改名した
+        guard let now = self.edit, urls[now.card.id] == folder else { return }
+        listedFiles = ListedFiles(edit: now.id, files: found)
+        if isStale { await readFiles() }
+    }
+
     /// 開いている案件のメモを読む。保存していない文は消さない
     func readMemo() async {
         guard let edit, !edit.isMissing, edit.memo.edit?.isSaving != true, let folder = urls[edit.card.id],
@@ -410,6 +460,19 @@ extension LedgerStore {
     }
 }
 
+/// 詳細を開いている案件と、入力の状態。打っている内容は含まない
+struct OpenedCase: Hashable {
+    let card: LocatedCase
+    let hasUnsavedInput: Bool
+    let isMissing: Bool
+
+    init(_ edit: CaseEdit) {
+        card = edit.card
+        hasUnsavedInput = edit.hasUnsavedInput
+        isMissing = edit.isMissing
+    }
+}
+
 /// 保存していない入力を捨ててよいと決まったら、次に開く案件
 struct HeldSelection: Hashable {
     /// `nil` なら詳細を閉じる
@@ -419,7 +482,7 @@ struct HeldSelection: Hashable {
 extension LedgerStore {
     /// 詳細を開いている案件。保存していない入力があれば、変える前に確かめる
     var selectedCase: FolderPath? {
-        get { edit?.card.id }
+        get { openedCase?.card.id }
         set {
             guard newValue != selectedCase else { return }
             if edit?.hasUnsavedInput == true {
@@ -434,8 +497,8 @@ extension LedgerStore {
     /// - Returns: 欄を開いておくべきか。案件が無ければ、開こうとしても開かない
     func settleDetail(isOpen: Bool) -> Bool {
         // ほかの予算を見ていて出していないだけの案件は、閉じない
-        if !isOpen, shownEdit != nil { selectedCase = nil }
-        return shownEdit != nil
+        if !isOpen, isShowingEdit { selectedCase = nil }
+        return isShowingEdit
     }
 
     /// 案件のある予算へ移り、詳細を開く

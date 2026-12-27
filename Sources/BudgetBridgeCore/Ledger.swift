@@ -82,7 +82,7 @@ public struct Review: Hashable, Sendable {
         case stageWithoutNumber
         /// 段階が 1 つしか無く、段階の並びなのか決められない
         case singleStage
-        /// 段階の直下に書類がそのまま置かれている
+        /// 段階の直下に、書類などのファイルがそのまま置かれている。案件のフォルダが段階として読まれているときも、こうなる
         case looseDocument
         /// 残額に入れない印のかっこの、片方が欠けた段階
         case unclosedStageMark
