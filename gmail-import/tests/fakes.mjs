@@ -21,11 +21,11 @@ export class World {
     this.failingWrites = new Set();
     this.writes = 0;
     this.walks = 0;
+    this.labelReads = 0;
+    this.createdLabels = [];
     this.isLocked = false;
     this.root = this.folder('研究費', null);
     this.properties.set('ROOT_FOLDER', `https://drive.google.com/drive/folders/${this.root.getId()}`);
-    this.context = vm.createContext(this.globals());
-    vm.runInContext(code, this.context);
   }
 
   folder(name, parent) {
@@ -120,15 +120,22 @@ export class World {
     return thread;
   }
 
-  run(name) { return this.context[name](); }
+  /** Apps Script と同じく、実行のたびにコードを読み込み直す */
+  load() {
+    const context = vm.createContext(this.globals());
+    vm.runInContext(code, context);
+    return context;
+  }
+
+  run(name) { return this.load()[name](); }
 
   globals() {
     const log = (...words) => this.logs.push(words.join(' '));
     return {
       console: { log, warn: log, error: log },
       GmailApp: {
-        getUserLabels: () => [...this.labels.values()],
-        createLabel: (name) => this.label(name),
+        getUserLabels: () => { this.labelReads += 1; return [...this.labels.values()]; },
+        createLabel: (name) => { this.createdLabels.push(name); return this.label(name); },
       },
       DriveApp: {
         getFolderById: (id) => {

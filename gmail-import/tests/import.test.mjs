@@ -201,7 +201,7 @@ for (const [name, arrange] of Object.entries({
 const targetsFor = (...paths) => {
   const world = new World();
   paths.forEach((path) => world.stage(path));
-  return [...world.context.findTargets(world.root).values()].map(
+  return [...world.load().findTargets(world.root).values()].map(
     ({ label, stages }) => [label, ...stages.map((it) => it.name)].join(' → '));
 };
 
@@ -239,7 +239,7 @@ test('段階が 1 つだけなら、金額の付いたフォルダだけを予�
 test('段階のフォルダを見分ける (アプリでの読まれ方は GmailImportNameTests)', () => {
   const world = new World();
   const samples = JSON.parse(readFileSync(new URL('stages.json', import.meta.url), 'utf8'));
-  for (const { folder, isStage } of samples) assert.equal(world.context.isStage(folder), isStage, folder);
+  for (const { folder, isStage } of samples) assert.equal(world.load().isStage(folder), isStage, folder);
 });
 
 test('予算の名前の `/` で入れ子にせず、済みや要確認という名前の予算にも入れる', () => {
@@ -249,7 +249,7 @@ test('予算の名前の `/` で入れ子にせず、済みや要確認という
   world.stage('済み/科研費A_1万円/10_検討中');
   world.stage('要確認_1万円/10_検討中');
   assert.deepEqual(
-    [...world.context.findTargets(world.root).values()].map((it) => it.label),
+    [...world.load().findTargets(world.root).values()].map((it) => it.label),
     ['💰/A／B', '💰/済み', '💰/済み/科研費A', '💰/要確認']);
 });
 
@@ -265,7 +265,7 @@ test('予算の名前から金額を除く (アプリでの読まれ方は Gmail
   const world = new World();
   const samples = JSON.parse(readFileSync(new URL('budgets.json', import.meta.url), 'utf8'));
   for (const { folder, name, hasAmount } of samples) {
-    assert.deepEqual({ ...world.context.budgetName(folder) }, { name, hasAmount }, folder);
+    assert.deepEqual({ ...world.load().budgetName(folder) }, { name, hasAmount }, folder);
   }
 });
 
@@ -328,19 +328,19 @@ for (const name of ['preview', 'setup']) {
 test('添付の名前を重ねず、メモとも取り違えない', () => {
   const world = new World();
   const message = world.message({ files: ['請求書.pdf', '請求書.PDF', 'メモ.txt', 'a/b:c.pdf', '.隠し', ''] });
-  assert.deepEqual([...world.context.documentNames(message.getAttachments({ includeInlineImages: false }))], [
+  assert.deepEqual([...world.load().documentNames(message.getAttachments({ includeInlineImages: false }))], [
     '請求書.pdf', '請求書 2.PDF', 'メモ 2.txt', 'a／b：c.pdf', '隠し', '添付']);
 });
 
 test('長い件名を、文字の途中で切らない', () => {
   const world = new World();
-  assert.equal(world.context.caseTitle('😀'.repeat(80)), '😀'.repeat(60));
+  assert.equal(world.load().caseTitle('😀'.repeat(80)), '😀'.repeat(60));
 });
 
 test('件名を案件の名前にする (アプリでの読まれ方は GmailImportNameTests)', () => {
   const world = new World();
   const samples = JSON.parse(readFileSync(new URL('titles.json', import.meta.url), 'utf8'));
-  for (const { subject, title } of samples) assert.equal(world.context.caseTitle(subject), title);
+  for (const { subject, title } of samples) assert.equal(world.load().caseTitle(subject), title);
 });
 
 test('確かめるだけのときは、何も変えない', () => {
@@ -368,6 +368,25 @@ test('メールが無いか、前の回が動いていれば、フォルダを�
   world.isLocked = true;
   world.run('importMail');
   assert.equal(world.walks, walks);
+});
+
+test('予算が増えても、ラベルの一覧を取るのは 1 回の実行で 1 度だけ', () => {
+  const { world } = worldWithStage();
+  for (let number = 1; number <= 20; number += 1) world.stage(`2026年度/予算${number}_10万円/10_検討中`);
+  // 半分は、全角と半角だけが違うラベルがすでにある
+  for (let number = 1; number <= 10; number += 1) world.label(`💰/２０２６年度/予算${number}`);
+  const thread = world.thread([LABEL], [world.message()]);
+  world.run('importMail');
+  assert.equal(world.labelReads, 1);
+  assert.deepEqual(thread.labels(), [DONE]);
+  // 💰、💰/2026年度、残り 10 の予算、✅、✅/2026年度、✅/2026年度/科研費A、❓要確認
+  assert.equal(world.createdLabels.length, 16);
+  assert.equal(new Set(world.createdLabels).size, 16);
+  for (const name of ['setup', 'preview']) {
+    world.labelReads = 0;
+    world.run(name);
+    assert.equal(world.labelReads, 1, name);
+  }
 });
 
 test('準備を 2 回しても、定期実行は 1 つ', () => {
