@@ -83,7 +83,8 @@ private struct LedgerReader {
                 let childPath = stagePath.appending(child.name)
                 let isExcluded = ExclusionMark.isMarked(child.name)
                 guard child.isFolder else {
-                    guard child.name.lowercased().hasSuffix(".pdf") else { continue }
+                    // `.DS_Store` のような、人が置いたのではないもの
+                    guard !child.name.hasPrefix(".") else { continue }
                     if isExcluded {
                         ledger.excluded.append(childPath)
                     } else {
