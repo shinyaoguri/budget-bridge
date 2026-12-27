@@ -75,7 +75,15 @@ struct EmptyBoardView: View {
     var explanation: String {
         hasUnread
             ? "取得が終わると、ここに段階が並びます。上の「未取得」を押すと、どのフォルダかが分かります。"
-            : "予算を作ると、「10_検討中」「20_発注済」「80_完了」のような段階のフォルダもでき、ここに並びます。Finder で作ったものも読めます。"
+            : "予算を作ると、\(Self.stageFolders)の段階のフォルダもでき、ここに並びます。Finder で作ったものも読めます。"
+    }
+
+    /// 予算を作ると最初にできるフォルダ。`「10_(未整理)」「20_(検討中)」` の形
+    static var stageFolders: String {
+        let stages = NewBudget.standardStages.map {
+            (name: $0.name, branch: Character?.none, deducts: $0.deducts)
+        }
+        return (Stage.folderNames(for: stages) ?? []).map { "「\($0)」" }.joined()
     }
 
     var body: some View {
@@ -233,7 +241,7 @@ extension ColumnView {
         } else {
             MoveMenu(card: card)
             Divider()
-            Button("管理の対象にしない") { Task { await store.setExcluded(true, card.id) } }
+            Button("対象外にする") { Task { await store.setExcluded(true, card.id) } }
         }
     }
 }

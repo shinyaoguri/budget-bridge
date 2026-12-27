@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-24、[#70](https://github.com/shinyaoguri/budget-bridge/issues/70))。残額の設定は、[0093](0093-keep-meaning-in-names.md) で段階の名前を囲むかっこになった
+採用 (2026-12-24、[#70](https://github.com/shinyaoguri/budget-bridge/issues/70))。残額の設定は、[0093](0093-keep-meaning-in-names.md) で段階の名前を囲むかっこになった。標準の段階の中身は [0172](0172-stage-candidates.md) が置き換えた
 
 ## 文脈
 

@@ -17,6 +17,16 @@ import Testing
         #expect(read.explanation.contains("作る"))
     }
 
+    @Test("予算が無いときの案内に、作ったときにできる段階のフォルダを出す")
+    func emptyBoardNamesStandardStages() throws {
+        var new = NewBudget(in: Ledger(), today: try #require(CalendarDate(year: 2026, month: 4, day: 1)))
+        new.name = "科研費A"
+        let plan = try new.plan(in: Ledger(), rootName: "研究費")
+        #expect(!plan.stages.isEmpty)
+        #expect(EmptyBoardView.stageFolders == plan.stages.map { "「\($0.name)」" }.joined())
+        #expect(EmptyBoardView(hasUnread: false).explanation.contains(EmptyBoardView.stageFolders))
+    }
+
     @Test("予算が無くても与えられた広さを埋め、上の帯の位置を動かさない", arguments: [true, false])
     func emptyBoardFillsSpace(hasUnread: Bool) {
         let space = CGSize(width: 800, height: 600)
