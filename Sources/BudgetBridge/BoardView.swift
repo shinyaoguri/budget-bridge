@@ -199,7 +199,8 @@ private struct ColumnView: View {
             named: store.selection.items.contains(card.id) ? "選択から外す" : "選択に加える"
         ) { store.selection.toggle(card.id, opened: shownCase) }
         .draggable(CaseReference(dragged(with: card))) {
-            DragPreview(card: card, count: dragged(with: card).count)
+            // 表示のたびに作られるので、すべての案件から数え直さない
+            DragPreview(card: card, count: isPicked(card) ? store.selection.items.count : 1)
         }
         .contextMenu { menu(for: card) }
         .dropTarget(cornerRadius: Look.cardRadius, isInside: true, move: move) { documents in
@@ -225,12 +226,14 @@ extension ColumnView {
     }
 
     private func isSelected(_ card: LocatedCase) -> Bool {
-        store.selection.isEmpty ? selectedCase == card.id : store.selection.items.contains(card.id)
+        store.selection.isEmpty ? selectedCase == card.id : isPicked(card)
     }
+
+    private func isPicked(_ card: LocatedCase) -> Bool { store.selection.items.contains(card.id) }
 
     /// 選んだものをドラッグしたら、選んだもの全部を運ぶ
     private func dragged(with card: LocatedCase) -> [FolderPath] {
-        guard store.selection.items.contains(card.id) else { return [card.id] }
+        guard isPicked(card) else { return [card.id] }
         return (store.ledger?.cards ?? []).map(\.id).filter { store.selection.items.contains($0) }
     }
 

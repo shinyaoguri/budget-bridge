@@ -34,7 +34,15 @@ final class LedgerStore {
     /// 新しい案件に入れるメモ
     private(set) var template = MemoTemplate.loading
     /// 詳細を開いている案件と、保存していない入力。移動や改名をしても追い続ける
-    private(set) var edit: CaseEdit?
+    private(set) var edit: CaseEdit? {
+        didSet {
+            let new = edit.map(OpenedCase.init)
+            if new != openedCase { openedCase = new }
+        }
+    }
+    /// `edit` のうち、1 文字打つたびには変わらないもの。
+    /// 詳細の外の画面が `edit` を読むと、打つたびにカンバンや残額まで作り直すので、こちらを読む
+    private(set) var openedCase: OpenedCase?
     /// 保存していない入力があるので、まだ応じていない選択
     private(set) var heldSelection: HeldSelection?
     /// まとめて動かすために選んだ案件
@@ -173,10 +181,13 @@ final class LedgerStore {
 
     /// 詳細に出す案件。カンバンに出ている予算のものだけにする。検索中は、どの予算のものでも出す。
     /// 保存していない入力があれば、ほかを見ていても、見つからなくなっても出し続ける
-    var shownEdit: CaseEdit? {
-        guard let edit else { return nil }
-        let isInScope = isSearching || selectedBudget?.path == edit.card.budgetPath
-        return edit.hasUnsavedInput || isInScope && !edit.isMissing ? edit : nil
+    var shownEdit: CaseEdit? { isShowingEdit ? edit : nil }
+
+    /// `shownEdit` があるか
+    var isShowingEdit: Bool {
+        guard let openedCase else { return false }
+        let isInScope = isSearching || selectedBudget?.path == openedCase.card.budgetPath
+        return openedCase.hasUnsavedInput || isInScope && !openedCase.isMissing
     }
 
     /// ルートの下が変わったと知らされるたびに読み直す。やめるまで戻らない。
@@ -449,6 +460,19 @@ extension LedgerStore {
     }
 }
 
+/// 詳細を開いている案件と、入力の状態。打っている内容は含まない
+struct OpenedCase: Hashable {
+    let card: LocatedCase
+    let hasUnsavedInput: Bool
+    let isMissing: Bool
+
+    init(_ edit: CaseEdit) {
+        card = edit.card
+        hasUnsavedInput = edit.hasUnsavedInput
+        isMissing = edit.isMissing
+    }
+}
+
 /// 保存していない入力を捨ててよいと決まったら、次に開く案件
 struct HeldSelection: Hashable {
     /// `nil` なら詳細を閉じる
@@ -458,7 +482,7 @@ struct HeldSelection: Hashable {
 extension LedgerStore {
     /// 詳細を開いている案件。保存していない入力があれば、変える前に確かめる
     var selectedCase: FolderPath? {
-        get { edit?.card.id }
+        get { openedCase?.card.id }
         set {
             guard newValue != selectedCase else { return }
             if edit?.hasUnsavedInput == true {
@@ -473,8 +497,8 @@ extension LedgerStore {
     /// - Returns: 欄を開いておくべきか。案件が無ければ、開こうとしても開かない
     func settleDetail(isOpen: Bool) -> Bool {
         // ほかの予算を見ていて出していないだけの案件は、閉じない
-        if !isOpen, shownEdit != nil { selectedCase = nil }
-        return shownEdit != nil
+        if !isOpen, isShowingEdit { selectedCase = nil }
+        return isShowingEdit
     }
 
     /// 案件のある予算へ移り、詳細を開く

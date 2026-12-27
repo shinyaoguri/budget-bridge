@@ -4,7 +4,11 @@ import Foundation
 
 /// 検索している間だけ持つもの。終えたら捨て、フォルダにも Mac にも残さない (docs/decisions/0113)
 struct CaseSearch {
-    fileprivate(set) var text = ""
+    fileprivate(set) var text = "" {
+        didSet { query = CaseQuery(text) }
+    }
+    /// `text` から作った条件。画面が何度も読むので、文字が変わったときにだけ作る。探す語が無ければ `nil`
+    private(set) var query: CaseQuery?
     /// 探していなければ `nil`
     var index: CaseSearchIndex?
     /// 手元にあるメモを、一度は探し終えた。それまでは「見つからない」と言い切れない
@@ -25,7 +29,7 @@ extension LedgerStore {
             guard newValue != search.text else { return }
             let isStarting = !isSearching && CaseQuery(newValue) != nil
             // カンバンに隠れていた前の案件が、結果の横に突然出ないようにする
-            if isStarting, shownEdit == nil { selectedCase = nil }
+            if isStarting, !isShowingEdit { selectedCase = nil }
             search.text = newValue
             if isStarting {
                 // 見えなくなるものを、選んだままにしない
@@ -40,10 +44,10 @@ extension LedgerStore {
     }
 
     /// カンバンやサマリーの代わりに、検索の結果を出しているか
-    var isSearching: Bool { CaseQuery(search.text) != nil }
+    var isSearching: Bool { search.query != nil }
 
     var searchResults: [FoundCase] {
-        guard let query = CaseQuery(search.text) else { return [] }
+        guard let query = search.query else { return [] }
         return search.index?.results(for: query) ?? []
     }
 

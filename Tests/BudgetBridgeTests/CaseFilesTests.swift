@@ -1,5 +1,6 @@
 import BudgetBridgeCore
 import Foundation
+import Observation
 import Synchronization
 import Testing
 
@@ -60,6 +61,32 @@ import Testing
         isBroken.withLock { $0 = false }
         await store.readFiles()
         #expect(try names(store) == ["請求書.pdf"])
+    }
+
+    @Test("入力を打っても、変わるのは詳細だけにする。打ち始めたときだけ、保存していない入力があることを伝える")
+    func typing() async throws {
+        let store = await store { _ in [] }
+        store.budgetSelection = .budget(Self.bulb.parent.parent)
+        let id = try #require(store.edit).id
+        /// 詳細の外の画面が読むもの
+        func isRedrawn(by change: () -> Void) -> Bool {
+            let isChanged = Mutex(false)
+            withObservationTracking {
+                _ = (store.selectedCase, store.isShowingEdit, store.openedCase)
+            } onChange: {
+                isChanged.withLock { $0 = true }
+            }
+            change()
+            return isChanged.withLock { $0 }
+        }
+        #expect(isRedrawn { store.updateEdit(id) { $0.draft.title = "電" } })
+        #expect(store.openedCase?.hasUnsavedInput == true)
+        #expect(!isRedrawn { store.updateEdit(id) { $0.draft.title = "電池" } })
+        #expect(store.shownEdit?.draft.title == "電池")
+        #expect(isRedrawn { store.discardInput() })
+        #expect(store.openedCase?.hasUnsavedInput == false)
+        #expect(isRedrawn { store.selectedCase = nil })
+        #expect(!store.isShowingEdit)
     }
 
     @Test("読み取りが終わるまで、同じ案件を重ねて読まない。待っている間に頼まれた分は、終わってから 1 度だけ読む")
