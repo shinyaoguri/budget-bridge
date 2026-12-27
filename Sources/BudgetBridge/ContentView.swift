@@ -12,6 +12,17 @@ enum BudgetSelection: Hashable {
     }
 }
 
+/// 詳細の欄の中身。`ContentView` が入力を直接読むと、1 文字打つたびに画面全体を作り直すので、分けておく
+private struct ShownDetail: View {
+    @Environment(LedgerStore.self) private var store
+
+    var body: some View {
+        if let edit = store.shownEdit {
+            CaseDetailView(edit: edit) { store.selectedCase = nil }.id(edit.id)
+        }
+    }
+}
+
 struct ContentView: View {
     @Environment(OpenedRoot.self) private var opened
     @Environment(LedgerStore.self) private var store
@@ -57,13 +68,13 @@ struct ContentView: View {
         .sheet(item: $sheets.sheet, content: sheet)
         // 閉じた後に終了を止めても画面は戻らないので、閉じる前に確かめる
         .dismissalConfirmationDialog(
-            DiscardAlert.title, shouldPresent: store.edit?.hasUnsavedInput == true
+            DiscardAlert.title, shouldPresent: store.openedCase?.hasUnsavedInput == true
         ) {
             // 続く終了で、もう一度聞かない
             Button("入力を捨てて閉じる", role: .destructive) { store.discardInput() }
             Button("編集を続ける", role: .cancel) {}
         } message: {
-            Text(DiscardAlert.message(folderName: store.edit?.card.folderName ?? ""))
+            Text(DiscardAlert.message(folderName: store.openedCase?.card.folderName ?? ""))
         }
         .onChange(of: undoManager, initial: true) { store.undoManager = undoManager }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
@@ -168,13 +179,9 @@ struct ContentView: View {
             Task { isSearchFocused = true }
         }
         .inspector(isPresented: $isDetailOpen) {
-            if let shownEdit = store.shownEdit {
-                CaseDetailView(edit: shownEdit) { store.selectedCase = nil }
-                    .id(shownEdit.id)
-                    .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
-            }
+            ShownDetail().inspectorColumnWidth(min: 280, ideal: 340, max: 520)
         }
-        .onChange(of: store.shownEdit != nil, initial: true) { isDetailOpen = store.shownEdit != nil }
+        .onChange(of: store.isShowingEdit, initial: true) { isDetailOpen = store.isShowingEdit }
         // 端のドラッグで開け閉めされた分は、値を一度受け取ってから戻す。
         // 受け取らずに断ると、値が変わらないので SwiftUI が欄を戻さず、空の欄が開いたままになる
         .onChange(of: isDetailOpen) { isDetailOpen = store.settleDetail(isOpen: isDetailOpen) }
@@ -192,7 +199,7 @@ struct ContentView: View {
             Button("入力を捨てる", role: .destructive) { store.discardAndSelect() }
             Button("編集を続ける", role: .cancel) { store.keepEditing() }
         } message: { _ in
-            Text(DiscardAlert.message(folderName: store.edit?.card.folderName ?? ""))
+            Text(DiscardAlert.message(folderName: store.openedCase?.card.folderName ?? ""))
         }
     }
 
