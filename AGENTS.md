@@ -24,7 +24,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 ## 現状
 
 - 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリ。専用のデータベースは持たない ([ADR 0002](docs/decisions/0002-folders-as-the-only-record.md))
-- フォルダを変更する機能は、予算の作成、案件の作成 (書類を入れるものを含む)・移動、すでにある案件への書類の追加、内容の編集による改名、予算・段階・まとまりの名前と金額の変更 ([ADR 0073](docs/decisions/0073-editing-budgets-in-steps.md))、段階の追加・並べ替えと空の段階の削除 ([ADR 0074](docs/decisions/0074-editing-stages.md))、予算の削除 ([ADR 0107](docs/decisions/0107-deleting-budgets.md))、`メモ.txt` の保存、予算の期間と日付の変更 (予算の `メモ.txt` に書く。[ADR 0123](docs/decisions/0123-budget-dates-in-memo.md))、対象外の印 (名前の先頭の `_`) と、残額に入れない段階の印 (名前を囲むかっこ) の付け外し ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md))
+- フォルダを変更する機能は、予算の作成、案件の作成 (書類を入れるものを含む)・移動、すでにある案件への書類の追加、案件を別の案件へまとめること ([ADR 0151](docs/decisions/0151-merging-cases.md))、内容の編集による改名、予算・段階・まとまりの名前と金額の変更 ([ADR 0073](docs/decisions/0073-editing-budgets-in-steps.md))、段階の追加・並べ替えと空の段階の削除 ([ADR 0074](docs/decisions/0074-editing-stages.md))、予算の削除 ([ADR 0107](docs/decisions/0107-deleting-budgets.md))、`メモ.txt` の保存、予算の期間と日付の変更 (予算の `メモ.txt` に書く。[ADR 0123](docs/decisions/0123-budget-dates-in-memo.md))、対象外の印 (名前の先頭の `_`) と、残額に入れない段階の印 (名前を囲むかっこ) の付け外し ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md))
 - 残額・段階・段階の並び順に関わることは名前だけに書き、ほかの情報は `メモ.txt` に置く (請求書番号もここ)。設定から、ほかのフォルダを名前や場所で指さない ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md))
 - 段階の番号は並び順だけを決める。番号の範囲に意味を持たせない ([ADR 0065](docs/decisions/0065-stage-number-is-only-order.md))。予算を作るときの番号はアプリが振り、番号の付け方は予算ごとに違ってよいので、別の予算の番号とは比べない ([ADR 0069](docs/decisions/0069-app-assigns-stage-numbers.md))
 - 新しい予算の段階は、いつも `NewBudget.standardStages` の 4 つから始める。ほかに選べる段階は、いまある予算のフォルダから `StageCandidates` だけで求め、設定にもフォルダにも保存しない ([ADR 0172](docs/decisions/0172-stage-candidates.md))
