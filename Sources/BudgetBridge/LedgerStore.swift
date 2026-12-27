@@ -598,6 +598,36 @@ extension LedgerStore {
         ].compactMap(\.self)
     }
 
+    /// 案件の中身をすべて別の案件へ移し、まとめた先の詳細を開く。元の案件はゴミ箱へ移す
+    ///
+    /// - Returns: できても知らせること
+    func merge(_ source: FolderPath, into target: FolderPath) async throws(ChangeRefusal) -> [String] {
+        // 詳細で打っている途中の内容は、まだフォルダに無い
+        if let edit, edit.hasUnsavedInput, [source, target].contains(edit.card.id) {
+            throw ChangeRefusal(
+                message: "「\(edit.card.folderName)」に保存していない入力があるので、まとめませんでした。閉じて、保存するか元に戻してください")
+        }
+        guard let from = place(source), let to = place(target) else {
+            throw refusal(.sourceMissing, .merge)
+        }
+        let done = try await runOrRefuse(.merge(.init(source: from, target: to)))
+        // ほかの案件に入力の途中なら、その詳細を開いたままにする
+        if edit?.hasUnsavedInput != true { selectedCase = target }
+        if shownEdit?.card.id != target { notice = "「\(target.name ?? "")」にまとめました" }
+        guard case .merge(let union) = done, let memo = union.merged?.separateMemo else { return [] }
+        return [
+            "「\(Memo.fileName)」が UTF-8 のテキストではないので、1 つにせず、まとめた案件のメモを「\(memo)」として入れました"
+        ]
+    }
+
+    /// 重ねて落とした案件をまとめる。シートが無いので、できなかった理由は帯に出す
+    func merge(_ overlap: CaseOverlap) async {
+        clearNotices()
+        do { tell(try await merge(overlap.source.id, into: overlap.target.id)) } catch {
+            problem = error.message
+        }
+    }
+
     /// 予算のフォルダを、段階ごと作る。まとまりのフォルダが無ければ、それも作る
     ///
     /// - Returns: 作った予算の位置

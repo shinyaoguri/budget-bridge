@@ -19,7 +19,10 @@ struct CaseDetailView: View {
             // 見つからなくなっても、書きかけの文は写し取れるように残す
             if !edit.isMissing || edit.memo.edit?.isDirty == true { MemoSection(edit: edit) }
             if !edit.isMissing {
-                Section { PlacementPickers(card: card) }
+                Section {
+                    PlacementPickers(card: card)
+                    MergeCaseButton(card: card)
+                }
                 Section("中の書類") { documents }
             }
         }

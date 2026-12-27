@@ -41,6 +41,10 @@ enum FolderChange: Sendable {
     case addDocument(DocumentAddition)
     /// 足した書類を、足したときのままなら元の場所へ戻す
     case discardDocument(DocumentAddition)
+    /// 案件の中身をすべて別の案件へ移し、元の案件をゴミ箱へ移す
+    case merge(CaseUnion)
+    /// まとめた案件を、まとめたときのままなら、元の 2 つに分ける
+    case separate(CaseUnion, MergedCase)
     /// 予算の名前・金額・段階と、メモを変える
     case editBudget(BudgetRevision)
     /// まとまりの名前を変える
@@ -81,6 +85,14 @@ enum FolderChange: Sendable {
         var document: SourceDocument
     }
 
+    struct CaseUnion: Sendable {
+        /// 中身を移す案件。まとめると無くなる
+        let source: Place
+        let target: Place
+        /// 分けるときに使う記録。まとめるまでは `nil`
+        var merged: MergedCase?
+    }
+
     struct BudgetRevision: Sendable {
         /// 変える前の予算の位置
         let budget: FolderPath
@@ -103,7 +115,7 @@ extension FolderChange {
     /// 操作の種類だけ。画面の文と報告は、値を見ずにこれだけで決める
     enum Operation: CaseIterable {
         case move, rename, create, uncreate, createBudget, discardBudget, exclude, include
-        case addDocument, editBudget, renamePeriod, deleteBudget, discardDocument
+        case addDocument, editBudget, renamePeriod, deleteBudget, discardDocument, merge, separate
 
         /// 「取り消す」と「やり直す」のメニューに出す名前
         var undoName: String {
@@ -114,6 +126,7 @@ extension FolderChange {
             case .createBudget, .discardBudget: "予算の作成"
             case .exclude, .include: "対象外の変更"
             case .addDocument, .discardDocument: "書類の追加"
+            case .merge, .separate: "案件のまとめ"
             case .editBudget: "予算の変更"
             case .renamePeriod: "まとまりの名前の変更"
             case .deleteBudget: "予算の削除"
@@ -133,6 +146,8 @@ extension FolderChange {
         case .include: .include
         case .addDocument: .addDocument
         case .discardDocument: .discardDocument
+        case .merge: .merge
+        case .separate: .separate
         case .editBudget: .editBudget
         case .renamePeriod: .renamePeriod
         case .deleteBudget: .deleteBudget
@@ -152,6 +167,8 @@ extension FolderChange {
         case .include(let relocation): .exclude(relocation.reversed)
         case .addDocument(let addition): .discardDocument(addition)
         case .discardDocument(let addition): .addDocument(addition)
+        case .merge(let union): union.merged.map { .separate(union, $0) }
+        case .separate(let union, _): .merge(union)
         case .editBudget(let revision): .editBudget(revision.reversed)
         case .renamePeriod(let relocation): .renamePeriod(relocation.reversed)
         case .deleteBudget: nil
@@ -165,7 +182,8 @@ extension FolderChange {
             .include(let relocation), .renamePeriod(let relocation):
             [FolderRename(from: relocation.source.path, to: relocation.destination.path)]
         case .editBudget(let revision): revision.renames
-        case .create, .uncreate, .createBudget, .discardBudget, .addDocument, .discardDocument, .deleteBudget:
+        case .create, .uncreate, .createBudget, .discardBudget, .addDocument, .discardDocument, .merge,
+            .separate, .deleteBudget:
             []
         }
     }
@@ -176,7 +194,7 @@ extension FolderChange {
         case .create(let creation): creation.documents
         case .addDocument(let addition): [addition.document]
         case .move, .rename, .uncreate, .createBudget, .discardBudget, .exclude, .include, .discardDocument,
-            .editBudget, .renamePeriod, .deleteBudget:
+            .merge, .separate, .editBudget, .renamePeriod, .deleteBudget:
             []
         }
     }
@@ -189,6 +207,7 @@ extension FolderChange {
             relocation.source.path
         case .create(let creation), .uncreate(let creation): creation.folder.path
         case .createBudget(let creation), .discardBudget(let creation): creation.folder.path
+        case .merge(let union), .separate(let union, _): union.source.path
         case .editBudget(let revision): revision.budget
         case .deleteBudget(let budget): budget.path
         case .addDocument, .discardDocument: nil
@@ -235,6 +254,12 @@ extension FolderChange {
             return .addDocument(addition)
         case .discardDocument(let addition):
             try FolderWriter.discard(addition.document, from: addition.item.url, trash: trash)
+        case .merge(var union):
+            union.merged = try FolderWriter.merge(
+                union.source.url, into: union.target.url, move: move, trash: trash)
+            return .merge(union)
+        case .separate(let union, let merged):
+            try FolderWriter.separate(merged, from: union.target.url, move: move, trash: trash)
         }
         return self
     }

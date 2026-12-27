@@ -46,7 +46,7 @@ struct ContentView: View {
                         Label("管理するフォルダを選んでください", systemImage: "folder")
                     } description: {
                         Text(
-                            "予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。まだ無ければ、空のフォルダを選んで予算を作れます。中のものが変わるのは、予算や案件を作るか動かすか、書類を足すか、予算や案件の内容、対象外にするものを変えたとき、予算を削除したときだけです。"
+                            "予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。まだ無ければ、空のフォルダを選んで予算を作れます。中のものが変わるのは、予算や案件を作るか動かすか、案件をまとめるか、書類を足すか、予算や案件の内容、対象外にするものを変えたとき、予算を削除したときだけです。"
                         )
                     } actions: {
                         Button("フォルダを選ぶ…") { sheets.open(.root) }
@@ -127,7 +127,10 @@ struct ContentView: View {
                             board: Board(budget: budget, filter: store.labelFilter),
                             selectedCase: $store.selectedCase,
                             create: { sheets.createCase(in: budget.path, column: $0) },
-                            importDocuments: { sheets.importDocuments($0, to: budget.path, column: $1) })
+                            importDocuments: { sheets.importDocuments($0, to: budget.path, column: $1) },
+                            dropOnCard: sheets.drop
+                        )
+                        .modifier(OverlapAlert())
                     } else if ledger.budgets.isEmpty {
                         EmptyBoardView(hasUnread: !ledger.unread.isEmpty, createBudget: sheets.createBudget)
                     } else {
@@ -211,6 +214,7 @@ struct ContentView: View {
                 if selection?.budget != budget { store.budgetSelection = .budget(budget) }
             }
         case .newBudget(let new): NewBudgetView(new: new) { store.budgetSelection = .budget($0) }
+        case .mergeCase(let merge): MergeCaseView(merge: merge)
         case .folderEdit(.budget(let edit)): EditBudgetView(edit: edit)
         case .folderEdit(.period(let period)): RenamePeriodView(period: period)
         case .problemReport(let report): ProblemReportView(report: report)

@@ -231,3 +231,39 @@ alreadyInside.other: 「a.pdf」と同じ中身の書類が「b.pdf」として�
 memoChanged: 予算の「メモ.txt」がほかで書き換えられたので、取り消しませんでした。閉じて、開き直してください
 leftHalfway: 途中でできなくなり、変えた分を元に戻せませんでした。フォルダの名前を確かめてください
 other: 取り消しませんでした: 理由
+
+[merge] 案件のまとめ / 案件のまとめ
+nameTaken: 同じ名前のものがすでにあるので、まとめませんでした
+sourceMissing: 案件か、その中のものが見つからないので、まとめませんでした。ほかで動かされたか、改名されたかもしれません
+destinationMissing: 案件か段階のフォルダが見つからないので、まとめませんでした
+notPermitted: 変更する権限が無いので、まとめませんでした
+notDownloaded: フォルダを取得できないので、まとめませんでした。接続を確かめてください
+nameTooLong: 名前が長すぎるので、まとめませんでした
+notEmpty: 案件の中が、ほかで変わったので、まとめませんでした
+document.changed: 元の書類「a/b.pdf」の中身が、画面で確かめたときと違います。まとめませんでした
+document.missing: 元の書類「a/b.pdf」が見つかりません。動かされたか、消されたかもしれません。まとめませんでした
+originalPlaceTaken: 書類を戻す場所に、同じ名前の「a/b.pdf」があるので、まとめませんでした
+originalPlaceMissing: 「a/b.pdf」を戻す場所のフォルダが見つからないので、まとめませんでした
+alreadyInside.same: 「a.pdf」は、すでに入っているので、足しませんでした
+alreadyInside.other: 「a.pdf」と同じ中身の書類が「b.pdf」としてすでに入っているので、足しませんでした
+memoChanged: 「メモ.txt」がほかで書き換えられたので、まとめませんでした
+leftHalfway: 途中でできなくなり、元に戻せませんでした。2 つの案件の中を確かめてください
+other: まとめませんでした: 理由
+
+[separate] 案件のまとめ / 案件のまとめの取り消し
+nameTaken: 同じ名前のものがすでにあるので、取り消しませんでした
+sourceMissing: 案件か、その中のものが見つからないので、取り消しませんでした。ほかで動かされたか、改名されたかもしれません
+destinationMissing: 案件か段階のフォルダが見つからないので、取り消しませんでした
+notPermitted: 変更する権限が無いので、取り消しませんでした
+notDownloaded: フォルダを取得できないので、取り消しませんでした。接続を確かめてください
+nameTooLong: 名前が長すぎるので、取り消しませんでした
+notEmpty: 案件の中が、ほかで変わったので、取り消しませんでした
+document.changed: 元の書類「a/b.pdf」の中身が、画面で確かめたときと違います。取り消しませんでした
+document.missing: 元の書類「a/b.pdf」が見つかりません。動かされたか、消されたかもしれません。取り消しませんでした
+originalPlaceTaken: 書類を戻す場所に、同じ名前の「a/b.pdf」があるので、取り消しませんでした
+originalPlaceMissing: 「a/b.pdf」を戻す場所のフォルダが見つからないので、取り消しませんでした
+alreadyInside.same: 「a.pdf」は、すでに入っているので、足しませんでした
+alreadyInside.other: 「a.pdf」と同じ中身の書類が「b.pdf」としてすでに入っているので、足しませんでした
+memoChanged: 「メモ.txt」がほかで書き換えられたので、取り消しませんでした
+leftHalfway: 途中でできなくなり、元に戻せませんでした。2 つの案件の中を確かめてください
+other: 取り消しませんでした: 理由

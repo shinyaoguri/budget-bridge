@@ -10,6 +10,10 @@ public enum FolderStep: Hashable, Sendable {
     case discard(URL)
     /// フォルダの `メモ.txt` を書き換える。`nil` はファイルが無いこと。今の中身が `from` と違えば失敗する
     case writeMemo(in: URL, from: String?, to: String?)
+    /// 案件のフォルダを、中にこれだけがあれば、ゴミ箱へ移す
+    case discardCase(URL, memo: Data?, documents: [SourceDocument])
+    /// ゴミ箱へ移した案件のフォルダを、作り直す。書類は `source` から写す
+    case createCase(URL, memo: Data?, documents: [SourceDocument])
 
     public var reversed: FolderStep {
         switch self {
@@ -17,6 +21,10 @@ public enum FolderStep: Hashable, Sendable {
         case .create(let folder): .discard(folder)
         case .discard(let folder): .create(folder)
         case .writeMemo(let folder, let old, let new): .writeMemo(in: folder, from: new, to: old)
+        case .discardCase(let folder, let memo, let documents):
+            .createCase(folder, memo: memo, documents: documents)
+        case .createCase(let folder, let memo, let documents):
+            .discardCase(folder, memo: memo, documents: documents)
         }
     }
 }
@@ -64,6 +72,10 @@ extension FolderWriter {
                 }
             }
         case .writeMemo(let folder, let old, nil): try discardMemo(in: folder, holding: old, trash: trash)
+        case .discardCase(let folder, let memo, let documents):
+            try discard(folder, memo: memo, documents: documents, trash: trash)
+        case .createCase(let folder, let memo, let documents):
+            try create(folder, memo: memo, documents: documents, trash: trash)
         }
     }
 

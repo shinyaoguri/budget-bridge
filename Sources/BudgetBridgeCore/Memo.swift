@@ -156,3 +156,58 @@ extension Memo.Line {
         (self.name, prefix, self.value) = (name, String(content[..<value.startIndex]), String(value))
     }
 }
+
+extension Memo {
+    /// ほかの案件のメモを足したもの。書いてあった行は変えず、どちらの内容も残す (docs/decisions/0151)
+    ///
+    /// 名前も値も同じ項目は 1 つにする。名前だけが同じなら、空いていればそこへ入れ、値があれば別の行に足す。
+    /// 請求書番号だけは、最初の 1 行しか読まれないので、同じ行に並べる。
+    public func appending(_ other: Memo) -> Memo {
+        var result = self
+        // 項目として読めない行は、文章の先頭に置く
+        var loose: [String] = []
+        for line in other.lines {
+            guard let name = line.name else {
+                loose.append(line.value)
+                continue
+            }
+            let same = result.lines.indices.filter { result.lines[$0].name == name }
+            if same.contains(where: { result.lines[$0].value == line.value }) { continue }
+            if let empty = same.first(where: { Self.isBlank(result.lines[$0].value) }) {
+                result.setValue(line.value, at: empty)
+            } else if !same.isEmpty, Self.isBlank(line.value) {
+                continue
+            } else if name == Self.invoiceNumberName, let first = same.first {
+                let numbers = Self.numbers(in: result.lines[first].value)
+                let added = Self.numbers(in: line.value).filter { !numbers.contains($0) }
+                result.setValue(([result.lines[first].value] + added).joined(separator: "、"), at: first)
+            } else if result.addItem(named: name) {
+                result.setValue(line.value, at: result.lines.count - 1)
+            } else {
+                loose.append(line.content)
+            }
+        }
+        result.append((loose + [other.body]).filter { !Self.isBlank($0) }.joined(separator: newline))
+        return result
+    }
+
+    /// 文章の後ろに、1 行空けて足す
+    private mutating func append(_ text: String) {
+        // 同じ文章がすでにあれば、2 つにしない
+        guard !Self.isBlank(text), !body.contains(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        else { return }
+        guard !Self.isBlank(body) else {
+            body = text
+            return
+        }
+        let ending = body.reversed().prefix(while: \.isWhitespace).count(where: \.isNewline)
+        body += String(repeating: newline, count: max(0, 2 - ending)) + text
+    }
+
+    private static func isBlank(_ text: String) -> Bool { text.allSatisfy(\.isWhitespace) }
+
+    /// 空白か読点で区切った番号
+    private static func numbers(in value: String) -> [String] {
+        value.split { $0.isWhitespace || "、,，".contains($0) }.map(String.init)
+    }
+}

@@ -42,6 +42,8 @@ extension FolderChange.Operation {
         case .include: "対象に戻す"
         case .addDocument: "書類の追加"
         case .discardDocument: "書類の追加の取り消し"
+        case .merge: "案件のまとめ"
+        case .separate: "案件のまとめの取り消し"
         case .editBudget: "予算の変更"
         case .renamePeriod: "まとまりの改名"
         case .deleteBudget: "予算の削除"
