@@ -12,43 +12,32 @@ open("/tmp/d.plist", "wb").write(plistlib.dumps({"SUEnableAutomaticChecks": Fals
 sh("defaults", "import", "com.shinyaoguri.BudgetBridge", "/tmp/d.plist")
 def osa(s): return sh("osascript", "-e", s)
 def shot(n):
-    time.sleep(3); sh("screencapture", "-x", "-R20,40,1180,700", f"shots/{n}.png")
+    time.sleep(3); sh("screencapture", "-x", "-R0,0,1024,768", f"shots/{n}.png")
     sh("sips", "-s", "format", "jpeg", "-s", "formatOptions", "75", f"shots/{n}.png", "--out", f"/tmp/{n}.jpg")
     print(f"@@{n}@@" + base64.b64encode(open(f"/tmp/{n}.jpg", "rb").read()).decode() + "@@END", flush=True)
+sh("sh", "-c", "swiftc -o /tmp/ui ui.swift; defaults write com.apple.dock autohide -bool true; killall Dock")
 sh("open", "build/BudgetBridge.app", "--args", "-rootPath", root)
 time.sleep(12)
 P = 'tell application "System Events" to tell process "BudgetBridge" to '
-osa(P + "set frontmost to true"); osa(P + "set position of window 1 to {20, 40}"); osa(P + "set size of window 1 to {1180, 700}")
-FIND = """tell application "System Events" to tell process "BudgetBridge"
-repeat with e in (entire contents of %s)
-try
-if %s then
-%s
-return "found"
-end if
-end try
-end repeat
-end tell
-return "none" """
-def find(w, c, a): return osa(FIND % (w, c, a))
-find("window 1", 'role of e is "AXOutline"', "set selected of row 3 of e to true")
-time.sleep(2)
-def card(t): find("window 1", f'role of e is "AXButton" and ((name of e as text) contains "{t}" or (description of e as text) contains "{t}")', "click e")
-card("ノートPC")
+osa(P + "set frontmost to true"); osa(P + "set position of window 1 to {0, 32}"); osa(P + "set size of window 1 to {1024, 730}")
+def ui(*a): sh("/tmp/ui", *map(str, a)); time.sleep(2)
+def esc(): osa('tell application "System Events" to key code 53'); time.sleep(2)
+ui("click", "科研費A")
+ui("click", "見本のノート")
 shot("1-detail")
-find("window 1", 'role of e is "AXButton" and ((name of e as text) contains "まとめて印刷" or (description of e as text) contains "まとめて印刷")', "click e")
-time.sleep(4)
-shot("2-panel")
+ui("right", "見本のノート")
+shot("2-menu")
+esc()
+ui("click", "Finder で開く", 75)
+time.sleep(3)
+shot("3-panel")
 osa(P + "get entire contents of sheet 1 of window 1")
-osa('tell application "System Events" to key code 53')
-time.sleep(2)
-card("ノートPC")
-find("window 1", 'role of e is "AXButton" and ((name of e as text) contains "ノートPC" or (description of e as text) contains "ノートPC")', 'perform action "AXShowMenu" of e')
-shot("3-menu")
-osa('tell application "System Events" to key code 53')
-card("見本の部品")
-time.sleep(2)
-find("window 1", 'role of e is "AXButton" and ((name of e as text) contains "まとめて印刷" or (description of e as text) contains "まとめて印刷")', "click e")
+esc()
+ui("click", "見本の部品")
+ui("click", "Finder で開く", 75)
 shot("4-omitted")
-osa('tell application "System Events" to key code 36')
+ui("click", "残りを印刷")
+time.sleep(3)
 shot("5-rest")
+esc()
+shot("6-end")

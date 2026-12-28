@@ -56,7 +56,7 @@ import Testing
         #expect(bundle.document.pageCount == 1)
     }
 
-    @Test("A4 はそのままの大きさで、A3 と横向きは用紙に収めて、1 ページずつ出す")
+    @Test("A3 も横向きも、縦横の比を変えずに A4 の用紙に収め、1 ページずつ出す")
     func fitsPaper() throws {
         let bundle = PrintBundle()
         try bundle.add(pdf([Self.a4, CGSize(width: 842, height: 1191)]))
@@ -78,24 +78,39 @@ import Testing
         #expect(printed.pageCount == 3)
         for index in 0..<printed.pageCount {
             let page = try #require(printed.page(at: index))
-            let bounds = page.bounds(for: .mediaBox)
-            // 端まで塗ってあるので、縮みすぎると白く残り、はみ出すと縦横のどちらかが切れたまま黒くなる
-            let dark = try darkShare(of: page)
-            #expect(dark > 0.9, "\(index + 1) ページ目: 黒い割合 \(dark)、用紙 \(bounds)")
+            // 端まで塗ってあるので、黒い所の大きさが、印刷された書類の大きさになる
+            let (paper, dark) = try darkBox(of: page)
+            #expect(dark.width > paper.width * 0.9 && dark.height > paper.height * 0.9, "\(index): \(dark)")
+            // はみ出して切れると、周りの余白が無くなる
+            #expect(
+                CGRect(origin: .zero, size: paper).insetBy(dx: 1, dy: 1).contains(dark), "\(index): \(dark)")
+            #expect(abs(dark.height / dark.width - 842 / 595) < 0.03, "\(index): \(dark)")
         }
     }
 
-    private func darkShare(of page: PDFPage) throws -> Double {
-        let size = CGSize(width: 200, height: 283)
-        let image = try #require(
-            page.thumbnail(of: size, for: .mediaBox).cgImage(forProposedRect: nil, context: nil, hints: nil))
-        var pixels = [UInt8](repeating: 255, count: image.width * image.height)
-        let context = try #require(
-            CGContext(
-                data: &pixels, width: image.width, height: image.height, bitsPerComponent: 8,
-                bytesPerRow: image.width, space: CGColorSpaceCreateDeviceGray(),
-                bitmapInfo: CGImageAlphaInfo.none.rawValue))
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        return Double(pixels.count { $0 < 128 }) / Double(pixels.count)
+    private func darkBox(of page: PDFPage) throws -> (paper: CGSize, dark: CGRect) {
+        let size = page.bounds(for: .mediaBox).size
+        let width = Int(size.width)
+        let height = Int(size.height)
+        var pixels = [UInt8](repeating: 255, count: width * height)
+        try pixels.withUnsafeMutableBytes { buffer in
+            let context = try #require(
+                CGContext(
+                    data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                    bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                    bitmapInfo: CGImageAlphaInfo.none.rawValue))
+            page.draw(with: .mediaBox, to: context)
+        }
+        let dark = pixels.indices.filter { pixels[$0] < 128 }
+        let columns = dark.map { $0 % width }
+        let rows = dark.map { $0 / width }
+        let left = try #require(columns.min())
+        let right = try #require(columns.max())
+        let top = try #require(rows.min())
+        let bottom = try #require(rows.max())
+        return (
+            CGSize(width: width, height: height),
+            CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
+        )
     }
 }
