@@ -91,6 +91,7 @@ import Testing
         let edit = try edit(store, Self.blue)
         try write("終了: 2027-01-31\n")
         await store.refresh()
+        try await wait { store.ledger?.budgetMemos[Self.budget] == .text("終了: 2027-01-31\n") }
         try await store.save(edit)
         #expect(memo == "終了: 2027-01-31\n色: #2C8EFE\n")
     }
