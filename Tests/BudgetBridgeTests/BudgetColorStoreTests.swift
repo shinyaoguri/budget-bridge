@@ -133,18 +133,26 @@ import Testing
             budget: 100, deducted: 90, notDeducted: 0, considering: 0, consideringUncounted: 0, uncounted: [])
         let renderer = ImageRenderer(
             content: UsageRing(balance: balance).budgetTint(Self.budget).environment(\.budgetColors, colors))
-        let image = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
-        let color = try #require(image.colorAt(x: 26, y: 14)?.usingColorSpace(.sRGB))
-        let value = { (part: CGFloat) in UInt8((part * 255).rounded()) }
-        return BudgetColor(
-            red: value(color.redComponent), green: value(color.greenComponent),
-            blue: value(color.blueComponent))
+        let image = try #require(renderer.cgImage)
+        // 描いた画像の色空間は環境で変わるので、sRGB の 1 画素に写してから読む
+        var pixel = [UInt8](repeating: 0, count: 4)
+        try pixel.withUnsafeMutableBytes { bytes in
+            let context = try #require(
+                CGContext(
+                    data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                    space: try #require(CGColorSpace(name: CGColorSpace.sRGB)),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: -26, y: -14, width: image.width, height: image.height))
+        }
+        return BudgetColor(red: pixel[0], green: pixel[1], blue: pixel[2])
     }
 
     @Test("左の一覧の輪を、予算に付けた色で塗る。ほかの予算の色は使わない")
     func paintsRing() throws {
         let painted = try ringColor(BudgetColors([Self.budget: Self.red]))
-        #expect(abs(Int(painted.red) - 193) <= 3 && abs(Int(painted.green) - 48) <= 3)
+        for (found, expected) in [
+            (painted.red, Self.red.red), (painted.green, Self.red.green), (painted.blue, Self.red.blue),
+        ] { #expect(abs(Int(found) - Int(expected)) <= 4) }
         let plain = try ringColor(BudgetColors())
         #expect(plain != painted)
         #expect(try ringColor(BudgetColors([FolderPath(["B_1円"]): Self.red])) == plain)

@@ -21,7 +21,9 @@ os.makedirs("shots", exist_ok=True)
 def sh(*a):
     r = subprocess.run(a, capture_output=True, text=True, timeout=60); print(a[:2], r.returncode, r.stdout[-300:], r.stderr[-1500:]); return r
 def osa(s): return sh("osascript", "-e", s)
-def shot(n): time.sleep(2); sh("screencapture", "-x", "-R20,40,1180,674", f"shots/{n}.png")
+def shot(n):
+    time.sleep(2)
+    sh("screencapture", "-x", "-R20,40,1180,674", f"shots/{n}.png")
     sh("sips", "-s", "format", "jpeg", "-s", "formatOptions", "80", f"shots/{n}.png", "--out", f"/tmp/{n}.jpg")
     import base64
     print(f"@@{n}@@" + base64.b64encode(open(f"/tmp/{n}.jpg", "rb").read()).decode() + "@@END")
