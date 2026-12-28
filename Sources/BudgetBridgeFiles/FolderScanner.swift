@@ -78,6 +78,24 @@ public enum FolderScanner {
         try entries(of: folder).map { CaseFile(url: $0.url, name: $0.name, isFolder: $0.kind != .file) }
     }
 
+    /// 案件の中の PDF をすべて、`files(in:)` と同じ順に返す。中のフォルダにあるものは、名前にフォルダ名を添える
+    ///
+    /// リンクの先と、対象外の印が付いたフォルダは見ない
+    public static func pdfs(in folder: URL) throws -> [CaseFile] {
+        try entries(of: folder).flatMap { entry -> [CaseFile] in
+            switch entry.kind {
+            case .file:
+                let file = CaseFile(url: entry.url, name: entry.name, isFolder: false)
+                return file.isPDF ? [file] : []
+            case .folder where !ExclusionMark.isMarked(entry.name):
+                return try pdfs(in: entry.url).map {
+                    CaseFile(url: $0.url, name: "\(entry.name)/\($0.name)", isFolder: false)
+                }
+            case .folder, .linkedFolder: return []
+            }
+        }
+    }
+
     fileprivate enum Kind { case file, folder, linkedFolder }
 
     fileprivate struct Entry {

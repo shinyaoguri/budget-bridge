@@ -161,6 +161,25 @@ import Testing
         #expect(files.filter(\.isFolder).map(\.name) == ["控え"])
     }
 
+    @Test("案件の中の PDF だけを、一覧と同じ順に、中のフォルダの分も返す。対象外とリンクの先は見ない")
+    func pdfs() throws {
+        let item = try folder("科研費A_10万円/20_発注済/Acme 電球_500円")
+        try folder("別の場所")
+        try file("別の場所/よそ.pdf")
+        for name in ["10_納品書.PDF", "2_請求書.pdf", "メモ.txt", "写真.jpg"] {
+            try file("科研費A_10万円/20_発注済/Acme 電球_500円/\(name)")
+        }
+        for name in ["5_見積", "_古い", "名前だけ.pdf"] {
+            try folder("科研費A_10万円/20_発注済/Acme 電球_500円/\(name)")
+            try file("科研費A_10万円/20_発注済/Acme 電球_500円/\(name)/a.pdf")
+        }
+        try manager.createSymbolicLink(
+            at: item.appending(path: "リンク"), withDestinationURL: root.appending(path: "別の場所"))
+        let found = try FolderScanner.pdfs(in: item)
+        #expect(found.map(\.name) == ["2_請求書.pdf", "5_見積/a.pdf", "10_納品書.PDF", "名前だけ.pdf/a.pdf"])
+        for file in found { #expect(manager.fileExists(atPath: file.url.path)) }
+    }
+
     @Test("読んでも、中身も更新日時も変わらない")
     func readOnly() throws {
         try folder("科研費A_10万円/20_発注済/Acme 電球_500円")

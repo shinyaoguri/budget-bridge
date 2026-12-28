@@ -65,6 +65,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - `Tests/Samples/` は前の版のフォルダと設定の見本。`CompatibilityTests` が落ちたら、見本ではなくアプリを直す。読み方を足したら、見本も新しいファイルで足す。リリースに入った見本を変えると `./scripts/check-samples.sh` が落とす ([ADR 0098](docs/decisions/0098-frozen-samples.md))
 - フォルダを変える操作は `FolderChange` の `case` で表し、行うのと取り消すのに要る値だけを持たせる。足すと、逆向き・実行・画面の文・報告の名前の書き忘れはコンパイルで止まる。文の一覧は `Tests/BudgetBridgeTests/FailureMessages.txt` にあり、変えたら一緒に直す ([#182](https://github.com/shinyaoguri/budget-bridge/issues/182))
 - ウィンドウに重ねて出すもの (シート・ファイルの選択画面・確認) は `SheetPresenter` から開き、同時に 1 つだけにする。重ねると、後のものは出ないまま出したことになり、開き直すまで二度と出なくなる ([#185](https://github.com/shinyaoguri/budget-bridge/issues/185))
+- 印刷は `SheetPresenter.printPDFs` から行う。入らない PDF は、印刷画面を出す前に必ず伝える。PDF をつなぐのは `PrintBundle` だけで、印刷を許していない PDF はここで断る。`PDFDocument.printOperation` は使わない (プリンタの余白によって中身が端へずれる)
 - シートから行う操作は `SheetSubmission` で行い、できなかった理由をシートに出す。帯はシートの後ろに隠れるので、できたときの知らせだけを渡す
 - フォルダの変更もメモの保存も、`FolderChangeQueue.add` に並べて行う。知らない形式のフォルダを変えないための確認が、ここにある
 - ルートに置く AI 向けの案内は `RootGuide.agents`。このリポジトリの `AGENTS.md` とは別のもの。文章を変えたら、規則を知らない AI に頼んで効くことを確かめる ([ADR 0149](docs/decisions/0149-guide-for-agents.md))

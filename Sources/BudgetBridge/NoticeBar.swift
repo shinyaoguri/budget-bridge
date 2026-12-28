@@ -13,6 +13,13 @@ struct NoticeBar: View {
         let notices = Notices(ledger: ledger, scope: scope)
         if Self.isNeeded(for: notices, in: store) {
             VStack(alignment: .leading, spacing: 6) {
+                if let gathering = store.gathering, gathering.isSlow {
+                    HStack {
+                        ProgressView().controlSize(.small)
+                        Text("印刷する PDF を「\(gathering.name)」から集めています…")
+                        Button("やめる") { store.stopGathering() }
+                    }
+                }
                 if let problem = store.problem {
                     HStack {
                         Label(problem, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
@@ -40,7 +47,7 @@ struct NoticeBar: View {
     /// 出すものがあるか。無ければ、帯ごと出さない
     static func isNeeded(for notices: Notices, in store: LedgerStore) -> Bool {
         notices.hasRows || store.problem != nil || store.notice != nil || store.failure != nil
-            || formatMessage(in: store) != nil
+            || store.gathering?.isSlow == true || formatMessage(in: store) != nil
     }
 
     /// 番号をまだ読んでいる間は、読めないとは言わない
