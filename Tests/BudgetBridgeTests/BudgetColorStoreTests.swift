@@ -125,12 +125,11 @@ import Testing
     func renamedOutside() async throws {
         let store = await store()
         try await store.save(edit(store, Self.blue))
+        // 保存した後の読み直しが続いている間は、`refresh` を呼んでも読まない
+        try await wait { color(store) == Self.blue }
         try FileManager.default.moveItem(at: folder, to: root.appending(path: "2026年度/Z_20万円"))
-        // 保存した後の読み直しが続いていると `refresh` はすぐ戻るので、読み終わるのを待つ
         await store.refresh()
-        try await wait {
-            store.ledger?.budgetColors == [FolderPath(["2026年度", "Z_20万円"]): Self.blue]
-        }
+        #expect(store.ledger?.budgetColors == [FolderPath(["2026年度", "Z_20万円"]): Self.blue])
     }
 
     @Test("色のシートは、今の色から始める")
