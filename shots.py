@@ -19,9 +19,12 @@ open("/tmp/d.plist", "wb").write(plistlib.dumps(plist))
 subprocess.run(["defaults", "import", "com.shinyaoguri.BudgetBridge", "/tmp/d.plist"], check=True)
 os.makedirs("shots", exist_ok=True)
 def sh(*a):
-    r = subprocess.run(a, capture_output=True, text=True, timeout=60); print(a[:2], r.returncode, r.stdout[-1500:], r.stderr[-1500:]); return r
+    r = subprocess.run(a, capture_output=True, text=True, timeout=60); print(a[:2], r.returncode, r.stdout[-300:], r.stderr[-1500:]); return r
 def osa(s): return sh("osascript", "-e", s)
-def shot(n): time.sleep(2); sh("screencapture", "-x", f"shots/{n}.png")
+def shot(n): time.sleep(2); sh("screencapture", "-x", "-R20,40,1180,674", f"shots/{n}.png")
+    sh("sips", "-s", "format", "jpeg", "-s", "formatOptions", "80", f"shots/{n}.png", "--out", f"/tmp/{n}.jpg")
+    import base64
+    print(f"@@{n}@@" + base64.b64encode(open(f"/tmp/{n}.jpg", "rb").read()).decode() + "@@END")
 sh("open", "build/BudgetBridge.app", "--args", "-rootPath", root)
 time.sleep(12)
 P = 'tell application "System Events" to tell process "BudgetBridge" to '
@@ -30,15 +33,29 @@ osa(P + "set position of window 1 to {20, 40}")
 osa(P + "set size of window 1 to {1180, 700}")
 osa(P + "get {position, size} of window 1")
 shot("1-summary")
-# 左の一覧の行を選ぶ
-osa(P + 'get entire contents of window 1')
-osa(P + 'set selected of row 3 of outline 1 of scroll area 1 of group 1 of splitter group 1 of group 1 of window 1 to true')
+FIND = """tell application "System Events" to tell process "BudgetBridge"
+repeat with e in (entire contents of %s)
+try
+if %s then
+%s
+return "found"
+end if
+end try
+end repeat
+end tell
+return "none" """
+def row(n): osa(FIND % ("window 1", 'role of e is "AXOutline"', f"set selected of row {n} of e to true"))
+row(4)
 shot("2-board")
 osa(P + 'click menu item "予算の色を変える…" of menu 1 of menu bar item 3 of menu bar 1')
 shot("3-sheet")
-osa(P + 'click button "緑" of sheet 1 of window 1')
-shot("4-sheet-picked")
-osa(P + "key code 53")
-sh("defaults", "write", "-g", "AppleInterfaceStyle", "Dark")
+osa(FIND % ("sheet 1 of window 1", 'role of e is "AXButton" and description of e is "赤紫"', "click e"))
+shot("4-picked")
+osa(FIND % ("sheet 1 of window 1", 'role of e is "AXButton" and name of e is "決定"', "click e"))
+shot("5-after")
 osa('tell application "System Events" to tell appearance preferences to set dark mode to true')
-shot("5-dark")
+row(1)
+shot("6-dark")
+osa('tell application "System Events" to tell process "BudgetBridge" to keystroke "f" using command down')
+osa('tell application "System Events" to tell process "BudgetBridge" to keystroke "2026-1"')
+shot("7-search")

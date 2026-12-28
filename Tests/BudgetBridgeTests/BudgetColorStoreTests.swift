@@ -1,10 +1,10 @@
 import AppKit
-import BudgetBridgeCore
 import Foundation
 import SwiftUI
 import Testing
 
 @testable import BudgetBridge
+@testable import BudgetBridgeCore
 
 /// 一時的に作った本物のフォルダで、予算に色を付ける
 @MainActor @Suite final class BudgetColorStoreTests {
