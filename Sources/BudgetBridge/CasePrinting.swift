@@ -69,7 +69,7 @@ extension LedgerStore {
                 omitted.append(reason.message(for: file.name))
             }
         }
-        guard !bundle.isEmpty else {
+        guard !bundle.pages.isEmpty else {
             problem = (["「\(title)」の中に、印刷できる PDF がありません"] + omitted).joined(separator: "\n")
             return nil
         }
@@ -109,9 +109,8 @@ extension PrintBundle.Problem {
     ///
     /// - Returns: 画面を出せたか
     static func show(_ pdfs: GatheredPDFs) async -> Bool {
-        guard let window = NSApp.mainWindow, let operation = pdfs.bundle.operation(title: pdfs.title) else {
-            return false
-        }
+        guard let window = NSApp.mainWindow else { return false }
+        let operation = pdfs.bundle.operation(title: pdfs.title)
         let end = PrintEnd()
         await withCheckedContinuation { continuation in
             end.continuation = continuation

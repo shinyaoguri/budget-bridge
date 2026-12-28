@@ -64,9 +64,7 @@ import Testing
             return agrees
         } show: { pdfs in
             #expect(!sheets.canOpen)
-            let document = pdfs.bundle.document
-            shown.widths.append(
-                (0..<document.pageCount).compactMap { document.page(at: $0)?.bounds(for: .mediaBox).width })
+            shown.widths.append(pdfs.bundle.pages.map { $0.bounds(for: .mediaBox).width })
             return opens
         }
         return shown

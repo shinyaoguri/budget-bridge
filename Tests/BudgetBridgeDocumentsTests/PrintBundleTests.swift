@@ -26,15 +26,13 @@ import Testing
     }
 
     private func widths(_ bundle: PrintBundle) -> [CGFloat] {
-        (0..<bundle.document.pageCount).compactMap {
-            bundle.document.page(at: $0)?.bounds(for: .mediaBox).width
-        }
+        bundle.pages.map { $0.bounds(for: .mediaBox).width }
     }
 
     @Test("足した順に、すべてのページをつなぐ")
     func joins() throws {
         let bundle = PrintBundle()
-        #expect(bundle.isEmpty)
+        #expect(bundle.pages.isEmpty)
         try bundle.add(pdf([CGSize(width: 100, height: 200), CGSize(width: 110, height: 200)]))
         try bundle.add(pdf([CGSize(width: 120, height: 200)]))
         #expect(widths(bundle) == [100, 110, 120])
@@ -51,44 +49,57 @@ import Testing
         let restricted = try pdf(
             [Self.a4], options: [kCGPDFContextOwnerPassword: "b", kCGPDFContextAllowsPrinting: false])
         #expect(throws: PrintBundle.Problem.notPermitted) { try bundle.add(restricted) }
-        #expect(bundle.isEmpty)
+        #expect(bundle.pages.isEmpty)
         try bundle.add(pdf([Self.a4]))
-        #expect(bundle.document.pageCount == 1)
+        #expect(bundle.pages.count == 1)
     }
 
-    @Test("A3 も横向きも、縦横の比を変えずに A4 の用紙に収め、1 ページずつ出す")
-    func fitsPaper() throws {
-        let bundle = PrintBundle()
-        try bundle.add(pdf([Self.a4, CGSize(width: 842, height: 1191)]))
-        try bundle.add(pdf([CGSize(width: 842, height: 595)]))
-
+    /// 印刷する代わりに、PDF のファイルに出す
+    private func printed(_ bundle: PrintBundle) throws -> (document: PDFDocument, area: CGRect) {
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
         defer { try? FileManager.default.removeItem(at: file) }
         let info = NSPrintInfo()
         info.paperSize = Self.a4
         info.jobDisposition = .save
         info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = file
-        let operation = try #require(bundle.operation(title: "電球", info: info))
+        let operation = bundle.operation(title: "電球", info: info)
         #expect(operation.jobTitle == "電球")
         operation.showsPrintPanel = false
         operation.showsProgressPanel = false
         #expect(operation.run())
+        return (try #require(PDFDocument(data: Data(contentsOf: file))), info.imageablePageBounds)
+    }
 
-        let printed = try #require(PDFDocument(url: file))
-        #expect(printed.pageCount == 3)
-        for index in 0..<printed.pageCount {
-            let page = try #require(printed.page(at: index))
-            // 端まで塗ってあるので、黒い所の大きさが、印刷された書類の大きさになる
-            let (paper, dark) = try darkBox(of: page)
-            #expect(dark.width > paper.width * 0.9 && dark.height > paper.height * 0.9, "\(index): \(dark)")
-            // はみ出して切れると、周りの余白が無くなる
-            #expect(
-                CGRect(origin: .zero, size: paper).insetBy(dx: 1, dy: 1).contains(dark), "\(index): \(dark)")
-            #expect(abs(dark.height / dark.width - 842 / 595) < 0.03, "\(index): \(dark)")
+    @Test("A3 も横向きも回してあるページも、比を変えずに、印刷できる範囲の中央に収める")
+    func fitsPaper() throws {
+        let bundle = PrintBundle()
+        let landscape = CGSize(width: 842, height: 595)
+        try bundle.add(pdf([Self.a4, CGSize(width: 842, height: 1191), landscape]))
+        let turned = try #require(PDFDocument(data: pdf([landscape])))
+        turned.page(at: 0)?.rotation = 90
+        try bundle.add(#require(turned.dataRepresentation()))
+
+        let (document, area) = try printed(bundle)
+        #expect(document.pageCount == 4)
+        for index in 0..<document.pageCount {
+            // 端まで塗ってあるので、黒い所が、印刷された書類の場所になる
+            let dark = try darkBox(of: #require(document.page(at: index)))
+            #expect(area.insetBy(dx: -1.5, dy: -1.5).contains(dark), "\(index): \(dark) \(area)")
+            #expect(abs(dark.midX - area.midX) < 2 && abs(dark.midY - area.midY) < 2, "\(index): \(dark)")
+            #expect(abs(dark.height / dark.width - 842 / 595) < 0.02, "\(index): \(dark)")
+            #expect(dark.width > area.width - 3 || dark.height > area.height - 3, "\(index): \(dark)")
         }
     }
 
-    private func darkBox(of page: PDFPage) throws -> (paper: CGSize, dark: CGRect) {
+    @Test("用紙より小さいページは、広げも回しもしない")
+    func keepsSmall() throws {
+        let bundle = PrintBundle()
+        try bundle.add(pdf([CGSize(width: 300, height: 100)]))
+        let dark = try darkBox(of: #require(printed(bundle).document.page(at: 0)))
+        #expect(abs(dark.width - 300) < 2 && abs(dark.height - 100) < 2, "\(dark)")
+    }
+
+    private func darkBox(of page: PDFPage) throws -> CGRect {
         let size = page.bounds(for: .mediaBox).size
         let width = Int(size.width)
         let height = Int(size.height)
@@ -108,9 +119,8 @@ import Testing
         let right = try #require(columns.max())
         let top = try #require(rows.min())
         let bottom = try #require(rows.max())
-        return (
-            CGSize(width: width, height: height),
-            CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
-        )
+        // 画像の行は上から、用紙の座標は下から数える
+        return CGRect(
+            x: left, y: height - 1 - bottom, width: right - left + 1, height: bottom - top + 1)
     }
 }
