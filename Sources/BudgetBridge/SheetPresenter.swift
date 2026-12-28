@@ -105,7 +105,7 @@ enum OpenSheet: Identifiable {
     /// 予算の色を選ぶ画面を開く
     func chooseColor(of budget: Budget) {
         guard canOpen else { return }
-        sheet = .budgetColor(BudgetColorEdit(budget, color: store.preferences.budgetColors[budget.path]))
+        sheet = .budgetColor(BudgetColorEdit(budget, color: store.ledger?.budgetColors[budget.path]))
     }
 
     func chooseColorOfSelectedBudget() {

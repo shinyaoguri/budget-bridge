@@ -352,17 +352,6 @@ import Testing
             ])
     }
 
-    @Test("前の版が覚えた、予算の色を引き継ぐ")
-    func budgetColors() throws {
-        let store = OpenedRoot(defaults: try defaults(savedAs: "settings/3.json")).store
-        #expect(
-            store.preferences.budgetColors
-                == BudgetColors([
-                    FolderPath(["2026年度", "科研費A_10万円"]): BudgetColor(red: 44, green: 142, blue: 254),
-                    FolderPath(["学内_10万円"]): BudgetColor(red: 10, green: 11, blue: 12),
-                ]))
-    }
-
     /// 見本の設定を、このテストのルートのものとして入れる
     private func defaults(savedAs sample: String) throws -> UserDefaults {
         let text = try String(contentsOf: FormatSample.directory.appending(path: sample), encoding: .utf8)

@@ -49,18 +49,59 @@ import Testing
         #expect(BudgetColor(code: code) == nil)
     }
 
-    @Test("予算とまとまりの改名を追い、色を外すと何も残さない")
-    func relocates() {
-        let (period, renamed) = (FolderPath(["2026年度"]), FolderPath(["R8"]))
-        var colors = BudgetColors()
-        colors[period.appending("学内_10万円")] = Self.blue
-        colors.relocate(by: [
-            FolderRename(from: period.appending("学内_10万円"), to: period.appending("基盤_20万円")),
-            FolderRename(from: period, to: renamed),
+    @Test(
+        "予算のメモの項目から読む。文章の中と、色として読めない値は読まない",
+        arguments: [
+            ("色: #2C8EFE\n", true), ("種別: 補助金\r\n色：＃2c8efe \r\n\r\n文", true),
+            // 2 つあれば、読める初めのもの
+            ("色: 青\n色: #2C8EFE\n色: #000000\n", true),
+            ("", false), ("色: 青", false), ("色:", false), ("色 #2C8EFE", false),
+            ("種別: 補助金\n\n色: #2C8EFE", false), ("背景の色: #2C8EFE", false),
         ])
-        #expect(colors == BudgetColors([renamed.appending("基盤_20万円"): Self.blue]))
-        colors[renamed.appending("基盤_20万円")] = nil
-        #expect(colors == BudgetColors())
+    func readsMemo(text: String, isBlue: Bool) {
+        #expect(BudgetColor(memo: .text(text)) == (isBlue ? Self.blue : nil))
+    }
+
+    @Test("メモが無いか、読めていなければ、色は無い")
+    func withoutMemo() {
+        for memo in [nil, .unread, .unsupported] as [BudgetMemo?] { #expect(BudgetColor(memo: memo) == nil) }
+        var ledger = Ledger()
+        let path = FolderPath(["科研費A_10万円"])
+        ledger.budgetMemos = [path: .text("色: #2C8EFE"), FolderPath(["B_1円"]): .unread]
+        #expect(ledger.budgetColors == [path: Self.blue])
+    }
+
+    @Test(
+        "色の行だけを変え、ほかは書かれたまま残す",
+        arguments: [
+            (nil, "色: #2C8EFE\n"), ("", "色: #2C8EFE\n"),
+            ("終了: 2027-01-31\r\n謎の行\r\n\r\n文 \r\n", "終了: 2027-01-31\r\n謎の行\r\n色: #2C8EFE\r\n\r\n文 \r\n"),
+            ("終了: 2027-01-31", "終了: 2027-01-31\n色: #2C8EFE\n"),
+            ("文章だけ\n", "色: #2C8EFE\n\n文章だけ\n"),
+            ("色：#000000\n種別: 補助金\n", "色：#2C8EFE\n種別: 補助金\n"),
+            // 重なっていれば 1 つにする
+            ("色: #000000\n種別: 補助金\n色: #FFFFFF\n", "色: #2C8EFE\n種別: 補助金\n"),
+            // 色として読めないものは、人が書いたものなので残す
+            ("色: 青\n", "色: 青\n色: #2C8EFE\n"),
+            ("色: \n種別: 補助金\n", "色: #2C8EFE\n種別: 補助金\n"),
+        ] as [(String?, String)])
+    func writesMemo(old: String?, new: String) {
+        #expect(BudgetColor.newMemo(Self.blue, in: old).map { Array($0.utf8) } == Array(new.utf8))
+        #expect(BudgetColor.newMemo(Self.blue, in: new) == nil)
+    }
+
+    @Test(
+        "色を外すと、色の行だけを消す",
+        arguments: [
+            ("終了: 2027-01-31\n色: #2C8EFE\n\n文\n", "終了: 2027-01-31\n\n文\n"),
+            ("色: #2C8EFE\n色: #000000\n", ""), ("色: 青\n色: #2C8EFE\n", "色: 青\n"),
+            // 後ろの文章が、期間として読まれるようにならない
+            ("色: #2C8EFE\n\n終了: 2027-01-31 の予定\n", "色: \n\n終了: 2027-01-31 の予定\n"),
+        ])
+    func erasesFromMemo(old: String, new: String) {
+        #expect(BudgetColor.newMemo(nil, in: old) == new)
+        #expect(BudgetColor.newMemo(nil, in: new) == nil)
+        #expect(BudgetColor.newMemo(nil, in: nil) == nil)
     }
 
     private static func edit(_ texts: [String], from color: BudgetColor? = nil) throws -> BudgetColorEdit {

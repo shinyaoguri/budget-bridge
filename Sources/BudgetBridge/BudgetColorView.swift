@@ -11,7 +11,7 @@ extension Color {
 
 extension EnvironmentValues {
     /// 予算に付けた色。`ContentView` が入れる
-    @Entry var budgetColors = BudgetColors()
+    @Entry var budgetColors: [FolderPath: BudgetColor] = [:]
 }
 
 extension View {
@@ -43,12 +43,11 @@ extension BudgetColorEdit.Problem: InputProblem {
     var isUnfilled: Bool { self == .unfilled }
 }
 
-/// 予算の色を選ぶシート。用意した色を押すか、RGB の値で決める。フォルダは変えない
+/// 予算の色を選ぶシート。用意した色を押すか、RGB の値で決める。決定を押すと、予算のメモに書く
 struct BudgetColorView: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State var edit: BudgetColorEdit
-    /// 色は Mac の中に置くだけで、できないことが無い。ほかのシートと同じボタンを出すために渡す
     @State private var submission = SheetSubmission()
 
     private static let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 10)
@@ -78,17 +77,19 @@ struct BudgetColorView: View {
                 }
             }
             .padding(20)
+            .disabled(submission.isRunning)
             SheetFooter(
                 title: "見え方", submission: submission, confirmLabel: "決定",
                 canConfirm: (try? color.get()) != nil, confirm: confirm
             ) {
                 InputOutcome(outcome: color, ready: sample).frame(minHeight: 32)
             } notes: {
-                Text("色はこの Mac だけで覚え、フォルダは変えません").foregroundStyle(.secondary)
+                Text("予算の「\(Memo.fileName)」に書くので、フォルダを共有している Mac でも同じ色になります").foregroundStyle(.secondary)
             } extraButtons: {
             }
         }
         .frame(width: 460)
+        .onChange(of: edit) { submission.forgetRefusal() }
     }
 
     private func channel(_ channel: BudgetColorEdit.Channel) -> some View {
@@ -128,9 +129,14 @@ struct BudgetColorView: View {
     }
 
     private func confirm() {
-        guard case .success(let color) = color else { return }
-        store.setColor(color, of: edit.budget)
-        dismiss()
+        guard (try? color.get()) != nil else { return }
+        Task {
+            let isDone = await submission.run(on: store) { () async throws(ChangeRefusal) in
+                try await store.save(edit)
+                return []
+            }
+            if isDone { dismiss() }
+        }
     }
 }
 

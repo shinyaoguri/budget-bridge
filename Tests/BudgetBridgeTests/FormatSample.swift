@@ -95,6 +95,8 @@ struct FolderMeaning: Decodable, Equatable {
         var balance: Balance?
         /// メモに書いた日付の、名前と日付。早い順。無ければ `nil`
         var dates: [[String]]?
+        /// メモに書いた色。`#2C8EFE` の形。無ければ `nil`
+        var color: String?
         var stages: [Stage]
         var cases: [Case]
     }
@@ -184,7 +186,7 @@ extension FolderMeaning {
                         deducted: $0.deducted, notDeducted: $0.notDeducted, remaining: $0.remaining,
                         isIncomplete: $0.isIncomplete ? true : nil)
                 },
-                dates: dates.isEmpty ? nil : dates,
+                dates: dates.isEmpty ? nil : dates, color: ledger.budgetColors[budget.path]?.code,
                 stages: flows.flatMap { flow in
                     let stages = budget.stages(inFlow: flow).map(\.stage)
                     return stages.map { stage in

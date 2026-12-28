@@ -10,14 +10,12 @@ import Testing
 @MainActor @Suite final class BudgetColorStoreTests {
     private let root: URL
     private let undoManager = UndoManager()
-    private let defaults: UserDefaults
     private static let budget = FolderPath(["2026年度", "A_10万円"])
     private static let (red, blue) = (
         BudgetColor(red: 193, green: 48, blue: 69), BudgetColor(red: 44, green: 142, blue: 254)
     )
 
     init() throws {
-        defaults = TemporaryDefaults()
         root = FileManager.default.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
         for stage in ["20_発注済/電球_500円", "80_完了"] {
             try FileManager.default.createDirectory(
@@ -29,14 +27,30 @@ import Testing
 
     private func store() async -> LedgerStore {
         let store = LedgerStore(
-            root: root, defaults: defaults, trash: { try FileManager.default.removeItem(at: $0) })
+            root: root, defaults: TemporaryDefaults(), trash: { try FileManager.default.removeItem(at: $0) })
         store.undoManager = undoManager
         await store.refresh()
         return store
     }
 
-    /// 次に起動したときに読む色
-    private var saved: BudgetColors { LedgerStore(root: root, defaults: defaults).preferences.budgetColors }
+    private var folder: URL { root.appending(path: "2026年度/A_10万円") }
+    private var memo: String? {
+        try? String(contentsOf: folder.appending(path: "メモ.txt"), encoding: .utf8)
+    }
+
+    private func write(_ text: String) throws {
+        try Data(text.utf8).write(to: folder.appending(path: "メモ.txt"))
+    }
+
+    /// 画面と同じく、今の色から始める
+    private func edit(_ store: LedgerStore, _ color: BudgetColor?) throws -> BudgetColorEdit {
+        let budget = try #require(store.ledger?.budgets.first)
+        var edit = BudgetColorEdit(budget, color: store.ledger?.budgetColors[budget.path])
+        edit.choose(color)
+        return edit
+    }
+
+    private func color(_ store: LedgerStore) -> BudgetColor? { store.ledger?.budgetColors.values.first }
 
     private func wait(until condition: () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(30)
@@ -46,76 +60,79 @@ import Testing
         }
     }
 
-    @Test("付けた色を、フォルダに何も書かずに、次の起動でも保つ。外すと設定にも残さない")
-    func remembers() async throws {
+    @Test("付けた色を予算のメモに書き、同じフォルダを開いた別の Mac でも同じ色になる。取り消してやり直せる")
+    func shares() async throws {
         let store = await store()
-        let before = try FileManager.default.subpathsOfDirectory(atPath: root.path).sorted()
-        store.setColor(Self.blue, of: Self.budget)
-        await store.refresh()
-        #expect(store.preferences.budgetColors[Self.budget] == Self.blue)
-        #expect(saved == BudgetColors([Self.budget: Self.blue]))
-        #expect(try FileManager.default.subpathsOfDirectory(atPath: root.path).sorted() == before)
-        store.setColor(nil, of: Self.budget)
-        #expect(saved == BudgetColors())
-        #expect(defaults.dictionary(forKey: "budgetColors")?.isEmpty == true)
-    }
+        try await store.save(edit(store, Self.blue))
+        #expect(memo == "色: #2C8EFE\n")
+        try await wait { color(store) == Self.blue }
+        #expect(color(await self.store()) == Self.blue)
 
-    @Test("色の変更を取り消してやり直せる。同じ色を選び直しても、取り消すものを増やさない")
-    func undo() async {
-        undoManager.groupsByEvent = false
-        let store = await store()
-        func grouped(_ change: () -> Void) {
-            undoManager.beginUndoGrouping()
-            change()
-            undoManager.endUndoGrouping()
-        }
-        store.setColor(nil, of: Self.budget)
-        #expect(!undoManager.canUndo)
-        grouped { store.setColor(Self.blue, of: Self.budget) }
-        grouped { store.setColor(Self.red, of: Self.budget) }
         undoManager.undo()
-        #expect(saved[Self.budget] == Self.blue)
-        undoManager.undo()
-        #expect(saved[Self.budget] == nil)
-        #expect(!undoManager.canUndo)
+        try await wait { color(store) == nil }
+        #expect(memo == nil)
         undoManager.redo()
-        #expect(saved[Self.budget] == Self.blue)
+        try await wait { color(store) == Self.blue }
+        #expect(store.problem == nil)
     }
 
-    @Test("予算の名前と金額を変えても、その取り消しの後も、色を保つ")
-    func renames() async throws {
+    @Test("同じ色を選び直しても、何も書かず、取り消すものも増やさない")
+    func unchanged() async throws {
+        try write("色：#2c8efe")
         let store = await store()
-        store.setColor(Self.blue, of: Self.budget)
-        undoManager.removeAllActions()
-        var edit = BudgetEdit(try #require(store.ledger?.budgets.first))
-        edit.name = "Z"
-        edit.amount = "20万円"
-        try await store.save(edit)
-        try await wait { store.ledger?.budgets.first?.name == "Z" }
-        let renamed = try #require(store.ledger?.budgets.first?.path)
-        #expect(saved == BudgetColors([renamed: Self.blue]))
-        undoManager.undo()
-        try await wait { store.ledger?.budgets.first?.name == "A" }
-        #expect(saved == BudgetColors([Self.budget: Self.blue]))
+        try await store.save(edit(store, Self.blue))
+        #expect(memo == "色：#2c8efe")
+        #expect(!undoManager.canUndo)
     }
 
-    @Test("読めない色が設定にあっても、ほかの色は読む")
-    func unreadable() {
-        let path = Self.budget.components
-        defaults.set(
-            [
-                root.path: [
-                    ["path": path, "color": "青"], ["path": path], ["color": "#000000"],
-                    ["path": ["B_1円"], "color": "#2C8EFE"],
-                ] as [[String: Any]]
-            ], forKey: "budgetColors")
-        #expect(saved == BudgetColors([FolderPath(["B_1円"]): Self.blue]))
+    @Test("シートを開いた後に別の Mac で書き足された日付を残す")
+    func keepsOthers() async throws {
+        let store = await store()
+        let edit = try edit(store, Self.blue)
+        try write("終了: 2027-01-31\n")
+        await store.refresh()
+        try await store.save(edit)
+        #expect(memo == "終了: 2027-01-31\n色: #2C8EFE\n")
+    }
+
+    @Test("読み直す前にほかで書き換えられていれば、上書きせずに理由を出す")
+    func changedElsewhere() async throws {
+        let store = await store()
+        let edit = try edit(store, Self.blue)
+        try write("ほかで書いた")
+        let refusal = await #expect(throws: ChangeRefusal.self) { try await store.save(edit) }
+        #expect(refusal?.message.contains("ほかで書き換えられた") == true)
+        #expect(memo == "ほかで書いた")
+        // 読み直した後なら、足して書ける
+        try await wait { store.ledger?.budgetMemos[Self.budget] == .text("ほかで書いた") }
+        try await store.save(edit)
+        #expect(memo == "色: #2C8EFE\n\nほかで書いた")
+    }
+
+    @Test("UTF-8 で読めないメモは、書き換えずに理由を出す")
+    func unsupported() async throws {
+        let data = Data([0x82, 0xA0, 0xFF])
+        try data.write(to: folder.appending(path: "メモ.txt"))
+        let store = await store()
+        await #expect(throws: ChangeRefusal(message: "「メモ.txt」が UTF-8 のテキストではないので、色を変えられません")) {
+            try await store.save(edit(store, Self.blue))
+        }
+        #expect(try Data(contentsOf: folder.appending(path: "メモ.txt")) == data)
+    }
+
+    @Test("アプリの外で予算の名前を変えても、色は付いたまま")
+    func renamedOutside() async throws {
+        let store = await store()
+        try await store.save(edit(store, Self.blue))
+        try FileManager.default.moveItem(at: folder, to: root.appending(path: "2026年度/Z_20万円"))
+        await store.refresh()
+        #expect(store.ledger?.budgetColors == [FolderPath(["2026年度", "Z_20万円"]): Self.blue])
     }
 
     @Test("色のシートは、今の色から始める")
     func opensWithCurrentColor() async throws {
+        try write("色: #2C8EFE\n")
         let store = await store()
-        store.setColor(Self.blue, of: Self.budget)
         store.budgetSelection = .budget(Self.budget)
         let sheets = SheetPresenter { store }
         sheets.chooseColorOfSelectedBudget()
@@ -128,7 +145,7 @@ import Testing
     }
 
     /// 輪の、真上から時計回りに 1/4 の所の色
-    private func ringColor(_ colors: BudgetColors) throws -> BudgetColor {
+    private func ringColor(_ colors: [FolderPath: BudgetColor]) throws -> BudgetColor {
         let balance = Balance(
             budget: 100, deducted: 90, notDeducted: 0, considering: 0, consideringUncounted: 0, uncounted: [])
         let renderer = ImageRenderer(
@@ -150,12 +167,12 @@ import Testing
 
     @Test("左の一覧の輪を、予算に付けた色で塗る。ほかの予算の色は使わない")
     func paintsRing() throws {
-        let painted = try ringColor(BudgetColors([Self.budget: Self.red]))
+        let painted = try ringColor([Self.budget: Self.red])
         for (found, expected) in [
             (painted.red, Self.red.red), (painted.green, Self.red.green), (painted.blue, Self.red.blue),
         ] { #expect(abs(Int(found) - Int(expected)) <= 4) }
-        let plain = try ringColor(BudgetColors())
+        let plain = try ringColor([:])
         #expect(plain != painted)
-        #expect(try ringColor(BudgetColors([FolderPath(["B_1円"]): Self.red])) == plain)
+        #expect(try ringColor([FolderPath(["B_1円"]): Self.red]) == plain)
     }
 }

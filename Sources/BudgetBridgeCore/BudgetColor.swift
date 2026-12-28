@@ -10,7 +10,7 @@ public struct BudgetColor: Hashable, Sendable {
         self.blue = blue
     }
 
-    /// `#1E90FF` の形。設定にはこの形で残すので、変えない
+    /// `#1E90FF` の形。メモにはこの形で残すので、変えない
     public var code: String {
         "#"
             + [red, green, blue].map { value in
@@ -57,22 +57,67 @@ public struct BudgetColor: Hashable, Sendable {
     ]
 }
 
-/// 人が付けた、予算の色。
-///
-/// 見た目の好みなので、フォルダには書かない (docs/decisions/0216)。色を付けていない予算は入れない
-public struct BudgetColors: Hashable, Sendable {
-    public private(set) var colors: [FolderPath: BudgetColor]
+extension BudgetColor {
+    /// 予算の `メモ.txt` に色を書く項目
+    public static let itemName = "色"
 
-    public init(_ colors: [FolderPath: BudgetColor] = [:]) { self.colors = colors }
-
-    /// この予算の色。付けていなければ `nil`
-    public subscript(budget: FolderPath) -> BudgetColor? {
-        get { colors[budget] }
-        set { colors[budget] = newValue }
+    /// 予算のメモに書いてある色 (docs/decisions/0216)。書いていないか、色として読めなければ `nil`
+    ///
+    /// 2 つ以上あれば、初めの 1 つを使う
+    public init?(memo: BudgetMemo?) {
+        guard case .text(let text) = memo,
+            let color = Memo(text: text).lines.lazy.compactMap(Self.color).first
+        else { return nil }
+        self = color
     }
 
-    public mutating func relocate(by renames: [FolderRename]) {
-        colors = Dictionary(colors.map { ($0.key.relocated(by: renames), $0.value) }) { first, _ in first }
+    /// 色だけを変えたメモ。変わらなければ `nil`。
+    ///
+    /// ほかの行と文章は、書かれたまま残す。色として読めない `色: 青` のような行は、人が別の意味で書いたものとみなして触れない
+    ///
+    /// - Parameters:
+    ///   - color: `nil` なら、色を外す
+    ///   - text: 今のメモ。ファイルが無ければ `nil`
+    public static func newMemo(_ color: BudgetColor?, in text: String?) -> String? {
+        guard BudgetColor(memo: text.map(BudgetMemo.text)) != color else { return nil }
+        var memo = Memo(text: text ?? "")
+        var unwanted = memo.lines.indices.filter { Self.color(memo.lines[$0]) != nil }
+        if let color {
+            if !unwanted.isEmpty {
+                memo.setValue(color.code, at: unwanted.removeFirst())
+            } else if let empty = memo.lines.firstIndex(where: { isItem($0) && $0.value.isEmpty }) {
+                memo.setValue(color.code, at: empty)
+            } else {
+                memo.addItem(named: itemName)
+                memo.setValue(color.code, at: memo.lines.count - 1)
+            }
+        }
+        for index in unwanted.reversed() {
+            var rest = memo
+            rest.removeItem(at: index)
+            // 項目が 1 つも無くなると、後ろの文章が項目として読まれることがある。そのときは、項目を空にして残す
+            if memo.lines.count(where: { $0.name != nil }) == 1, !rest.lines.isEmpty {
+                memo.setValue("", at: index)
+            } else {
+                memo = rest
+            }
+        }
+        return memo.text
+    }
+
+    private static func color(_ line: Memo.Line) -> BudgetColor? {
+        isItem(line) ? BudgetColor(code: NameText.canonical(line.value)) : nil
+    }
+
+    private static func isItem(_ line: Memo.Line) -> Bool {
+        line.name.map(NameText.canonical) == itemName
+    }
+}
+
+extension Ledger {
+    /// 予算に付けた色。付けていない予算は入れない
+    public var budgetColors: [FolderPath: BudgetColor] {
+        budgetMemos.compactMapValues { BudgetColor(memo: $0) }
     }
 }
 

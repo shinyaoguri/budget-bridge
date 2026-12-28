@@ -77,7 +77,7 @@ struct ContentView: View {
             Text(DiscardAlert.message(folderName: store.openedCase?.card.folderName ?? ""))
         }
         // シートの中でも使うので、シートより外側に付ける
-        .environment(\.budgetColors, store.preferences.budgetColors)
+        .environment(\.budgetColors, store.ledger?.budgetColors ?? [:])
         .onChange(of: undoManager, initial: true) { store.undoManager = undoManager }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
             _ in
