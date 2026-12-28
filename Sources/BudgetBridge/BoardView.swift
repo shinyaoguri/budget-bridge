@@ -251,6 +251,7 @@ extension ColumnView {
         } else {
             MoveMenu(card: card)
             Divider()
+            PrintCaseButton(item: card.id).labelStyle(.titleOnly)
             MergeCaseButton(card: card)
             Button("対象外にする") { Task { await store.setExcluded(true, card.id) } }
         }

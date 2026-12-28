@@ -33,11 +33,18 @@ struct CaseDetailView: View {
                 .labelStyle(.titleAndIcon)
                 .disabled(url == nil)
                 .help("この案件のフォルダを Finder で開く")
+            PrintCaseButton(item: card.id).labelStyle(.iconOnly).disabled(!mayHavePDF)
             Button("詳細を閉じる", systemImage: "sidebar.trailing", action: close)
         }
         // 読み直すたびに、開いている案件の中も読み直す
         .task(id: Reading(url: url, at: store.lastRead)) { await store.readFiles() }
         .task(id: Reading(url: url, at: store.lastRead)) { await store.readMemo() }
+    }
+
+    /// 中のフォルダに PDF があるかは、押すまで分からない
+    private var mayHavePDF: Bool {
+        guard case .success(let files) = store.files else { return url != nil }
+        return files.contains { $0.isPDF || $0.isFolder }
     }
 
     private struct Reading: Hashable {

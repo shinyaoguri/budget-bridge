@@ -11,6 +11,7 @@ final class LedgerStore {
     typealias ReadMemo = @Sendable (_ folder: URL) throws -> MemoFile
     typealias ListFiles = @Sendable (_ folder: URL) throws -> [CaseFile]
     typealias SearchMemo = @Sendable (_ folder: URL, _ fetching: Bool) throws -> MemoFile
+    typealias ReadPDF = @Sendable (_ file: URL) throws -> Data
     typealias Trash = @Sendable (_ folder: URL) throws -> Void
     typealias Watch = @Sendable (_ root: URL) -> AsyncStream<Void>
 
@@ -54,6 +55,8 @@ final class LedgerStore {
     }
     /// 検索欄の文字と、探すために集めたもの。変えるのは `LedgerStore+Search.swift` から
     var search = CaseSearch()
+    /// 印刷する PDF を集めている途中なら、その案件。変えるのは `CasePrinting.swift` から
+    var gathering: PDFGathering?
     /// 左で選んだ範囲。改名をしても追い続ける
     private var shownBudget: BudgetSelection? = .all
     /// 選んでいるルートの、見た目の好み
@@ -89,6 +92,7 @@ final class LedgerStore {
     @ObservationIgnored private let readMemoFile: ReadMemo
     @ObservationIgnored private let listFiles: ListFiles
     @ObservationIgnored let searchMemo: SearchMemo
+    @ObservationIgnored let readPDF: ReadPDF
     @ObservationIgnored private let trash: Trash
     @ObservationIgnored let extract: DocumentImport.Extract
     @ObservationIgnored let suggest: DocumentImport.Suggest
@@ -103,6 +107,7 @@ final class LedgerStore {
         readMemo: @escaping ReadMemo = { try FolderScanner.memo(in: $0) },
         listFiles: @escaping ListFiles = { try FolderScanner.files(in: $0) },
         searchMemo: @escaping SearchMemo = { try FolderScanner.memo(in: $0, fetching: $1) },
+        readPDF: @escaping ReadPDF = { try SourceDocument.read($0, keepsOriginal: true).data },
         trash: @escaping Trash = { try FolderWriter.moveToTrash($0) },
         extract: @escaping DocumentImport.Extract = DocumentImport.extractText,
         suggest: @escaping DocumentImport.Suggest = DocumentImport.suggestTitle,
@@ -116,6 +121,7 @@ final class LedgerStore {
         readMemoFile = readMemo
         self.listFiles = listFiles
         self.searchMemo = searchMemo
+        self.readPDF = readPDF
         self.trash = trash
         self.extract = extract
         self.suggest = suggest

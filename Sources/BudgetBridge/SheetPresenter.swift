@@ -44,6 +44,8 @@ enum OpenSheet: Identifiable {
     private(set) var budgetToDelete: Budget?
     /// 別の案件に重ねて落とした案件。まとめるかを確かめている。閉じるときは `nil` にする
     private(set) var overlap: CaseOverlap?
+    /// 印刷画面か、その前の確認を出しているか
+    private(set) var isPrinting = false
     @ObservationIgnored private let currentStore: () -> LedgerStore
     private var store: LedgerStore { currentStore() }
 
@@ -53,7 +55,7 @@ enum OpenSheet: Identifiable {
     /// ほかに何も開いていないか。入力を捨てるかを確かめている間も、開いているとみなす
     var canOpen: Bool {
         sheet == nil && filePicker == nil && budgetToDelete == nil && overlap == nil
-            && store.heldSelection == nil
+            && !isPrinting && store.heldSelection == nil
     }
 
     var canCreateCase: Bool { canOpen && store.ledger?.budgets.isEmpty == false }
@@ -137,6 +139,31 @@ enum OpenSheet: Identifiable {
     }
 
     func closeOverlap() { overlap = nil }
+
+    /// 案件の中の PDF を集めて、1 つの印刷画面を出す。入らないものがあれば、先に確かめる
+    ///
+    /// - Parameters:
+    ///   - confirm: 残りだけを印刷してよいか
+    ///   - show: 印刷画面を出し、閉じるまで待つ。出せなければ `false`
+    func printPDFs(
+        of item: FolderPath, confirm: (GatheredPDFs) async -> Bool = PrintPanel.confirm,
+        show: (GatheredPDFs) async -> Bool = PrintPanel.show
+    ) async {
+        let store = store
+        guard canOpen, let pdfs = await store.gatherPDFs(of: item) else { return }
+        // 集めている間に、別のフォルダを選び直した
+        guard store === self.store else { return }
+        guard canOpen else {
+            store.problem = "ほかの画面を開いていたので、「\(pdfs.title)」を印刷しませんでした。閉じてから、もう一度印刷してください"
+            return
+        }
+        isPrinting = true
+        defer { isPrinting = false }
+        if !pdfs.omitted.isEmpty {
+            guard await confirm(pdfs) else { return }
+        }
+        if !(await show(pdfs)) { store.problem = "「\(pdfs.title)」の印刷画面を開けませんでした" }
+    }
 
     func reportProblem() {
         guard canOpen else { return }
