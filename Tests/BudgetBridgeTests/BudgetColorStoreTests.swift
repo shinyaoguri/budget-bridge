@@ -135,12 +135,13 @@ import Testing
             content: UsageRing(balance: balance).budgetTint(Self.budget).environment(\.budgetColors, colors))
         let image = try #require(renderer.cgImage)
         // 描いた画像の色空間は環境で変わるので、sRGB の 1 画素に写してから読む
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         var pixel = [UInt8](repeating: 0, count: 4)
         try pixel.withUnsafeMutableBytes { bytes in
             let context = try #require(
                 CGContext(
                     data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                    space: try #require(CGColorSpace(name: CGColorSpace.sRGB)),
+                    space: space,
                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
             context.draw(image, in: CGRect(x: -26, y: -14, width: image.width, height: image.height))
         }

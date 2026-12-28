@@ -1,7 +1,7 @@
 name: shots
 on:
   push:
-    branches: [claude/project-thread-47oddg]
+    branches: [disabled]
 permissions:
   contents: read
 jobs:
