@@ -1,0 +1,129 @@
+{
+  "note": "予算のメモに書いた色",
+  "folders": [
+    "2026年度/色だけ_10万円/20_発注済/電球_100円",
+    "2026年度/色だけ_10万円/80_完了",
+    "2026年度/色と日付_10万円/20_発注済/電球_200円",
+    "2026年度/色と日付_10万円/80_完了",
+    "2026年度/色ではない_10万円/20_発注済/電球_300円",
+    "2026年度/色ではない_10万円/80_完了"
+  ],
+  "files": {
+    "はじめにお読みください.txt": "形式: 1\n",
+    "2026年度/色だけ_10万円/メモ.txt": "色: #2C8EFE\n",
+    "2026年度/色と日付_10万円/メモ.txt": "終了: 2027-01-31\r\n色：#0a0b0c\r\n\r\n文\r\n",
+    "2026年度/色ではない_10万円/メモ.txt": "色: 青\n\n色: #000000 は、文章の中なので読まない\n"
+  },
+  "meaning": {
+    "budgets": [
+      {
+        "period": "2026年度",
+        "name": "色だけ",
+        "amount": "100000円",
+        "balance": {
+          "deducted": 100,
+          "notDeducted": 0,
+          "remaining": 99900
+        },
+        "color": "#2C8EFE",
+        "stages": [
+          {
+            "name": "発注済",
+            "deducts": true,
+            "next": [
+              "完了"
+            ]
+          },
+          {
+            "name": "完了",
+            "deducts": true,
+            "next": []
+          }
+        ],
+        "cases": [
+          {
+            "stage": "発注済",
+            "folder": "電球_100円",
+            "title": "電球",
+            "amount": "100円",
+            "labels": []
+          }
+        ]
+      },
+      {
+        "period": "2026年度",
+        "name": "色と日付",
+        "amount": "100000円",
+        "balance": {
+          "deducted": 200,
+          "notDeducted": 0,
+          "remaining": 99800
+        },
+        "dates": [
+          [
+            "終了",
+            "2027-01-31"
+          ]
+        ],
+        "color": "#0A0B0C",
+        "stages": [
+          {
+            "name": "発注済",
+            "deducts": true,
+            "next": [
+              "完了"
+            ]
+          },
+          {
+            "name": "完了",
+            "deducts": true,
+            "next": []
+          }
+        ],
+        "cases": [
+          {
+            "stage": "発注済",
+            "folder": "電球_200円",
+            "title": "電球",
+            "amount": "200円",
+            "labels": []
+          }
+        ]
+      },
+      {
+        "period": "2026年度",
+        "name": "色ではない",
+        "amount": "100000円",
+        "balance": {
+          "deducted": 300,
+          "notDeducted": 0,
+          "remaining": 99700
+        },
+        "stages": [
+          {
+            "name": "発注済",
+            "deducts": true,
+            "next": [
+              "完了"
+            ]
+          },
+          {
+            "name": "完了",
+            "deducts": true,
+            "next": []
+          }
+        ],
+        "cases": [
+          {
+            "stage": "発注済",
+            "folder": "電球_300円",
+            "title": "電球",
+            "amount": "300円",
+            "labels": []
+          }
+        ]
+      }
+    ],
+    "excluded": []
+  }
+}

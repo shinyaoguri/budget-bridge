@@ -93,8 +93,11 @@ private struct FoundCaseRow: View {
                 .foregroundStyle(.secondary).frame(width: 84, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(found.name.title.isEmpty ? "件名なし" : found.name.title).lineLimit(2)
-                Text(([found.card.place] + found.name.labels.map { "#\($0)" }).joined(separator: "  "))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                HStack(spacing: 4) {
+                    BudgetDot(budget: found.card.budgetPath)
+                    Text(([found.card.place] + found.name.labels.map { "#\($0)" }).joined(separator: "  "))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
                 ForEach(found.memoLines, id: \.self) { line in
                     Label(line, systemImage: "note.text").font(.caption).foregroundStyle(.secondary)
                         .lineLimit(1).accessibilityLabel("メモ: \(line)")

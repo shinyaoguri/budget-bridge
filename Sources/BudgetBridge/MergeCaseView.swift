@@ -93,8 +93,11 @@ private struct CandidateRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(found.name.title.isEmpty ? "件名なし" : found.name.title).lineLimit(2)
-                Text("\(found.card.place)  \(found.stageText)").font(.caption).foregroundStyle(.secondary)
-                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    BudgetDot(budget: found.card.budgetPath)
+                    Text("\(found.card.place)  \(found.stageText)").font(.caption)
+                        .foregroundStyle(.secondary).lineLimit(1)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 2) {

@@ -33,7 +33,7 @@ import Testing
     /// 開き方のすべて
     enum Opening: CaseIterable {
         case createCase, importDocuments, createBudget, edit, rename, report, chooseRoot, chooseDocuments
-        case addDocuments, delete, merge, overlap
+        case addDocuments, delete, merge, overlap, color
     }
 
     private func open(_ opening: Opening, _ sheets: SheetPresenter, _ store: LedgerStore) throws {
@@ -43,6 +43,7 @@ import Testing
         case .importDocuments: sheets.importDocuments([URL(filePath: "/ダミー/a.pdf")])
         case .createBudget: sheets.createBudget()
         case .edit: sheets.edit(budget)
+        case .color: sheets.chooseColor(of: budget)
         case .rename: sheets.rename(try #require(PeriodRename(FolderPath(["2026年度"]))))
         case .report: sheets.reportProblem()
         case .chooseRoot: sheets.open(.root)

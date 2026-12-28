@@ -19,6 +19,8 @@ struct UsageRing: View {
 
     /// 金額が無ければ `nil`
     let balance: Balance?
+    /// 色の見え方を試すときの割合。残額の代わりに使う
+    var sampleRatio: Double?
     /// 選ばれている行では背景がアクセント色になるので、輪を、ほかの文字と同じ色にする
     @Environment(\.backgroundProminence) private var prominence
 
@@ -26,7 +28,7 @@ struct UsageRing: View {
         let isSelected = prominence == .increased
         let color = isSelected ? AnyShapeStyle(.primary) : ChartStyle.used
         ZStack {
-            if let ratio = balance?.usedRatio {
+            if let ratio = sampleRatio ?? balance?.usedRatio {
                 let arcs = Arcs(ratio: ratio)
                 // 左の一覧では重ねた色が混ざって濁るので、弧どうしを重ねない
                 arc(from: 0, to: arcs.over, ChartStyle.over)

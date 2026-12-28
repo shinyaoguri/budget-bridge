@@ -691,6 +691,30 @@ extension LedgerStore {
         try await change(plan, of: edit.original.path, replacing: edit.schedule?.base)
     }
 
+    /// 予算の色を、予算のメモに書く。変わらなければ、何もしない
+    func save(_ edit: BudgetColorEdit) async throws(ChangeRefusal) {
+        let ledger = try readLedger()
+        let color: BudgetColor?
+        do { color = try edit.color() } catch { throw ChangeRefusal(message: error.message) }
+        // シートを開いた後にほかで書き足されたものを失わないよう、今のメモの色だけを変える
+        let old: String?
+        switch ledger.budgetMemos[edit.budget] {
+        case nil: old = nil
+        case .text(let text): old = text
+        case .unread:
+            throw ChangeRefusal(message: "「\(Memo.fileName)」をまだ読めていないので、色を変えられません")
+        case .unsupported:
+            throw ChangeRefusal(message: "「\(Memo.fileName)」が UTF-8 のテキストではないので、色を変えられません")
+        }
+        guard let new = BudgetColor.newMemo(color, in: old) else { return }
+        guard let folder = urls[edit.budget] else { throw refusal(.sourceMissing, .editBudget) }
+        _ = try await runOrRefuse(
+            .editBudget(
+                .init(
+                    budget: edit.budget, result: edit.budget,
+                    steps: [.writeMemo(in: folder, from: old, to: new)], renames: [])))
+    }
+
     /// まとまりの名前を変える。変えるところが無ければ、何もしない
     func save(_ period: PeriodRename) async throws(ChangeRefusal) {
         let ledger = try readLedger()
