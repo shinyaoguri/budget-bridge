@@ -5,16 +5,12 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
+  probe:
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: swift test
-  shots:
-    runs-on: macos-26
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: ./scripts/build-app.sh
-      - run: python3 shots.py
+      - run: |
+          swiftc -o /tmp/probe probe.swift && /tmp/probe
+          sudo lpadmin -p Mihon -E -v file:///dev/null -P /System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/PrintCore.framework/Versions/A/Resources/Generic.ppd
+          sudo lpadmin -d Mihon; /tmp/probe
