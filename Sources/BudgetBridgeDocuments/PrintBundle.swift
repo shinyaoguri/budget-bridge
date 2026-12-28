@@ -77,7 +77,7 @@ private final class PrintedPages: NSView {
             x: 0, y: area.height * CGFloat(bundle.pages.count - page), width: area.width, height: area.height)
     }
 
-    /// 任せると、余白の設定に合わせてずらされる
+    /// 余白の設定によらず、印刷できる範囲の隅に合わせる
     override func locationOfPrintRect(_ rect: NSRect) -> NSPoint { area.origin }
 
     override func draw(_ dirtyRect: NSRect) {
