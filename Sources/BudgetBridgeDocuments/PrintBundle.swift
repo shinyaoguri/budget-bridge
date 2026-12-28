@@ -41,6 +41,9 @@ public final class PrintBundle {
         info.bottomMargin = 0
         info.leftMargin = 0
         info.rightMargin = 0
+        // プリンタの初期設定が両面だと、次の書類が前の書類の裏から始まる。印刷画面では変えられる
+        PMSetDuplex(OpaquePointer(info.pmPrintSettings()), PMDuplexMode(kPMDuplexNone))
+        info.updateFromPMPrintSettings()
         operation.jobTitle = title
         operation.canSpawnSeparateThread = false
         operation.printPanel.options.formUnion([.showsPaperSize, .showsPreview])
