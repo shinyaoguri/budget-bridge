@@ -36,13 +36,11 @@ public final class PrintBundle {
         // `NSPrintOperation` は渡したものを写して使うので、元の設定は変わらない
         let operation = NSPrintOperation(view: PrintedPages(self), printInfo: info)
         let info = operation.printInfo
-        // 用紙の全体を受け取り、印刷できる範囲には自分で収める
+        // 余白は書類の中にあるので足さない
         info.topMargin = 0
         info.bottomMargin = 0
         info.leftMargin = 0
         info.rightMargin = 0
-        info.isHorizontallyCentered = false
-        info.isVerticallyCentered = false
         operation.jobTitle = title
         operation.canSpawnSeparateThread = false
         operation.printPanel.options.formUnion([.showsPaperSize, .showsPreview])
@@ -65,28 +63,28 @@ private final class PrintedPages: NSView {
 
     private var info: NSPrintInfo { NSPrintOperation.current?.printInfo ?? .shared }
 
-    /// 印刷画面で用紙を変えるたびに呼ばれる
+    /// 印刷できる範囲。印刷画面で用紙や向きを変えると変わる
+    private var area: CGRect { info.imageablePageBounds }
+
     override func knowsPageRange(_ range: NSRangePointer) -> Bool {
-        let paper = info.paperSize
-        setFrameSize(CGSize(width: paper.width, height: paper.height * CGFloat(bundle.pages.count)))
+        setFrameSize(CGSize(width: area.width, height: area.height * CGFloat(bundle.pages.count)))
         range.pointee = NSRange(location: 1, length: bundle.pages.count)
         return true
     }
 
     override func rectForPage(_ page: Int) -> NSRect {
-        let paper = info.paperSize
-        return CGRect(
-            x: 0, y: paper.height * CGFloat(bundle.pages.count - page), width: paper.width,
-            height: paper.height)
+        CGRect(
+            x: 0, y: area.height * CGFloat(bundle.pages.count - page), width: area.width, height: area.height)
     }
+
+    /// 任せると、余白の設定に合わせてずらされる
+    override func locationOfPrintRect(_ rect: NSRect) -> NSPoint { area.origin }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         for (index, page) in bundle.pages.enumerated() {
-            let sheet = rectForPage(index + 1)
-            guard sheet.insetBy(dx: 1, dy: 1).intersects(dirtyRect) else { continue }
-            let area = info.imageablePageBounds.offsetBy(dx: sheet.minX, dy: sheet.minY)
-            draw(page, in: area, context)
+            let area = rectForPage(index + 1)
+            if area.insetBy(dx: 1, dy: 1).intersects(dirtyRect) { draw(page, in: area, context) }
         }
     }
 
