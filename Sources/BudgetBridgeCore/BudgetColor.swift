@@ -1,0 +1,154 @@
+/// 予算を見分けるための色。RGB の値だけを持つ
+public struct BudgetColor: Hashable, Sendable {
+    public let red: UInt8
+    public let green: UInt8
+    public let blue: UInt8
+
+    public init(red: UInt8, green: UInt8, blue: UInt8) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
+    /// `#1E90FF` の形。設定にはこの形で残すので、変えない
+    public var code: String {
+        "#"
+            + [red, green, blue].map { value in
+                let digits = String(value, radix: 16, uppercase: true)
+                return digits.count == 1 ? "0" + digits : digits
+            }.joined()
+    }
+
+    /// `code` の形でなければ `nil`
+    public init?(code: String) {
+        let digits = Array(code.utf8.dropFirst())
+        guard code.utf8.first == UInt8(ascii: "#"), digits.count == 6 else { return nil }
+        let values = stride(from: 0, to: 6, by: 2).compactMap { index -> UInt8? in
+            // `UInt8(_:radix:)` は `+F` も読む
+            guard digits[index] != UInt8(ascii: "+") else { return nil }
+            return UInt8(String(decoding: digits[index...index + 1], as: UTF8.self), radix: 16)
+        }
+        guard values.count == 3 else { return nil }
+        self.init(red: values[0], green: values[1], blue: values[2])
+    }
+
+    /// 用意してある色と、その名前
+    public struct Preset: Hashable, Sendable {
+        public let name: String
+        public let color: BudgetColor
+
+        fileprivate init(_ name: String, _ red: UInt8, _ green: UInt8, _ blue: UInt8) {
+            self.name = name
+            color = BudgetColor(red: red, green: green, blue: blue)
+        }
+    }
+
+    /// 明るい画面でも暗い画面でも見えるよう、白と黒に近い背景のどちらとも、明るさの差が十分にある色だけを選んである。
+    /// 前半が明るい 10 色、後半が濃い 10 色
+    public static let presets = [
+        Preset("ピンク", 235, 80, 112), Preset("オレンジ", 230, 96, 6), Preset("黄土色", 191, 129, 5),
+        Preset("からし色", 156, 147, 9), Preset("黄緑", 87, 166, 6), Preset("緑", 4, 169, 122),
+        Preset("水色", 6, 160, 186), Preset("青", 44, 142, 254), Preset("紫", 154, 113, 245),
+        Preset("赤紫", 215, 87, 179),
+        Preset("赤", 193, 48, 69), Preset("茶色", 173, 80, 2), Preset("灰色", 118, 118, 124),
+        Preset("オリーブ", 113, 117, 5), Preset("深緑", 5, 134, 35), Preset("青緑", 6, 128, 118),
+        Preset("藍色", 2, 120, 167), Preset("紺色", 67, 99, 214), Preset("すみれ色", 129, 78, 198),
+        Preset("ぶどう色", 180, 55, 137),
+    ]
+}
+
+/// 人が付けた、予算の色。
+///
+/// 見た目の好みなので、フォルダには書かない (docs/decisions/0216)。色を付けていない予算は入れない
+public struct BudgetColors: Hashable, Sendable {
+    public private(set) var colors: [FolderPath: BudgetColor]
+
+    public init(_ colors: [FolderPath: BudgetColor] = [:]) { self.colors = colors }
+
+    /// この予算の色。付けていなければ `nil`
+    public subscript(budget: FolderPath) -> BudgetColor? {
+        get { colors[budget] }
+        set { colors[budget] = newValue }
+    }
+
+    public mutating func relocate(by renames: [FolderRename]) {
+        colors = Dictionary(colors.map { ($0.key.relocated(by: renames), $0.value) }) { first, _ in first }
+    }
+}
+
+/// 予算の色を決める途中の入力。3 つとも空なら、色を付けない
+public struct BudgetColorEdit: Hashable, Sendable, Identifiable {
+    public enum Channel: CaseIterable, Hashable, Sendable {
+        case red, green, blue
+
+        public var name: String {
+            switch self {
+            case .red: "赤 (R)"
+            case .green: "緑 (G)"
+            case .blue: "青 (B)"
+            }
+        }
+    }
+
+    public enum Problem: Error, Hashable {
+        /// 入れた値のほかに、まだ空の欄がある
+        case unfilled
+        case outOfRange(Channel)
+
+        public var message: String {
+            switch self {
+            case .unfilled: "赤・緑・青の 3 つとも入れてください"
+            case .outOfRange(let channel): "\(channel.name) は、0〜255 の数で入れてください"
+            }
+        }
+    }
+
+    public let budget: FolderPath
+    public let budgetName: String
+    private var texts: [Channel: String] = [:]
+
+    public init(_ budget: Budget, color: BudgetColor?) {
+        self.budget = budget.path
+        budgetName = budget.name
+        choose(color)
+    }
+
+    public var id: FolderPath { budget }
+
+    /// 打った文字
+    public subscript(channel: Channel) -> String {
+        get { texts[channel] ?? "" }
+        set { texts[channel] = newValue }
+    }
+
+    /// 欄の中身を、この色の値にする。`nil` なら空にする
+    public mutating func choose(_ color: BudgetColor?) {
+        texts = color.map { [.red: "\($0.red)", .green: "\($0.green)", .blue: "\($0.blue)"] } ?? [:]
+    }
+
+    /// つまみの位置。空か、読めなければ 0
+    public func level(of channel: Channel) -> UInt8 { Self.value(self[channel]) ?? 0 }
+
+    /// つまみを動かす。空の欄は 0 で埋め、そのまま色として使えるようにする
+    public mutating func setLevel(_ level: UInt8, of channel: Channel) {
+        for other in Channel.allCases where Self.isEmpty(self[other]) { self[other] = "0" }
+        self[channel] = "\(level)"
+    }
+
+    /// 決まった色。付けないなら `nil`
+    public func color() throws(Problem) -> BudgetColor? {
+        let filled = Channel.allCases.filter { !Self.isEmpty(self[$0]) }
+        if filled.isEmpty { return nil }
+        for channel in filled where Self.value(self[channel]) == nil { throw .outOfRange(channel) }
+        guard filled.count == Channel.allCases.count else { throw .unfilled }
+        return BudgetColor(red: level(of: .red), green: level(of: .green), blue: level(of: .blue))
+    }
+
+    private static func isEmpty(_ text: String) -> Bool { NameText.canonical(text).isEmpty }
+
+    /// 全角の数字も読む
+    private static func value(_ text: String) -> UInt8? {
+        let digits = NameText.canonical(text)
+        return digits.allSatisfy(\.isDigit) ? UInt8(digits) : nil
+    }
+}

@@ -48,6 +48,8 @@ struct BudgetBridgeApp: App {
                     .disabled(!sheets.canCreateBudget)
                 Button("予算の" + BudgetCommand.edit.title) { sheets.editSelectedBudget() }
                     .disabled(!sheets.canEditSelectedBudget)
+                Button("予算の" + BudgetCommand.color.title) { sheets.chooseColorOfSelectedBudget() }
+                    .disabled(!sheets.canEditSelectedBudget)
                 Button("管理するフォルダを選ぶ…") { sheets.open(.root) }
                     .keyboardShortcut("o")
                     .disabled(!sheets.canOpen)

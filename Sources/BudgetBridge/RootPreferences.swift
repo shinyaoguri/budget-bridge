@@ -12,6 +12,8 @@ import Observation
     private(set) var foldedColumns: Set<StageName>
     /// 人が並べ替えた、予算の順番
     private(set) var budgetOrder: BudgetOrder
+    /// 人が付けた、予算の色
+    private(set) var budgetColors: BudgetColors
     @ObservationIgnored private let storage: Storage
 
     /// - Parameter root: まだ選んでいなければ `nil`。何も覚えない
@@ -22,6 +24,18 @@ import Observation
         foldedColumns = Set(
             storage.list(of: String.self, for: .foldedColumns).map(StageName.init(name:)))
         budgetOrder = BudgetOrder(storage.list(of: [String].self, for: .budgetOrder).map { FolderPath($0) })
+        budgetColors = BudgetColors(
+            Dictionary(
+                storage.list(of: [String: Any].self, for: .budgetColors).compactMap(Self.color)
+            ) { first, _ in first })
+    }
+
+    /// 読めない色は、付けていないものとして扱う
+    private static func color(_ saved: [String: Any]) -> (FolderPath, BudgetColor)? {
+        guard let path = saved["path"] as? [String], let code = saved["color"] as? String,
+            let color = BudgetColor(code: code)
+        else { return nil }
+        return (FolderPath(path), color)
     }
 
     func setCollapsed(_ isCollapsed: Bool, period: FolderPath) {
@@ -42,6 +56,14 @@ import Observation
         storage.save(order.paths.map(\.components), for: .budgetOrder)
     }
 
+    func setColors(_ colors: BudgetColors) {
+        guard storage.canSave, colors != budgetColors else { return }
+        budgetColors = colors
+        storage.save(
+            colors.colors.map { ["path": $0.key.components, "color": $0.value.code] as [String: Any] },
+            for: .budgetColors)
+    }
+
     /// 改名されたまとまりと予算を追う
     func relocate(by renames: [FolderRename]) {
         for period in collapsedPeriods {
@@ -53,6 +75,9 @@ import Observation
         var order = budgetOrder
         order.relocate(by: renames)
         setOrder(order)
+        var colors = budgetColors
+        colors.relocate(by: renames)
+        setColors(colors)
     }
 }
 
@@ -60,7 +85,7 @@ import Observation
 private struct Storage {
     /// 配ったアプリが書いた設定を読むので、変えない
     enum Key: String {
-        case collapsedPeriods, foldedColumns, budgetOrder
+        case collapsedPeriods, foldedColumns, budgetOrder, budgetColors
     }
 
     let root: String?

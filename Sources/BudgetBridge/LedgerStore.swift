@@ -159,6 +159,21 @@ final class LedgerStore {
         undoHistory.add(named: "予算の並べ替え") { [weak self] in self?.change(old) }
     }
 
+    /// 予算に色を付ける。`nil` なら、付けた色を外す
+    func setColor(_ color: BudgetColor?, of budget: FolderPath) {
+        var colors = preferences.budgetColors
+        guard colors[budget] != color else { return }
+        colors[budget] = color
+        change(colors)
+    }
+
+    /// 並べ替えと同じ理由で、取り消せるようにする
+    private func change(_ colors: BudgetColors) {
+        let old = preferences.budgetColors
+        preferences.setColors(colors)
+        undoHistory.add(named: "予算の色の変更") { [weak self] in self?.change(old) }
+    }
+
     /// 左で選んだ、カンバンに出す範囲
     var budgetSelection: BudgetSelection? {
         get { shownBudget }

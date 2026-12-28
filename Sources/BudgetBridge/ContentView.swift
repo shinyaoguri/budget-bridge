@@ -76,6 +76,8 @@ struct ContentView: View {
         } message: {
             Text(DiscardAlert.message(folderName: store.openedCase?.card.folderName ?? ""))
         }
+        // シートの中でも使うので、シートより外側に付ける
+        .environment(\.budgetColors, store.preferences.budgetColors)
         .onChange(of: undoManager, initial: true) { store.undoManager = undoManager }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
             _ in
@@ -110,7 +112,9 @@ struct ContentView: View {
                     if !store.isSearching, let budget = store.selectedBudget {
                         BudgetHeader(
                             balance: ledger.balance(of: budget), schedule: ledger.schedule(of: budget),
-                            today: .today, yearText: budget.fiscalYear?.remainingText(on: .today))
+                            today: .today, yearText: budget.fiscalYear?.remainingText(on: .today)
+                        )
+                        .budgetTint(budget.path)
                     }
                     NoticeBar(ledger: ledger, scope: scope)
                     if !store.isSearching, let budget = store.selectedBudget {
@@ -217,6 +221,7 @@ struct ContentView: View {
         case .mergeCase(let merge): MergeCaseView(merge: merge)
         case .folderEdit(.budget(let edit)): EditBudgetView(edit: edit)
         case .folderEdit(.period(let period)): RenamePeriodView(period: period)
+        case .budgetColor(let edit): BudgetColorView(edit: edit)
         case .problemReport(let report): ProblemReportView(report: report)
         }
     }

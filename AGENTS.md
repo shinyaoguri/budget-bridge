@@ -35,6 +35,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 前面にいる間は、フォルダの変更の通知 (`FolderWatcher`) を受けるたびに読み直す。手元に取得していないフォルダの中の変更は通知されないので、30 秒ごとの読み直しも残す ([ADR 0144](docs/decisions/0144-follow-folder-changes.md))
 - `LedgerStore` は管理するフォルダ 1 つだけを扱い、選び直したら `OpenedRoot` が新しいものに差し替える。状態を初期値に戻す処理を書かない。画面の外で `LedgerStore` を持ち続けず、使うたびに `OpenedRoot` から取る ([ADR 0183](docs/decisions/0183-one-store-per-root.md))
 - 予算の並び順は、残額に関わらない見た目の好みとして Mac の中の設定に置く。並べるのは `Ledger.arrange(by:)` だけで、画面ごとに並べ替えない ([ADR 0167](docs/decisions/0167-order-of-budgets.md))
+- 予算の色も Mac の中の設定に置く。グラフには `budgetTint`、予算の名前の前の印には `BudgetDot` で出し、濃さの意味と超えた額の赤は変えない ([ADR 0216](docs/decisions/0216-colors-of-budgets.md))
 - 案件が「手続きの途中」か「検討中」かは、`StageOrder.progress(at:)` だけで決める。段階の並びと残額から引くかだけを見て、名前や番号では決めない ([ADR 0101](docs/decisions/0101-summary-for-next-actions.md))
 - アプリのコードは 3 つに分ける。`Sources/BudgetBridgeCore/` は名前とメモの解釈と計算で、画面とファイルシステムに触れるコードを置かない。`Sources/BudgetBridgeFiles/` は実際のフォルダの読み取りと変更。`Sources/BudgetBridge/` は画面
 - 書類から読めた値は、新しい案件と、すでにある案件の入力欄に入れるところまでにする。すでにある値は変えず、違う値を横に並べる ([ADR 0041](docs/decisions/0041-proposals-from-documents.md))。`Sources/BudgetBridgeDocuments/` が PDF の文字と件名の案。`BudgetBridgeCore` の `DocumentFacts` が金額・日付・種類・請求書番号 (`InvoiceNumbers`) を探す規則、`DocumentProposal` が欄に入れる値の選び方、`DocumentReadings` がすでにある案件の書類を読んだ結果。書類を順に読んで件名の案を頼む処理は、新しい案件もすでにある案件も `DocumentValueReader` を通す。実際の案件では 3 件 (書類 12 件) で測っただけなので、正解率を根拠にしない ([#27](https://github.com/shinyaoguri/budget-bridge/issues/27)。測るコマンドは `Sources/MeasureDocuments/`)

@@ -70,7 +70,10 @@ private struct UnderwayRow: View {
                 .help(item.name.date?.text ?? "")
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name.title.isEmpty ? "件名なし" : item.name.title).lineLimit(2)
-                Text(item.card.place).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                HStack(spacing: 4) {
+                    BudgetDot(budget: item.card.budgetPath)
+                    Text(item.card.place).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(item.stageText).font(.callout).foregroundStyle(.secondary).lineLimit(2)

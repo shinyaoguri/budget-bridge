@@ -73,6 +73,7 @@ struct SidebarView: View {
     private func perform(_ command: BudgetCommand, on budget: Budget) {
         switch command {
         case .edit: sheets.edit(budget)
+        case .color: sheets.chooseColor(of: budget)
         case .moveUp: store.shift(budget.path, by: -1)
         case .moveDown: store.shift(budget.path, by: 1)
         case .delete: sheets.confirmDeletion(of: budget)
@@ -162,7 +163,7 @@ private struct BudgetRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            UsageRing(balance: balance)
+            UsageRing(balance: balance).budgetTint(budget.path)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(budget.name).lineLimit(2)

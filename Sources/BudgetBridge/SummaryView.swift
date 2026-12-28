@@ -108,6 +108,7 @@ private struct PeriodSummary: View {
 
 /// まとまりの残りの合計と、予算ごとの使い方
 private struct RemainingCard: View {
+    @Environment(\.budgetColors) private var colors
     let period: PeriodGroup
     let today: CalendarDate
     let balance: (Budget) -> Balance?
@@ -139,6 +140,7 @@ private struct RemainingCard: View {
                             today: today)
                     }
                     .buttonStyle(.plain)
+                    .budgetTint(budget.path)
                     .accessibilityHint("この予算の案件を開く")
                 }
             }
@@ -146,7 +148,10 @@ private struct RemainingCard: View {
                 // 棒を出すのは、金額のある予算だけ
                 BudgetBarLegend(
                     balances: balances,
-                    schedules: period.budgets.filter { balance($0) != nil }.map(schedule), today: today)
+                    schedules: period.budgets.filter { balance($0) != nil }.map(schedule), today: today
+                )
+                // 棒の色が予算ごとに違えば、どの予算の色でもない灰色で、濃さの違いだけを示す
+                .tint(period.budgets.contains { colors[$0.path] != nil } ? Color.gray : nil)
             }
         }
     }

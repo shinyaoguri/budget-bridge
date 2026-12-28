@@ -8,6 +8,7 @@ enum OpenSheet: Identifiable {
     case newBudget(NewBudget)
     case mergeCase(CaseMerge)
     case folderEdit(FolderEdit)
+    case budgetColor(BudgetColorEdit)
     case problemReport(ProblemReport)
 
     var id: AnyHashable {
@@ -16,6 +17,7 @@ enum OpenSheet: Identifiable {
         case .newBudget(let new): new.id
         case .mergeCase(let merge): merge.id
         case .folderEdit(let edit): edit.id
+        case .budgetColor(let edit): edit.id
         case .problemReport(let report): report.id
         }
     }
@@ -98,6 +100,16 @@ enum OpenSheet: Identifiable {
 
     func editSelectedBudget() {
         if let budget = store.selectedBudget { edit(budget) }
+    }
+
+    /// 予算の色を選ぶ画面を開く
+    func chooseColor(of budget: Budget) {
+        guard canOpen else { return }
+        sheet = .budgetColor(BudgetColorEdit(budget, color: store.preferences.budgetColors[budget.path]))
+    }
+
+    func chooseColorOfSelectedBudget() {
+        if let budget = store.selectedBudget { chooseColor(of: budget) }
     }
 
     func rename(_ period: PeriodRename) {
