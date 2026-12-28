@@ -1,0 +1,24 @@
+name: shots
+on:
+  push:
+    branches: [claude/project-thread-hoyw9m]
+permissions:
+  contents: read
+jobs:
+  shots:
+    name: ${{ matrix.n }}
+    runs-on: macos-26
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [fixed, before]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: matrix.n == 'before'
+        run: |
+          sed -i '' '/PMSetDuplex/d;/updateFromPMPrintSettings/d' Sources/BudgetBridgeDocuments/PrintBundle.swift
+          git diff --stat
+      - run: ./scripts/build-app.sh
+      - run: python3 shots.py
+      - run: swift test --filter PrintBundleTests
