@@ -91,6 +91,24 @@ import Testing
         }
     }
 
+    @Test("初めの設定が両面でも片面で始め、元の設定は変えない")
+    func startsSingleSided() throws {
+        let bundle = PrintBundle()
+        try bundle.add(pdf([Self.a4]))
+        let info = NSPrintInfo()
+        PMSetDuplex(OpaquePointer(info.pmPrintSettings()), PMDuplexMode(kPMDuplexNoTumble))
+        info.updateFromPMPrintSettings()
+        let operation = bundle.operation(title: "電球", info: info)
+        #expect(try duplex(operation.printInfo) == PMDuplexMode(kPMDuplexNone))
+        #expect(try duplex(info) == PMDuplexMode(kPMDuplexNoTumble))
+    }
+
+    private func duplex(_ info: NSPrintInfo) throws -> PMDuplexMode {
+        var mode = PMDuplexMode(0)
+        try #require(PMGetDuplex(OpaquePointer(info.pmPrintSettings()), &mode) == noErr)
+        return mode
+    }
+
     @Test("用紙より小さいページは、広げも回しもしない")
     func keepsSmall() throws {
         let bundle = PrintBundle()
