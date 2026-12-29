@@ -99,8 +99,10 @@ private final class ClickArea: NSView {
     }
 
     private func notice(_ event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        // 見えている範囲 (`visibleRect`) は、中身を切り抜かない部品では、隣の欄まで広がる
         guard clicked != nil, event.window === window, window?.attachedSheet == nil,
-            visibleRect.contains(convert(event.locationInWindow, from: nil))
+            bounds.contains(point), visibleRect.contains(point)
         else { return }
         // 開いたままクリックすると一度閉じるので、欄がクリックを受け終えてから開く
         RunLoop.main.perform(inModes: [.default]) { [weak self] in
