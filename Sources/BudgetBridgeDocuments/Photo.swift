@@ -32,15 +32,17 @@ enum Photo {
 
     static func lines(in image: CGImage) async throws -> [String] {
         var image = image
-        var found = try await DocumentReader.observations(in: image)
+        let first = try await DocumentReader.observations(in: image)
         // 机の上の紙を真上から撮ると、向きの情報が合わないことがある
-        if let orientation = Self.orientation(ofTextAt: found.map { angle(of: $0, in: image) }),
-            let turned = turn(image, orientation)
+        if let orientation = Self.orientation(ofTextAt: first.map { angle(of: $0, in: image) }),
+            let turned = render(CIImage(cgImage: image).oriented(orientation))
         {
             image = turned
-            found = try await DocumentReader.observations(in: image)
         }
-        let tilt = await Self.tilt(of: image)
+        var tilt = await Self.tilt(of: image)
+        // 行を揃えるだけでも並びは直るが、まっすぐな画像のほうが、数字の読み違いが少ない
+        if let straight = straighten(image, tilt) { (image, tilt) = straight }
+        let found = try await DocumentReader.observations(in: image)
         return DocumentReader.rows(
             of: found.compactMap { piece in
                 guard let text = piece.topCandidates(1).first?.string else { return nil }
@@ -61,9 +63,8 @@ enum Photo {
         return [.up, .right, .down, .left][turn]
     }
 
-    private static func turn(_ image: CGImage, _ orientation: CGImagePropertyOrientation) -> CGImage? {
-        let turned = CIImage(cgImage: image).oriented(orientation)
-        return CIContext().createCGImage(turned, from: turned.extent)
+    private static func render(_ image: CIImage) -> CGImage? {
+        CIContext().createCGImage(image, from: image.extent.integral)
     }
 
     // MARK: 傾き
@@ -83,6 +84,18 @@ enum Photo {
             guard scale > 0 else { return box }
             let height = (box.midY - slope * distance) / scale
             return box.offsetBy(dx: 0, dy: height - box.midY)
+        }
+
+        /// 画像を動かした後の、同じ線の傾き
+        func applying(_ transform: CGAffineTransform, size: CGSize, center: Double) -> Tilt? {
+            func edge(_ height: Double) -> (left: CGPoint, right: CGPoint) {
+                let rise = (slope + change * height) * self.center
+                return (
+                    CGPoint(x: 0, y: height - rise).applying(transform),
+                    CGPoint(x: self.center * 2, y: height + rise).applying(transform)
+                )
+            }
+            return Photo.tilt(top: edge(size.height), bottom: edge(0), center: center)
         }
     }
 
@@ -128,6 +141,24 @@ enum Photo {
         guard upper.height > lower.height else { return nil }
         let change = (upper.slope - lower.slope) / (upper.height - lower.height)
         return Tilt(center: center, slope: upper.slope - change * upper.height, change: change)
+    }
+
+    /// 傾いた分だけ画像を回す。奥行きで残る傾きは、行を揃えるときに直す
+    ///
+    /// 回した画像から求め直さない。画像の外側にできる黒い所との境を、紙の縁と取り違える。
+    ///
+    /// - Returns: ほとんど傾いていなければ `nil`
+    private static func straighten(_ image: CGImage, _ tilt: Tilt) -> (CGImage, Tilt)? {
+        let size = CGSize(width: image.width, height: image.height)
+        let angle = atan(tilt.slope + tilt.change * size.height / 2)
+        guard abs(angle) >= 0.5 * .pi / 180 else { return nil }
+        let turning = CGAffineTransform(rotationAngle: -angle)
+        let frame = CGRect(origin: .zero, size: size).applying(turning).integral
+        let moving = turning.concatenating(CGAffineTransform(translationX: -frame.minX, y: -frame.minY))
+        guard let rest = tilt.applying(moving, size: size, center: frame.width / 2),
+            let turned = render(CIImage(cgImage: image).transformed(by: moving, highQualityDownsample: true))
+        else { return nil }
+        return (turned, rest)
     }
 
     // MARK: 位置

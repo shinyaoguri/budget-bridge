@@ -80,16 +80,12 @@ import UniformTypeIdentifiers
         return data as Data
     }
 
-    /// CI の Mac の文字認識は「領収日」を読み違えることがあるので、日付は行になったかを見る
     private func expectReceipt(_ data: Data, _ location: SourceLocation = #_sourceLocation) async throws {
         let text = try await DocumentReader.text(of: data)
         #expect(text.source == .photo, sourceLocation: location)
-        #expect(
-            DocumentFacts(lines: text.lines).amounts.first == 14080, "読めた文字: \(text.lines)",
-            sourceLocation: location)
-        #expect(
-            text.lines.contains { $0.hasSuffix("日 2026年12月22日") }, "読めた文字: \(text.lines)",
-            sourceLocation: location)
+        let facts = DocumentFacts(lines: text.lines)
+        #expect(facts.amounts.first == 14080, "読めた文字: \(text.lines)", sourceLocation: location)
+        #expect(facts.dates.first?.text == "2026-12-22", "読めた文字: \(text.lines)", sourceLocation: location)
     }
 
     @Test("JPEG も、iPhone の HEIC も読める", arguments: [UTType.jpeg, .heic, .png])
@@ -188,6 +184,24 @@ import UniformTypeIdentifiers
         #expect(abs(height(0, 500) - height(1000, 550)) < 0.001)
         #expect(abs(height(0, 0) - height(1000, 0)) < 0.001)
         #expect(height(0, 500) < height(0, 1000))
+    }
+
+    @Test("画像を回した後も、奥行きで残る傾きを、同じ高さに揃える")
+    func levelingAfterTurn() throws {
+        let tilt = try #require(
+            Photo.tilt(
+                top: (CGPoint(x: 0, y: 1000), CGPoint(x: 1000, y: 1100)),
+                bottom: (CGPoint(x: 0, y: 0), CGPoint(x: 1000, y: 0)), center: 500))
+        let turn = CGAffineTransform(rotationAngle: -0.05)
+        let rest = try #require(
+            tilt.applying(turn, size: CGSize(width: 1000, height: 1050), center: 520))
+        func height(_ x: Double, _ y: Double) -> Double {
+            let point = CGPoint(x: x, y: y).applying(turn)
+            return rest.level(CGRect(x: point.x - 10, y: point.y - 5, width: 20, height: 10)).midY
+        }
+        #expect(abs(height(0, 1000) - height(1000, 1100)) < 0.001)
+        #expect(abs(height(0, 500) - height(1000, 550)) < 0.001)
+        #expect(abs(height(0, 0) - height(1000, 0)) < 0.001)
     }
 
     @Test("左右や上下が入れ替わった縁は使わない")
