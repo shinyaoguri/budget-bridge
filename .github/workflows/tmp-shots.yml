@@ -1,0 +1,21 @@
+name: tmp shots
+on:
+  push:
+    branches: [claude/project-thread-d19mxa]
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./scripts/build-app.sh
+      - run: python3 tmp-shots/app.py build/BudgetBridge.app out || true
+      - run: |
+          for f in out/*.png; do
+            sips -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "IMG $(basename "$f" .png) $(base64 -i "${f%.png}.jpg" | tr -d '\n')"
+          done
