@@ -105,7 +105,12 @@ import UniformTypeIdentifiers
 
     @Test("斜めから撮って、奥が狭く写っていても読める")
     func perspective() async throws {
-        let flat = try photo(tilted: 2)
+        // 奥行きの傾きは紙の端ほど大きいので、額を下の端へ寄せる
+        let flat = try photo(
+            Self.receipt.map {
+                Placed(text: $0.text, x: $0.x, y: $0.y > 550 ? $0.y : $0.y - 420, size: $0.size)
+            },
+            tilted: 2)
         let (width, height) = (CGFloat(flat.width), CGFloat(flat.height))
         let seen = CIImage(cgImage: flat).applyingFilter(
             "CIPerspectiveTransform",
