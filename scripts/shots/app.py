@@ -106,7 +106,7 @@ class Screen:
 
     def click(self, text, *offset):
         """画面の文字を探して押す。文字の無いボタンは、隣の文字の右端からの幅で押す。"""
-        run(self.pointer, "click", text, *offset)
+        print(run(self.pointer, "click", text, *offset), flush=True)
         time.sleep(2)
 
     def menu(self, menu, item):
@@ -132,9 +132,15 @@ def detail(screen):
     screen.click("見本のノート")
 
 
-def removed_item(screen):
+def edited_items(screen):
+    """項目の名前を打ち直してから、別の項目を消す。"""
     detail(screen)
-    screen.click("見本商店", 18)
+    screen.click("担当")
+    screen.tell('keystroke "a" using command down')
+    screen.tell('keystroke "Staff"')
+    time.sleep(1)
+    # 値の右端は「−」とつながって読まれることがあるので、左の名前からの幅で押す
+    screen.click("購入先", 256)
 
 
 def new_case(screen):
@@ -157,7 +163,7 @@ SCREENS = [
     ("app-summary", "すべての予算", lambda screen: None),
     ("app-board", "予算のカンバン", board),
     ("app-detail", "案件の詳細", detail),
-    ("app-removed-item", "案件のメモの項目を消した後", removed_item),
+    ("app-edited-items", "案件のメモの項目を直して消した後", edited_items),
     ("app-new-case", "新しい案件", new_case),
     ("app-new-budget", "新しい予算", lambda screen: screen.menu("ファイル", "新しい予算…")),
     ("app-kinds", "支出の種別", kinds),

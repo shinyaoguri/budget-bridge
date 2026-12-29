@@ -42,6 +42,7 @@ case "click" where arguments.count == 2 || arguments.count == 3:
     let offset = arguments.count == 3 ? Double(arguments[2]) : nil
     let x = offset.map { hit.box.maxX * screen.width + $0 } ?? hit.box.midX * screen.width
     let point = CGPoint(x: x, y: (1 - hit.box.midY) * screen.height)
+    print("押した: \(hit.text) (\(Int(point.x)), \(Int(point.y)))")
     for type: CGEventType in [.mouseMoved, .leftMouseDown, .leftMouseUp] { post(type, at: point) }
 default:
     fail("使い方: pointer click <文字> [幅] | pointer park")
