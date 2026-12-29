@@ -1,4 +1,5 @@
 import BudgetBridgeCore
+import BudgetBridgeDocuments
 import Foundation
 
 /// 書類 1 つを読んだ結果と、案件の名前から分かる正解の比べ方。
@@ -17,7 +18,17 @@ struct Measured: Sendable {
     enum Source: String, CaseIterable, Sendable {
         case embedded = "文字の入った PDF"
         case recognized = "画像の PDF (文字認識)"
-        case unreadable = "開けない PDF"
+        case photo = "写真"
+        case unreadable = "開けないか、書類ではなさそうなもの"
+
+        init(_ source: DocumentText.Source) {
+            self =
+                switch source {
+                case .embedded: .embedded
+                case .recognized: .recognized
+                case .photo: .photo
+                }
+        }
     }
 
     /// どの案件の書類か。まとめるためだけに使う

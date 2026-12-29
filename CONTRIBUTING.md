@@ -30,7 +30,7 @@ open build/BudgetBridge.app
 | [Sources/BudgetBridgeCore/](Sources/BudgetBridgeCore/) | 名前とメモの解釈、計算 |
 | [Sources/BudgetBridgeFiles/](Sources/BudgetBridgeFiles/) | 実際のフォルダの読み取りと変更 |
 | [Sources/BudgetBridge/](Sources/BudgetBridge/) | 画面 |
-| [Sources/BudgetBridgeDocuments/](Sources/BudgetBridgeDocuments/) | PDF の文字の読み取りと件名の案 |
+| [Sources/BudgetBridgeDocuments/](Sources/BudgetBridgeDocuments/) | PDF と写真の文字の読み取りと件名の案 |
 | [Sources/MeasureDocuments/](Sources/MeasureDocuments/) | 読み取りの精度を測るコマンド |
 | [gmail-import/](gmail-import/) | Gmail の添付を取り込む Apps Script (試作)。アプリとは別に動く |
 | [Resources/AppIcon.icon](Resources/AppIcon.icon) | アプリのアイコン。Xcode に付属する Icon Composer で開いて直す |
@@ -48,4 +48,4 @@ open build/BudgetBridge.app
 swift run -c release measure-documents <管理しているフォルダ>
 ```
 
-すでにある案件の名前を正解とみなし、中の PDF から読んだ金額・日付・件名と比べます。金額と日付は、いちばん確からしい候補だけでなく、アプリが入力欄に入れる値 (決めきれなければ空のまま) でも比べます。書類は Mac の外へ送らず、フォルダも変えません。出るのは件数・割合・時間だけで、書類の中身・名前・金額は出ません。Google Drive に置いているときは、まだ Mac に無い書類をダウンロードします。
+すでにある案件の名前を正解とみなし、中の PDF と写真から読んだ金額・日付・件名と比べます。金額と日付は、いちばん確からしい候補だけでなく、アプリが入力欄に入れる値 (決めきれなければ空のまま) でも比べます。書類は Mac の外へ送らず、フォルダも変えません。出るのは件数・割合・時間だけで、書類の中身・名前・金額は出ません。Google Drive に置いているときは、まだ Mac に無い書類をダウンロードします。

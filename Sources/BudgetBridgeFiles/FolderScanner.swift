@@ -1,5 +1,6 @@
 import BudgetBridgeCore
 import Foundation
+import UniformTypeIdentifiers
 
 /// 実際のフォルダを読んだ結果。
 public struct FolderScan: Sendable {
@@ -24,8 +25,12 @@ public struct CaseFile: Hashable, Sendable, Identifiable {
     public let isFolder: Bool
 
     public var id: URL { url }
-    /// 値を読み取れる形か
+    /// 印刷でまとめられる形か
     public var isPDF: Bool { !isFolder && url.pathExtension.lowercased() == "pdf" }
+    /// 中の文字から値を読める形か。PDF と写真
+    public var isReadable: Bool {
+        isPDF || (!isFolder && UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true)
+    }
 }
 
 /// フォルダを読むだけで、変更はしない。終わるまで戻らないので、画面のスレッドから呼ばない。

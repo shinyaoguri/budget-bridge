@@ -180,6 +180,19 @@ import Testing
         for file in found { #expect(manager.fileExists(atPath: file.url.path)) }
     }
 
+    @Test(
+        "値を読めるのは PDF と写真。フォルダとほかの形は除く",
+        arguments: [
+            ("a.PDF", false, true), ("a.jpg", false, true), ("a.HEIC", false, true), ("a.png", false, true),
+            ("a.tiff", false, true), ("メモ.txt", false, false), ("a.docx", false, false), ("a", false, false),
+            ("a.jpg", true, false),
+        ])
+    func isReadable(name: String, isFolder: Bool, expected: Bool) {
+        #expect(
+            CaseFile(url: URL(filePath: "/架空/\(name)"), name: name, isFolder: isFolder).isReadable == expected
+        )
+    }
+
     @Test("読んでも、中身も更新日時も変わらない")
     func readOnly() throws {
         try folder("科研費A_10万円/20_発注済/Acme 電球_500円")

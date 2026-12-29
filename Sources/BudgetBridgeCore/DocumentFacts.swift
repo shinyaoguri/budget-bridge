@@ -55,6 +55,10 @@ public struct DocumentFacts: Hashable, Sendable {
     /// 案件の日付とみてよい、ただ 1 つの日付。決めきれなければ `nil`
     public let decisiveDate: CalendarDate?
     public let kind: DocumentKind?
+    /// 請求書や領収書らしいか。種類の言葉があるか、合計と日付の両方があるもの
+    ///
+    /// 写真は、品物や値札を撮ったものかもしれないので、値を使う前に確かめる
+    public let isLikelyDocument: Bool
     /// 「請求書番号」のような言葉が付いた番号。書かれた順
     public let labeledInvoiceNumbers: [String]
     /// 請求書にある、何の番号か分からないもの
@@ -69,16 +73,18 @@ public struct DocumentFacts: Hashable, Sendable {
             in: lines, values: Self.foreign, score: Self.amountScore, isBefore: { $0.value > $1.value })
         foreignAmounts = foreign.map(\.value)
         // 外貨の書類では、単位の無い数を円とみなさない
-        amounts = Self.ranked(
+        let yen = Self.ranked(
             in: lines, values: { Self.yen(in: $0, allowsBare: foreign.isEmpty) }, score: Self.amountScore,
-            isBefore: { $0 > $1 }
-        ).map(\.value)
+            isBefore: { $0 > $1 })
+        amounts = yen.map(\.value)
         let dates = Self.ranked(in: lines, values: Self.dates, score: Self.dateScore, isBefore: nil)
         datedLabels = dates.map { DatedLabel(date: $0.value, label: $0.label) }
         let strongest = dates.filter { $0.score == dates.first?.score }
         decisiveDate =
             strongest.count == 1 && strongest[0].score >= Self.meaningful ? strongest[0].value : nil
         kind = Self.kind(in: lines)
+        let strongestAmount = max(yen.first?.score ?? 0, foreign.first?.score ?? 0)
+        isLikelyDocument = kind != nil || (strongestAmount >= Self.total && !dates.isEmpty)
         let numbers = InvoiceNumbers(lines: lines)
         labeledInvoiceNumbers = numbers.labeled
         unlabeledInvoiceNumbers = kind == .invoice ? numbers.unlabeled : []
@@ -142,6 +148,8 @@ public struct DocumentFacts: Hashable, Sendable {
     private static let unlabeled = 20
     /// 「日付」や「請求日」のような、案件の日付とみてよい言葉の確からしさ
     private static let meaningful = 60
+    /// 「合計」のような、書類の全体の額を表す言葉の確からしさ
+    private static let total = 60
 
     // MARK: 金額
 
@@ -218,7 +226,7 @@ public struct DocumentFacts: Hashable, Sendable {
         {
             return 100
         }
-        if contains(label, ["合計", "total"]) { return 60 }
+        if contains(label, ["合計", "total"]) { return total }
         return contains(label, ["金額", "amount"]) ? 30 : nil
     }
 

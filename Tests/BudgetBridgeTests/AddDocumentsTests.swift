@@ -336,6 +336,18 @@ import Testing
         #expect(!undoManager.canUndo)
     }
 
+    @Test("Finder で入れた写真も、頼まれたら読む")
+    func readPhotoInside() async throws {
+        let folder = root.appending(path: "科研費A_10万円/10_検討中/机")
+        try Data(Self.receipt.utf8).write(to: folder.appending(path: "IMG_0001.HEIC"))
+        let store = try await store()
+        store.selectedCase = Self.desk
+        await store.refresh()
+        await store.readDocuments()
+        #expect(store.edit?.nameToSave == "2026-12-22_机_14300円")
+        #expect(try names(Self.desk) == ["IMG_0001.HEIC"])
+    }
+
     @Test("件名が無い案件だけ、件名の案を頼む")
     func suggestsOnlyMissingTitle() async throws {
         try FileManager.default.createDirectory(

@@ -1,15 +1,18 @@
+import BudgetBridgeCore
 import CoreGraphics
 import Foundation
 import PDFKit
 import Vision
 
-/// PDF から取り出した文字
+/// PDF か写真から取り出した文字
 public struct DocumentText: Sendable {
     public enum Source: Sendable {
         /// PDF に入っている文字
         case embedded
-        /// 画像の文字を認識したもの
+        /// 画像の PDF の文字を認識したもの
         case recognized
+        /// 写真の文字を認識したもの
+        case photo
     }
 
     public let lines: [String]
@@ -24,6 +27,8 @@ public struct DocumentText: Sendable {
 public enum DocumentReadError: Error {
     /// 開けないか、パスワードが要る
     case unreadable
+    /// 品物や値札など、書類ではなさそうな写真
+    case notDocument
 }
 
 /// 書類の中身を読む。すべてこの Mac の中で行い、外部へは送らない
@@ -33,9 +38,8 @@ public enum DocumentReader {
 
     /// ファイルの取得は長く止まることがあるので、ここでは行わない。読んだ中身を受け取る
     public static func text(of data: Data) async throws -> DocumentText {
-        guard let document = PDFDocument(data: data), !document.isLocked else {
-            throw DocumentReadError.unreadable
-        }
+        guard let document = PDFDocument(data: data) else { return try await photoText(of: data) }
+        guard !document.isLocked else { throw DocumentReadError.unreadable }
         let pages = (0..<min(document.pageCount, maxPages)).compactMap { document.page(at: $0) }
         let embedded = pages.compactMap(\.string).joined(separator: "\n")
         if isMeaningful(embedded) {
@@ -44,6 +48,16 @@ public enum DocumentReader {
         var lines: [String] = []
         for image in pages.compactMap(image(of:)) { lines += try await recognize(image) }
         return DocumentText(lines: lines, source: .recognized)
+    }
+
+    private static func photoText(of data: Data) async throws -> DocumentText {
+        let photos = Photo.images(in: data, max: maxPages)
+        guard !photos.isEmpty else { throw DocumentReadError.unreadable }
+        var lines: [String] = []
+        for photo in photos { lines += try await Photo.lines(in: photo) }
+        // 値札の額などが、もっともらしく入力欄に入るのを防ぐ。件名の案も頼ませない
+        guard DocumentFacts(lines: lines).isLikelyDocument else { throw DocumentReadError.notDocument }
+        return DocumentText(lines: lines, source: .photo)
     }
 
     /// 透かしだけの PDF や、文字に直せない PDF を、文字の入ったものと取り違えない
@@ -60,13 +74,17 @@ public enum DocumentReader {
     }
 
     private static func recognize(_ image: CGImage) async throws -> [String] {
-        var request = RecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.recognitionLanguages = [.init(identifier: "ja-JP"), .init(identifier: "en-US")]
-        let pieces = try await request.perform(on: image).compactMap { found in
+        let pieces = try await observations(in: image).compactMap { found in
             found.topCandidates(1).first.map { (text: $0.string, box: found.boundingBox.cgRect) }
         }
         return rows(of: pieces)
+    }
+
+    static func observations(in image: CGImage) async throws -> [RecognizedTextObservation] {
+        var request = RecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = [.init(identifier: "ja-JP"), .init(identifier: "en-US")]
+        return try await request.perform(on: image)
     }
 
     /// PDF に入っている文字を、空白で区切った言葉ごとに、見える向きでの位置と一緒に取り出す
