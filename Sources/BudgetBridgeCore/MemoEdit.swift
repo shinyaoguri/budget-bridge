@@ -1,3 +1,5 @@
+import Foundation
+
 /// ディスクにあるメモの読み取り結果
 public enum MemoFile: Hashable, Sendable {
     case missing
@@ -54,9 +56,38 @@ public struct MemoEdit: Sendable {
         public let text: String?
     }
 
+    /// 項目の名前を打っている途中。名前にできない文字も、打っている間は欄に残す
+    public struct Renaming: Hashable, Sendable {
+        public let index: Int
+        /// 打ち始める前の名前
+        public let original: String
+        public fileprivate(set) var text: String
+        /// 打った文字を名前にできたか。できない間は、元の名前のままにする
+        public fileprivate(set) var isAccepted = true
+    }
+
+    private struct Removal {
+        let line: Memo.Line
+        let index: Int
+        let before: Memo
+        let after: Memo
+    }
+
     /// 直し始めたときのファイルの中身。ファイルが無ければ `nil`
     public private(set) var base: String?
-    public var draft: Memo
+    public var draft: Memo {
+        didSet {
+            guard draft.lines.count != oldValue.lines.count else { return }
+            layout = UUID()
+            renaming = nil
+        }
+    }
+    /// 項目の並びが変わるたびに変わる。前の並びの欄に打った文字が遅れて届いても、別の項目に入れないようにする
+    public private(set) var layout = UUID()
+    /// 名前を打っている途中の項目
+    public private(set) var renaming: Renaming?
+    /// 消した項目。後のものから戻す
+    private var removals: [Removal] = []
     /// 編集中に、ほかで書き換えられた。どちらで続けるかを人が選ぶまで保存しない
     public private(set) var conflict: Conflict?
     public var isSaving = false
@@ -98,7 +129,7 @@ public struct MemoEdit: Sendable {
         if Self.isSame(found, base) {
             conflict = nil
         } else if !isDirty || Self.isSame(draft.text, found ?? "") {
-            self = MemoEdit(text: found)
+            replace(with: MemoEdit(text: found))
         } else {
             conflict = Conflict(text: found)
         }
@@ -106,9 +137,18 @@ public struct MemoEdit: Sendable {
 
     /// この文を保存し終えた。保存している間に打たれた続きは残す
     public mutating func saved(_ text: String) {
-        let rest = Self.isSame(draft.text, text) ? nil : draft
-        self = MemoEdit(text: text)
-        if let rest { draft = rest }
+        var next = MemoEdit(text: text)
+        if !Self.isSame(draft.text, text) { next.draft = draft }
+        next.removals = removals
+        replace(with: next)
+    }
+
+    /// 並びが同じなら、打っている欄をそのまま使う
+    private mutating func replace(with next: MemoEdit) {
+        let (layout, renaming) = (layout, renaming)
+        let isSameLayout = draft.lines.map(\.name) == next.draft.lines.map(\.name)
+        self = next
+        if isSameLayout { (self.layout, self.renaming) = (layout, renaming) }
     }
 
     /// ほかで書かれた文を見たうえで、自分の入力で上書きすることにする
@@ -120,6 +160,55 @@ public struct MemoEdit: Sendable {
 
     /// 入力を捨てて、今のファイルの中身に戻す
     public mutating func discardDraft() { self = MemoEdit(text: conflict.map(\.text) ?? base) }
+
+    // MARK: 項目を消す・直す
+
+    /// 欄に出す項目の名前。打っている途中なら、その文字
+    public func nameText(at index: Int) -> String {
+        if let renaming, renaming.index == index { return renaming.text }
+        return draft.lines.indices.contains(index) ? draft.lines[index].name ?? "" : ""
+    }
+
+    /// 項目の名前を打つ。名前にできない間は、打ち始める前の名前にしておく
+    public mutating func typeName(_ text: String, at index: Int) {
+        guard draft.lines.indices.contains(index), let name = draft.lines[index].name else { return }
+        var typed = Renaming(index: index, original: name, text: text)
+        if let renaming, renaming.index == index {
+            typed = renaming
+            typed.text = text
+        } else if text == name {
+            // 欄に入っただけでも、同じ名前が届く
+            return
+        }
+        typed.isAccepted = draft.setName(text.trimmingCharacters(in: .whitespacesAndNewlines), at: index)
+        if !typed.isAccepted { draft.setName(typed.original, at: index) }
+        renaming = typed
+    }
+
+    /// 名前を打ち終えた。名前にできない文字は残さない
+    public mutating func finishNaming() { renaming = nil }
+
+    /// 項目を消す。値があれば、`restoreItem` で戻せる
+    public mutating func removeItem(at index: Int) {
+        guard draft.lines.indices.contains(index), draft.lines[index].name != nil else { return }
+        let (line, before) = (draft.lines[index], draft)
+        draft.removeItem(at: index)
+        guard !line.value.allSatisfy(\.isWhitespace) else { return }
+        removals.append(Removal(line: line, index: index, before: before, after: draft))
+    }
+
+    /// 次に `restoreItem` で戻る項目
+    public var removedItem: Memo.Line? { removals.last?.line }
+
+    /// 最後に消した項目を戻す。消した後の、ほかの入力は残す
+    public mutating func restoreItem() {
+        guard let removal = removals.popLast() else { return }
+        if Self.isSame(draft.text, removal.after.text) {
+            draft = removal.before
+        } else {
+            draft.restoreItem(removal.line, at: removal.index)
+        }
+    }
 
     /// `==` は、文字の表し方が違うだけの文を同じとみなす。上書きしてよいかを決めるので、バイトで比べる
     private static func isSame(_ lhs: String?, _ rhs: String?) -> Bool {

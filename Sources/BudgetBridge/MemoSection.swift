@@ -7,6 +7,8 @@ struct MemoSection: View {
     @Environment(\.amounts) private var amounts
     let edit: CaseEdit
     @State private var newItem = ""
+    /// 名前を打っている項目の位置
+    @FocusState private var named: Int?
 
     var body: some View {
         Section("メモ") {
@@ -21,7 +23,7 @@ struct MemoSection: View {
             case .editing(let memo):
                 if let conflict = memo.conflict { choice(conflict) }
                 invoiceNumber(memo.draft)
-                items(memo.draft)
+                items(memo)
                 ConcealedField(shown: amounts.hiding(in: memo.draft.body), of: memo.draft.body) {
                     TextEditor(text: body(memo.draft))
                         .font(.body).frame(minHeight: 90)
@@ -51,25 +53,66 @@ struct MemoSection: View {
             choose: { number in store.updateEdit(edit.id) { $0.choose(.invoiceNumber(number)) } })
     }
 
-    @ViewBuilder private func items(_ draft: Memo) -> some View {
+    @ViewBuilder private func items(_ memo: MemoEdit) -> some View {
+        let draft = memo.draft
         let shown = draft.lines.firstIndex { $0.name == Memo.invoiceNumberName }
-        ForEach(Array(draft.lines.enumerated()), id: \.offset) { index, line in
-            if index == shown {
+        let rows = draft.lines.indices.map { Row(layout: memo.layout, index: $0) }
+        ForEach(rows, id: \.self) { row in
+            let (index, line) = (row.index, draft.lines[row.index])
+            if index == shown, memo.renaming?.index != index {
                 // 上の欄に出している
                 EmptyView()
             } else if let name = line.name {
-                ConcealedField(name, shown: amounts.hiding(in: line.value), of: line.value) {
-                    TextField(name, text: value(draft, at: index))
-                }
-                .contextMenu { Button("「\(name)」を消す") { change { $0.draft.removeItem(at: index) } } }
+                item(name, at: index, in: memo)
             } else {
                 // 項目として読めない行は、そのまま残す
                 Text(amounts.hiding(in: line.value)).foregroundStyle(.secondary).textSelection(.enabled)
             }
         }
+        if let removed = memo.removedItem {
+            HStack {
+                Text("「\(removed.name ?? ""): \(amounts.hiding(in: removed.value))」を消しました")
+                    .lineLimit(2).foregroundStyle(.secondary)
+                Spacer()
+                Button("戻す") { change { $0.restoreItem() } }.help("消した項目を戻す")
+            }
+        }
         HStack {
             TextField("項目を足す", text: $newItem, prompt: Text("例: 購入先")).onSubmit(addItem)
             Button("足す", action: addItem).disabled(!canAdd(draft))
+        }
+        .onChange(of: named) { change { $0.finishNaming() } }
+    }
+
+    /// 並びが変わったら、欄を作り直す。前の項目に打った文字を、同じ位置に来た別の項目へ持ち越さない
+    private struct Row: Hashable {
+        let layout: UUID
+        let index: Int
+    }
+
+    private func item(_ name: String, at index: Int, in memo: MemoEdit) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                TextField("項目の名前", text: self.name(memo, at: index))
+                    .labelsHidden().multilineTextAlignment(.leading).frame(width: 100)
+                    .focused($named, equals: index)
+                    .onSubmit { change { $0.finishNaming() } }
+                    .help("クリックすると、項目の名前を直せます")
+                let text = memo.draft.lines[index].value
+                ConcealedField(shown: amounts.hiding(in: text), of: text, alignment: .trailing) {
+                    TextField(name, text: value(memo, at: index), prompt: Text("値"))
+                        .labelsHidden().multilineTextAlignment(.trailing)
+                }
+                Button("「\(name)」を消す", systemImage: "minus.circle") {
+                    change { if $0.layout == memo.layout { $0.removeItem(at: index) } }
+                }
+                .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
+                .help("この項目を消す")
+            }
+            if let renaming = memo.renaming, renaming.index == index, !renaming.isAccepted {
+                Text("空の名前、数字だけの名前、「:」を含む名前にはできません。「\(renaming.original)」のままにします")
+                    .font(.caption).foregroundStyle(.red)
+            }
         }
     }
 
@@ -117,13 +160,28 @@ struct MemoSection: View {
         store.edit.flatMap { $0.id == edit.id ? $0.memo.edit?.draft : nil } ?? drawn
     }
 
-    private func value(_ drawn: Memo, at index: Int) -> Binding<String> {
+    /// 項目の欄に出す内容。並びが変わっていれば、描いたときのもの
+    private func current(_ drawn: MemoEdit) -> MemoEdit {
+        guard let now = store.edit, now.id == edit.id, let memo = now.memo.edit, memo.layout == drawn.layout
+        else { return drawn }
+        return memo
+    }
+
+    private func name(_ drawn: MemoEdit, at index: Int) -> Binding<String> {
+        Binding(
+            get: { current(drawn).nameText(at: index) },
+            set: { text in change { if $0.layout == drawn.layout { $0.typeName(text, at: index) } } })
+    }
+
+    private func value(_ drawn: MemoEdit, at index: Int) -> Binding<String> {
         Binding(
             get: {
-                let lines = current(drawn).lines
+                let lines = current(drawn).draft.lines
                 return lines.indices.contains(index) ? lines[index].value : ""
             },
-            set: { value in change { $0.draft.setValue(value, at: index) } })
+            set: { value in
+                change { if $0.layout == drawn.layout { $0.draft.setValue(value, at: index) } }
+            })
     }
 
     private func body(_ drawn: Memo) -> Binding<String> {

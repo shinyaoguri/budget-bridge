@@ -13,6 +13,8 @@ struct CaseDraftFields: View {
     var choose: (DocumentProposal.Choice) -> Void = { _ in }
     /// 種別を選んだときに、欄に入れる代わりに行うこと
     var chooseKind: ((String?, ExpenseKinds) -> Void)?
+    /// カレンダーで日付を選んだときに、欄に入れる代わりに行うこと。消すなら `nil` を渡す
+    var chooseDay: ((CalendarDate?) -> Void)?
     /// Return を押したとき
     let submit: () -> Void
     @Environment(\.amounts) private var amounts
@@ -24,7 +26,11 @@ struct CaseDraftFields: View {
         ConcealedField("件名", shown: amounts.hiding(in: draft.title), of: draft.title) {
             TextField("件名", text: $draft.title, axis: .vertical).onSubmit(submit)
         }
-        TextField("日付", text: $draft.date, prompt: Text("例: 2026-12-22")).onSubmit(submit)
+        DateField(
+            text: $draft.date, day: draft.day,
+            choose: { day in
+                if let chooseDay { chooseDay(day) } else { draft.date = day?.text ?? "" }
+            }, submit: submit)
         CandidateButtons(
             label: proposalLabel, candidates: proposal.dates, title: \.display,
             isCurrent: { $0.date.text == draft.date }, choose: { choose(.date($0.date)) })

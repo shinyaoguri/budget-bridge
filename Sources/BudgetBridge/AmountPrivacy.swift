@@ -58,6 +58,7 @@ struct AmountSettings: View {
 struct ConcealedField<Field: View>: View {
     @Environment(\.amounts) private var amounts
     private let label: String?
+    private let alignment: HorizontalAlignment
     private let shown: String
     private let isConcealed: Bool
     private let revealed: Binding<Bool>?
@@ -69,12 +70,15 @@ struct ConcealedField<Field: View>: View {
     ///   - label: 欄の名前。入力欄に名前を出していなければ `nil`
     ///   - shown: 画面に出してよい形
     ///   - value: 欄の中身。`shown` と同じなら、隠すものは無い
+    ///   - alignment: 代わりの文を寄せる側。元の欄に合わせる
     ///   - isRevealed: 欄の外の部品と一緒に見せるときに渡す
     init(
-        _ label: String? = nil, shown: String, of value: String, isRevealed: Binding<Bool>? = nil,
+        _ label: String? = nil, shown: String, of value: String,
+        alignment: HorizontalAlignment? = nil, isRevealed: Binding<Bool>? = nil,
         @ViewBuilder field: () -> Field
     ) {
         self.label = label
+        self.alignment = alignment ?? (label == nil ? .leading : .trailing)
         self.shown = shown
         isConcealed = shown != value
         revealed = isRevealed
@@ -110,8 +114,8 @@ struct ConcealedField<Field: View>: View {
         Button {
             isRevealed.wrappedValue = true
         } label: {
-            Text(shown).multilineTextAlignment(label == nil ? .leading : .trailing)
-                .frame(maxWidth: .infinity, alignment: label == nil ? .leading : .trailing)
+            Text(shown).multilineTextAlignment(alignment == .leading ? .leading : .trailing)
+                .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
