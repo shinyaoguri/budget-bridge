@@ -440,6 +440,8 @@ extension DocumentProblem {
         let name = "「\(name.replacingOccurrences(of: ":", with: "/"))」"
         return switch self {
         case .isFolder: "\(name)はフォルダなので、書類として入れられません"
+        case .isGoogleFile:
+            "\(name)は Google ドキュメントなどの本体を指すだけのファイルなので、書類として入れられません。PDF に書き出してから入れてください"
         case .missing: "元の書類\(name)が見つかりません。動かされたか、消されたかもしれません"
         case .notPermitted: "\(name)を読む権限がありません"
         case .notDownloaded: "\(name)を取得できません。接続を確かめてください"

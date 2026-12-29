@@ -123,6 +123,31 @@ import Testing
         #expect(try snapshot() == before)
     }
 
+    @Test("空のファイルは同じ書類とみなさず、どちらも残す。取り消すと 2 つに戻る")
+    func emptyFiles() throws {
+        try put("仕様.txt", "", in: target)
+        try put("見積.txt", "", in: source)
+        let before = try snapshot()
+        let merged = try merge()
+        #expect(try contents(of: target) == ["仕様.txt": "", "見積.txt": ""])
+        try separate(merged)
+        #expect(try snapshot() == before)
+    }
+
+    @Test("リンクとその先の案件は、どちらからまとめようとしても、何も変えずに断る")
+    func linked() throws {
+        try put("請求書.pdf", "請求", in: source)
+        let link = base.appending(path: "20_発注済/リンク")
+        try manager.createSymbolicLink(at: link, withDestinationURL: source)
+        for (from, to) in [(source, link), (link, source)] {
+            #expect(throws: FolderWriteError.other("同じ案件です")) {
+                try FolderWriter.merge(from, into: to, trash: trash)
+            }
+        }
+        #expect(try contents(of: source) == ["請求書.pdf": "請求"])
+        #expect(try manager.destinationOfSymbolicLink(atPath: link.path).hasSuffix("領収書"))
+    }
+
     @Test("メモが片方にしか無ければ、そのまま残す")
     func oneMemo() throws {
         try put("メモ.txt", "受信日: 2026-12-22", in: source)

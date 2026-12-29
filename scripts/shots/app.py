@@ -136,6 +136,11 @@ def new_case(screen):
     screen.menu("ファイル", "新しい案件…")
 
 
+def settings(screen):
+    screen.tell('keystroke "," using command down')
+    time.sleep(2)
+
+
 # (ファイル名, 説明, 起動した後の操作)。画面を足すときは、ここに 1 行足す
 SCREENS = [
     ("app-summary", "すべての予算", lambda screen: None),
@@ -143,6 +148,7 @@ SCREENS = [
     ("app-detail", "案件の詳細", detail),
     ("app-new-case", "新しい案件", new_case),
     ("app-new-budget", "新しい予算", lambda screen: screen.menu("ファイル", "新しい予算…")),
+    ("app-settings", "設定", settings),
 ]
 
 

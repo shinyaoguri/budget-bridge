@@ -76,6 +76,17 @@ import Testing
         #expect(throws: DocumentProblem.notPermitted) { try SourceDocument.read(locked) }
     }
 
+    @Test("Google ドキュメントなどは、本体を指すだけなので入れない。リンクでも同じ", arguments: ["見積.gdoc", "表.GSHEET"])
+    func googleFiles(name: String) throws {
+        let file = try write(name, #"{"doc_id": "dummy"}"#)
+        let link = inbox.appending(path: "リンク")
+        try manager.createSymbolicLink(at: link, withDestinationURL: file)
+        for url in [file, link] {
+            #expect(throws: DocumentProblem.isGoogleFile) { try SourceDocument.read(url) }
+        }
+        #expect(manager.fileExists(atPath: file.path))
+    }
+
     @Test("取得は、手元にある書類とフォルダでは何もしない。無くなっていれば知らせる")
     func fetches() throws {
         let file = inbox.appending(path: "請求書.pdf")

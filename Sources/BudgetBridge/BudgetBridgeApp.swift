@@ -71,6 +71,8 @@ struct BudgetBridgeApp: App {
             }
         }
 
+        Settings { SettingsView() }
+
         Window("BudgetBridge について", id: AboutView.windowID) { AboutView(info: .current) }
             .windowStyle(.hiddenTitleBar)
             .windowResizability(.contentSize)

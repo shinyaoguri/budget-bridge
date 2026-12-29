@@ -83,6 +83,7 @@ extension DocumentProblem {
     fileprivate var reportReason: StaticString {
         switch self {
         case .isFolder: "書類がフォルダだった"
+        case .isGoogleFile: "書類が Google ドキュメントなどだった"
         case .missing: "元の書類が無い"
         case .notPermitted: "書類を読む権限が無い"
         case .notDownloaded: "書類を取得できない"

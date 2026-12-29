@@ -106,6 +106,13 @@ import Testing
         #expect(merged("納品待ち", "購入先: Acme") == "購入先: Acme\n\n納品待ち")
     }
 
+    @Test("行の一部だけが同じ文章は、同じとみなさずに残す。続いた行がすべて同じなら 1 つにする")
+    func partOfLine() {
+        #expect(merged("支払いは未済", "済") == "支払いは未済\n\n済")
+        #expect(merged("甲\n納品待ち\r\n返品した\n乙", "納品待ち\n返品した") == "甲\n納品待ち\r\n返品した\n乙")
+        #expect(merged("納品待ち\n甲\n返品した", "納品待ち\n返品した") == "納品待ち\n甲\n返品した\n\n納品待ち\n返品した")
+    }
+
     @Test("項目として読めない行も残す")
     func looseLines() {
         #expect(

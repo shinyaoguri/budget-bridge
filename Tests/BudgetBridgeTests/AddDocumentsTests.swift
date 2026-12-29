@@ -61,9 +61,10 @@ import Testing
     ///   - extracted: 文字を取り出し始めた書類の数
     private func store(
         gates: [String: AsyncStream<Void>] = [:], stuck: String? = nil, extracted: Asked? = nil,
-        suggest: @escaping DocumentImport.Suggest = { _ in "" }
+        keepsOriginals: Bool = false, suggest: @escaping DocumentImport.Suggest = { _ in "" }
     ) async throws -> LedgerStore {
         let defaults = TemporaryDefaults()
+        defaults.set(keepsOriginals, forKey: "keepsOriginalDocuments")
         let bin = bin
         let store = LedgerStore(
             root: root, defaults: defaults,
@@ -149,6 +150,39 @@ import Testing
         #expect(store.problem == nil)
         #expect(try names(Self.bulb) == ["a.pdf", "メモ.txt"])
         #expect(store.edit?.hasUnsavedInput == false)
+    }
+
+    @Test("写しを入れる設定なら、元の書類に触れない。⌘Z で写しだけを片付け、やり直すとまた入る")
+    func keepsOriginals() async throws {
+        let store = try await store(keepsOriginals: true)
+        let undoManager = UndoManager()
+        store.undoManager = undoManager
+        let source = try file("領収書.pdf")
+        await store.addDocuments([source], to: Self.bulb)
+        #expect(try names(Self.bulb) == ["領収書.pdf"])
+        #expect(FileManager.default.fileExists(atPath: source.path))
+        // 残したのは頼まれたとおりなので、片付けられなかったとは知らせない
+        #expect(store.problem == nil)
+
+        undoManager.undo()
+        try await wait { try names(Self.bulb).isEmpty }
+        #expect(FileManager.default.fileExists(atPath: source.path))
+        undoManager.redo()
+        try await wait { try names(Self.bulb) == ["領収書.pdf"] }
+        #expect(FileManager.default.fileExists(atPath: source.path))
+    }
+
+    @Test("新しい案件に入れるときも、写しを入れる設定に従う", arguments: [true, false])
+    func newCaseFollowsSetting(keepsOriginals: Bool) async throws {
+        let store = try await store(keepsOriginals: keepsOriginals)
+        let sheets = SheetPresenter { store }
+        sheets.importDocuments([try file("領収書.pdf")])
+        guard case .newCase(let entry) = sheets.sheet, let documents = entry.documents else {
+            Issue.record("書類の画面が開かない")
+            return
+        }
+        await documents.load()
+        #expect(documents.documents?.map(\.isMovable) == [!keepsOriginals])
     }
 
     @Test("ファイルを選ぶ画面で選んだ書類も、落としたときと同じように足す")

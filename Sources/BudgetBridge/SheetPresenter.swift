@@ -76,12 +76,14 @@ enum OpenSheet: Identifiable {
     /// - Parameter budget: `nil` なら、左で選んでいる予算
     func importDocuments(_ urls: [URL], to budget: FolderPath? = nil, column: StageName? = nil) {
         guard canOpen, let ledger = store.ledger, !urls.isEmpty else { return }
+        let keepsOriginal = store.keepsOriginals
         // Finder から落とした後、そのまま打てるようにする
         NSApp?.activate()
         sheet = .newCase(
             CaseEntry(
                 new: NewCase(in: ledger, budget: budget ?? store.budgetSelection?.budget, column: column),
-                documents: DocumentImport(urls)))
+                documents: DocumentImport(
+                    urls, read: { try ReceivedFiles.read($0, keepsOriginal: keepsOriginal) })))
     }
 
     /// 案件をまとめる先を選ぶ画面を開く
