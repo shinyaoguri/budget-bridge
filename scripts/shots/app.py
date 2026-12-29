@@ -55,12 +55,12 @@ def run(*command):
 
 
 def make(root, tree):
+    root.mkdir(parents=True, exist_ok=True)
     for name, content in tree.items():
         path = root / name
         if isinstance(content, str):
             path.write_text(content, encoding="utf-8")
         else:
-            path.mkdir(parents=True, exist_ok=True)
             make(path, content)
 
 
