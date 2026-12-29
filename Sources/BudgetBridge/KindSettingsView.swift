@@ -28,22 +28,24 @@ struct KindSettingsView: View {
             SettingsUnavailable()
         } else {
             VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 14) {
-                    SettingsTargetPicker(
-                        commonTitle: "どの予算でも使う一覧", target: draft.target,
-                        isLocked: draft.isChanged || draft.isSaved, includesRoot: false
-                    ) { store.settings.kinds.choose($0, in: $1) }
-                    if let edit = draft.edit {
-                        KindFields(
-                            edit: Binding(
-                                get: { store.settings.kinds.edit ?? edit },
-                                set: { store.settings.kinds.edit = $0 }))
-                    } else {
-                        SettingsUnavailable()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        SettingsTargetPicker(
+                            commonTitle: "どの予算でも使う一覧", target: draft.target,
+                            isLocked: draft.isChanged || draft.isSaved, includesRoot: false
+                        ) { store.settings.kinds.choose($0, in: $1) }
+                        if let edit = draft.edit {
+                            KindFields(
+                                edit: Binding(
+                                    get: { store.settings.kinds.edit ?? edit },
+                                    set: { store.settings.kinds.edit = $0 }))
+                        } else {
+                            SettingsUnavailable()
+                        }
                     }
+                    .padding(20)
+                    .disabled(submission.isRunning || draft.isSaved)
                 }
-                .padding(20)
-                .disabled(submission.isRunning || draft.isSaved)
                 if let edit = draft.edit { footer(edit) }
             }
             .onChange(of: draft.edit) { submission.forgetRefusal() }

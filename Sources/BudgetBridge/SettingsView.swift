@@ -18,7 +18,8 @@ struct SettingsView: View {
             Tab("段階", systemImage: "rectangle.split.3x1", value: .stages) { StageSettingsView() }
             Tab("支出の種別", systemImage: "tag", value: .kinds) { KindSettingsView() }
         }
-        .frame(width: 640)
+        // 高さが変わるとウィンドウは下へ伸び、小さい画面では「保存」が外に出るので、どれも同じ高さにする
+        .frame(width: 640, height: 560)
         // フォルダを選び直したら、前のフォルダでの進み具合と理由を残さない
         .id(ObjectIdentifier(store))
         .dismissalConfirmationDialog(
@@ -51,7 +52,6 @@ private struct DocumentSettingsView: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -93,7 +93,7 @@ struct SettingsUnavailable: View {
 
     var body: some View {
         Text(reason).foregroundStyle(.secondary).padding(20)
-            .frame(maxWidth: .infinity, minHeight: 160)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var reason: String {

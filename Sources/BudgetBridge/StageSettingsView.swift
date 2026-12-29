@@ -41,7 +41,6 @@ struct StageSettingsView: View {
                 } extraButtons: {
                 }
             }
-            .frame(height: 580)
             .onChange(of: draft.edit?.rows) { submission.forgetRefusal() }
         }
     }
