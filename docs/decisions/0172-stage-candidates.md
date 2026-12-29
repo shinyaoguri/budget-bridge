@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-25、[#172](https://github.com/shinyaoguri/budget-bridge/issues/172))。[0069](0069-app-assigns-stage-numbers.md) と [0158](0158-import-into-first-stage.md) のうち、すでにある予算の段階をまねる決定を置き換える。[0047](0047-balance-rules-per-budget.md) のまねた予算の設定を引き継ぐ決定と、[0065](0065-stage-number-is-only-order.md)・[0070](0070-branches-in-stage-names.md) の標準の段階の中身も置き換える
+採用 (2026-12-25、[#172](https://github.com/shinyaoguri/budget-bridge/issues/172))。[0069](0069-app-assigns-stage-numbers.md) と [0158](0158-import-into-first-stage.md) のうち、すでにある予算の段階をまねる決定を置き換える。[0047](0047-balance-rules-per-budget.md) のまねた予算の設定を引き継ぐ決定と、[0065](0065-stage-number-is-only-order.md)・[0070](0070-branches-in-stage-names.md) の標準の段階の中身も置き換える。新しい予算に初めに並べる段階を人が変えられるようにしたことは、[0248](0248-one-settings-window.md)
 
 ## 文脈
 

@@ -46,6 +46,7 @@ extension FolderChange.Operation {
         case .separate: "案件のまとめの取り消し"
         case .editBudget: "予算の変更"
         case .editKinds: "支出の種別の変更"
+        case .editStartingStages: "新しい予算の段階の変更"
         case .renamePeriod: "まとまりの改名"
         case .deleteBudget: "予算の削除"
         }

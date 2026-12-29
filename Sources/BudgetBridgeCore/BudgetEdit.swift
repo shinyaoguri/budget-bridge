@@ -42,6 +42,12 @@ public struct BudgetEdit: Identifiable, Sendable {
         }
     }
 
+    /// 段階の行を、開いたときから変えたか
+    var hasChangedStages: Bool {
+        flows.map { $0.stages.map(\.content) }
+            != BudgetEdit(original).flows.map { $0.stages.map(\.content) }
+    }
+
     /// 消してよい段階か。中に案件などがあれば消せない
     ///
     /// ここで分かるのは、読み取ったものだけ。ほかのファイルがあるかは、消す直前に確かめる。

@@ -53,6 +53,8 @@ final class LedgerStore {
         // 見えなくなるものを、選んだままにしない
         didSet { selection.follow([], in: visibleCards(in: ledger)) }
     }
+    /// 設定のウィンドウの、見ている所と保存していない入力
+    var settings = SettingsState()
     /// 検索欄の文字と、探すために集めたもの。変えるのは `LedgerStore+Search.swift` から
     var search = CaseSearch()
     /// 印刷する PDF を集めている途中なら、その案件。変えるのは `CasePrinting.swift` から
@@ -318,7 +320,10 @@ final class LedgerStore {
         ledger.arrange(by: preferences.budgetOrder)
         unshownChanges = []
         identifiers = scan.identifiers
-        if self.ledger != ledger { self.ledger = ledger }
+        if self.ledger != ledger {
+            self.ledger = ledger
+            settings.follow(ledger, renames: renames)
+        }
         if urls != scan.urls { urls = scan.urls }
         // 別の案件に入力の途中なら、そのまま続けてもらう
         if let createdCase, edit?.hasUnsavedInput != true { open(createdCase) }
@@ -540,10 +545,11 @@ extension LedgerStore {
 
     func keepEditing() { heldSelection = nil }
 
-    /// 開いている案件の入力を失う操作の前に呼ぶ。保存していない入力があるときだけ `confirm` で確かめる
-    func mayDiscardInput(_ confirm: (_ folderName: String) -> Bool) -> Bool {
-        guard let edit, edit.hasUnsavedInput else { return true }
-        return confirm(edit.card.folderName)
+    /// 開いている案件と設定の入力を失う操作の前に呼ぶ。保存していない入力があるときだけ `confirm` で確かめる
+    func mayDiscardInput(_ confirm: (_ name: String) -> Bool) -> Bool {
+        if let edit, edit.hasUnsavedInput, !confirm(edit.card.folderName) { return false }
+        if let name = settings.unsavedName, !confirm(name) { return false }
+        return true
     }
 
     func discardInput() {
@@ -738,28 +744,51 @@ extension LedgerStore {
     }
 
     /// 支出の種別の一覧と色を、ルートと予算のメモに書く。変えていなければ、何もしない
-    func save(_ edit: KindEdit) async throws(ChangeRefusal) {
+    ///
+    /// - Returns: 書いたか
+    @discardableResult
+    func save(_ edit: KindEdit) async throws(ChangeRefusal) -> Bool {
         let ledger = try readLedger()
         let what = "支出の種別"
+        let budget: FolderPath? = if case .budget(let path) = edit.target { path } else { nil }
         let old = (
             root: try Self.writableText(ledger.rootMemo, toChange: what),
-            budget: try Self.writableText(ledger.budgetMemos[edit.budget], toChange: what)
+            budget: try Self.writableText(budget.flatMap { ledger.budgetMemos[$0] }, toChange: what)
         )
         guard !edit.isOutdated(in: ledger) else {
-            throw ChangeRefusal(message: "支出の種別がほかで変えられたので、変えませんでした。閉じて、開き直してください")
+            throw ChangeRefusal(message: "支出の種別がほかで変えられたので、変えませんでした。「元に戻す」を押して、やり直してください")
         }
         let new: (root: String?, budget: String?)
         do { new = try edit.newMemos(root: old.root, budget: old.budget) } catch {
             throw ChangeRefusal(message: error.message)
         }
-        guard let root = urls[FolderPath()], let budget = urls[edit.budget] else {
-            throw refusal(.sourceMissing, .editKinds)
-        }
         var steps: [FolderStep] = []
-        if let text = new.root { steps.append(.writeMemo(in: root, from: old.root, to: text)) }
-        if let text = new.budget { steps.append(.writeMemo(in: budget, from: old.budget, to: text)) }
-        guard !steps.isEmpty else { return }
+        for (path, old, new) in [(FolderPath(), old.root, new.root), (budget, old.budget, new.budget)] {
+            guard let path, let new else { continue }
+            guard let folder = urls[path] else { throw refusal(.sourceMissing, .editKinds) }
+            steps.append(.writeMemo(in: folder, from: old, to: new))
+        }
+        guard !steps.isEmpty else { return false }
         _ = try await runOrRefuse(.editKinds(steps))
+        return true
+    }
+
+    /// これから作る予算の段階を、ルートのメモに書く。すでにある予算は変えない。変わらなければ、何もしない
+    ///
+    /// - Returns: 書いたか
+    @discardableResult
+    func save(_ edit: StartingStagesEdit) async throws(ChangeRefusal) -> Bool {
+        let ledger = try readLedger()
+        let old = try Self.writableText(ledger.rootMemo, toChange: "新しい予算の段階")
+        guard !edit.isOutdated(in: ledger) else {
+            throw ChangeRefusal(message: BudgetProblem.changedElsewhere.message)
+        }
+        let new: String?
+        do { new = try edit.newMemo(in: old) } catch { throw ChangeRefusal(message: error.message) }
+        guard let new else { return false }
+        guard let root = urls[FolderPath()] else { throw refusal(.sourceMissing, .editStartingStages) }
+        _ = try await runOrRefuse(.editStartingStages([.writeMemo(in: root, from: old, to: new)]))
+        return true
     }
 
     /// 書き足せる、今のメモ。ファイルが無ければ `nil`

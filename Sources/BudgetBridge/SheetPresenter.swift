@@ -9,7 +9,6 @@ enum OpenSheet: Identifiable {
     case mergeCase(CaseMerge)
     case folderEdit(FolderEdit)
     case budgetColor(BudgetColorEdit)
-    case kinds(KindEdit)
     case problemReport(ProblemReport)
 
     var id: AnyHashable {
@@ -19,7 +18,6 @@ enum OpenSheet: Identifiable {
         case .mergeCase(let merge): merge.id
         case .folderEdit(let edit): edit.id
         case .budgetColor(let edit): edit.id
-        case .kinds(let edit): ["種別", edit.id] as [AnyHashable]
         case .problemReport(let report): report.id
         }
     }
@@ -116,20 +114,6 @@ enum OpenSheet: Identifiable {
 
     func chooseColorOfSelectedBudget() {
         if let budget = store.selectedBudget { chooseColor(of: budget) }
-    }
-
-    /// 支出の種別の一覧と色を変える画面を開く
-    func editKinds(of budget: Budget) {
-        guard canOpen, let ledger = store.ledger else { return }
-        guard let edit = KindEdit(budget, in: ledger) else {
-            store.problem = "管理するフォルダか予算の「\(Memo.fileName)」を読めていないので、支出の種別が分かりません"
-            return
-        }
-        sheet = .kinds(edit)
-    }
-
-    func editKindsOfSelectedBudget() {
-        if let budget = store.selectedBudget { editKinds(of: budget) }
     }
 
     func rename(_ period: PeriodRename) {

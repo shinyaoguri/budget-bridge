@@ -1,4 +1,4 @@
-/// 予算を作るか変えるときに選べる段階。基本の段階と、いまあるすべての予算の段階
+/// 予算を作るか変えるときに選べる段階。基本の段階と、新しい予算の初めの段階と、いまあるすべての予算の段階
 ///
 /// どこにも保存せず、フォルダから毎回求める (docs/decisions/0172)。
 public struct StageCandidates: Hashable, Sendable {
@@ -18,10 +18,14 @@ public struct StageCandidates: Hashable, Sendable {
     public init(in ledger: Ledger, like model: FolderPath? = nil) {
         all = NewBudget.standardStages.map { Candidate(name: $0.name, deducts: $0.deducts) }
         let budgets = Array(ledger.budgets.reversed())
-        for budget in budgets.filter({ $0.path == model }) + budgets.filter({ $0.path != model }) {
-            for flow in budget.flows {
-                merge(StageOrder(budget.stages.filter { $0.flow == flow }.map(\.stage)))
-            }
+        for budget in budgets.filter({ $0.path == model }) { merge(budget) }
+        merge(StageOrder(ledger.startingStages.stages))
+        for budget in budgets.filter({ $0.path != model }) { merge(budget) }
+    }
+
+    private mutating func merge(_ budget: Budget) {
+        for flow in budget.flows {
+            merge(StageOrder(budget.stages.filter { $0.flow == flow }.map(\.stage)))
         }
     }
 
