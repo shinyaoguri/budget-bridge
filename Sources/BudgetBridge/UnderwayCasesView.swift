@@ -3,6 +3,7 @@ import SwiftUI
 
 /// 手続きの途中の案件。長くかかっているものから並べ、押すとその案件を開く
 struct UnderwayCasesView: View {
+    @Environment(\.amounts) private var amounts
     let cases: [UnderwayCase]
     let today: CalendarDate
     let open: (LocatedCase) -> Void
@@ -53,11 +54,13 @@ struct UnderwayCasesView: View {
 
     private var total: String {
         let subtotal = CaseTotal(of: cases.map(\.card.item))
-        return ["合計 \(subtotal.display)", subtotal.uncountedNote].compactMap(\.self).joined(separator: "・")
+        return ["合計 \(subtotal.text(amounts))", subtotal.uncountedNote].compactMap(\.self).joined(
+            separator: "・")
     }
 }
 
 private struct UnderwayRow: View {
+    @Environment(\.amounts) private var amounts
     let item: UnderwayCase
     let today: CalendarDate
 
@@ -69,10 +72,11 @@ private struct UnderwayRow: View {
                 .frame(width: 68, alignment: .leading)
                 .help(item.name.date?.text ?? "")
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name.title.isEmpty ? "件名なし" : item.name.title).lineLimit(2)
+                Text(item.name.title.isEmpty ? "件名なし" : amounts.hiding(in: item.name.title)).lineLimit(2)
                 HStack(spacing: 4) {
                     BudgetDot(budget: item.card.budgetPath)
-                    Text(item.card.place).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(amounts.hiding(in: item.card.place)).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

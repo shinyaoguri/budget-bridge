@@ -4,6 +4,7 @@ import SwiftUI
 /// 案件の `メモ.txt` を読み書きする欄
 struct MemoSection: View {
     @Environment(LedgerStore.self) private var store
+    @Environment(\.amounts) private var amounts
     let edit: CaseEdit
     @State private var newItem = ""
 
@@ -14,19 +15,21 @@ struct MemoSection: View {
             case .failed(let reason):
                 Text("メモを読めません: \(reason)").foregroundStyle(.secondary)
             case .readOnly(let guess):
-                if let guess { Text(guess).textSelection(.enabled) }
+                if let guess { Text(amounts.hiding(in: guess)).textSelection(.enabled) }
                 Label("UTF-8 のテキストではないので、ここでは直せません", systemImage: "lock.fill")
                     .foregroundStyle(.secondary)
             case .editing(let memo):
                 if let conflict = memo.conflict { choice(conflict) }
                 invoiceNumber(memo.draft)
                 items(memo.draft)
-                TextEditor(text: body(memo.draft))
-                    .font(.body).frame(minHeight: 90)
-                    // 既定の白い地は、周りの欄から浮く
-                    .scrollContentBackground(.hidden)
-                    .padding(6).background(Look.well, in: .rect(cornerRadius: Look.controlRadius))
-                    .accessibilityLabel("メモの文章")
+                ConcealedField(shown: amounts.hiding(in: memo.draft.body), of: memo.draft.body) {
+                    TextEditor(text: body(memo.draft))
+                        .font(.body).frame(minHeight: 90)
+                        // 既定の白い地は、周りの欄から浮く
+                        .scrollContentBackground(.hidden)
+                        .padding(6).background(Look.well, in: .rect(cornerRadius: Look.controlRadius))
+                        .accessibilityLabel("メモの文章")
+                }
                 if memo.isDirty { buttons(memo) }
             }
         }
@@ -55,11 +58,13 @@ struct MemoSection: View {
                 // 上の欄に出している
                 EmptyView()
             } else if let name = line.name {
-                TextField(name, text: value(draft, at: index))
-                    .contextMenu { Button("「\(name)」を消す") { change { $0.draft.removeItem(at: index) } } }
+                ConcealedField(name, shown: amounts.hiding(in: line.value), of: line.value) {
+                    TextField(name, text: value(draft, at: index))
+                }
+                .contextMenu { Button("「\(name)」を消す") { change { $0.draft.removeItem(at: index) } } }
             } else {
                 // 項目として読めない行は、そのまま残す
-                Text(line.value).foregroundStyle(.secondary).textSelection(.enabled)
+                Text(amounts.hiding(in: line.value)).foregroundStyle(.secondary).textSelection(.enabled)
             }
         }
         HStack {
@@ -85,7 +90,7 @@ struct MemoSection: View {
         if let text = conflict.text {
             Label("編集中に、ほかで次の内容に書き換えられました。下の入力は残してあります", systemImage: "person.2.fill")
                 .foregroundStyle(.red)
-            Text(text.isEmpty ? "(空)" : text).textSelection(.enabled)
+            Text(text.isEmpty ? "(空)" : amounts.hiding(in: text)).textSelection(.enabled)
         } else {
             Label("編集中に、ほかでメモのファイルが無くなりました。下の入力は残してあります", systemImage: "person.2.fill")
                 .foregroundStyle(.red)

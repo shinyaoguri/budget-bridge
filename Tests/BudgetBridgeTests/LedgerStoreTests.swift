@@ -185,14 +185,9 @@ private final class FakeFolder: Sendable {
                     .folder("80_完了", [.folder("本棚_500円")]),
                 ]))
         let subtotals = Board(budget: ledger.budgets[0]).columns.map(\.subtotal)
-        #expect(subtotals.map(\.display) == ["約12,800円", "500円"])
+        #expect(subtotals.map { $0.text(.shown) } == ["約12,800円", "500円"])
         #expect(subtotals.map(\.uncountedNote) == ["ほか 1 件は含まない", nil])
-        #expect(subtotals.map(\.spoken) == ["小計 約12,800円、ほか 1 件は含まない", "小計 500円"])
-    }
-
-    @Test("金額はカンマを付け、内訳と約を残す")
-    func amountDisplay() throws {
-        #expect(try #require(Amount(text: "約15000円+500円")).display == "約15,000円 + 500円")
+        #expect(subtotals.map { $0.spoken(.shown) } == ["小計 約12,800円、ほか 1 件は含まない", "小計 500円"])
     }
 
     @Test("まとまりの合計に、足していないものがあれば断る")

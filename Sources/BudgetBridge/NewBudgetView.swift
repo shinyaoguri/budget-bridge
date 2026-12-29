@@ -6,6 +6,7 @@ import SwiftUI
 struct NewBudgetView: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.amounts) private var amounts
     @State var new: NewBudget
     /// 作った予算の位置を受け取る
     let created: (FolderPath) -> Void
@@ -34,7 +35,7 @@ struct NewBudgetView: View {
             ) {
                 InputOutcome(outcome: plan) { plan in
                     Text(
-                        "\(plan.budget.description) の中に、段階 \(plan.stages.count) 個"
+                        "\(amounts.hiding(in: plan.budget.description)) の中に、段階 \(plan.stages.count) 個"
                             + (plan.memo == nil ? "" : "と、日付を書いた「\(Memo.fileName)」")
                     ).textSelection(.enabled)
                 }
@@ -57,7 +58,9 @@ struct NewBudgetView: View {
         Form {
             Section("新しい予算") {
                 TextField("予算の名前", text: $new.name, prompt: Text("例: 科研費A")).onSubmit(create)
-                TextField("金額", text: $new.amount, prompt: Text("例: 120万円")).onSubmit(create)
+                ConcealedField("金額", shown: amounts.field(new.amount), of: new.amount) {
+                    TextField("金額", text: $new.amount, prompt: Text("例: 120万円")).onSubmit(create)
+                }
                 PeriodField(period: $new.period, list: $periods, choices: choices, submit: create)
                     .onGeometryChange(for: CGRect.self) {
                         $0.frame(in: .named(Self.sheet))

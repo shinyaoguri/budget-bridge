@@ -104,9 +104,9 @@ class Screen:
         self.tell(f"set size of window 1 to {{{width}, {height}}}")
         time.sleep(3)
 
-    def click(self, text):
-        """画面の文字を探して押す。"""
-        run(self.pointer, "click", text)
+    def click(self, text, *offset):
+        """画面の文字を探して押す。文字の無いボタンは、隣の文字の右端からの幅で押す。"""
+        run(self.pointer, "click", text, *offset)
         time.sleep(2)
 
     def menu(self, menu, item):
@@ -132,6 +132,27 @@ def detail(screen):
     screen.click("見本のノート")
 
 
+def hidden(screen):
+    """金額を隠す。ここで撮った画面に、見本の金額が 1 つも写っていないこと。"""
+    screen.menu("表示", "金額を隠す")
+
+
+def hidden_detail(screen):
+    detail(screen)
+    hidden(screen)
+
+
+def hidden_edit(screen):
+    hidden_detail(screen)
+    screen.click("金額", 180)
+
+
+def hidden_budget(screen):
+    board(screen)
+    hidden(screen)
+    screen.menu("ファイル", "予算の名前・金額・段階を変える…")
+
+
 def new_case(screen):
     board(screen)
     screen.menu("ファイル", "新しい案件…")
@@ -152,6 +173,10 @@ SCREENS = [
     ("app-summary", "すべての予算", lambda screen: None),
     ("app-board", "予算のカンバン", board),
     ("app-detail", "案件の詳細", detail),
+    ("app-hidden-summary", "金額を隠した、すべての予算", hidden),
+    ("app-hidden-detail", "金額を隠した、案件の詳細", hidden_detail),
+    ("app-hidden-edit", "金額を隠したまま、金額の欄を押した", hidden_edit),
+    ("app-hidden-budget", "金額を隠した、予算の編集", hidden_budget),
     ("app-new-case", "新しい案件", new_case),
     ("app-new-budget", "新しい予算", lambda screen: screen.menu("ファイル", "新しい予算…")),
     ("app-kinds", "支出の種別", kinds),

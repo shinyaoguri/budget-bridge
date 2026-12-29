@@ -5,6 +5,7 @@ import SwiftUI
 struct SidebarView: View {
     @Environment(LedgerStore.self) private var store
     @Environment(SheetPresenter.self) private var sheets
+    @Environment(\.amounts) private var amounts
     @Binding var selection: BudgetSelection?
 
     var body: some View {
@@ -60,7 +61,8 @@ struct SidebarView: View {
                 .disabled(store.ledger == nil)
         }
         .alert(
-            deletionWarning?.title ?? "", isPresented: isConfirmingDeletion, presenting: sheets.budgetToDelete
+            amounts.hiding(in: deletionWarning?.title ?? ""), isPresented: isConfirmingDeletion,
+            presenting: sheets.budgetToDelete
         ) { budget in
             Button("ゴミ箱に入れる", role: .destructive) { Task { await store.delete(budget) } }
             // 既定のボタンにすると、Esc で閉じられなくなる。このままでも Return では消えない
@@ -104,6 +106,7 @@ struct SidebarView: View {
 /// まとまりの見出し。1 つの予算に見えないよう、輪や内訳は出さず、名前と合計だけを 1 行に置く。
 /// 畳んでいる間は、隠れている予算の数も出す
 private struct PeriodHeader: View {
+    @Environment(\.amounts) private var amounts
     let period: PeriodGroup
     let isCollapsed: Bool
 
@@ -147,7 +150,7 @@ private struct PeriodHeader: View {
     }
 
     @ViewBuilder private var total: some View {
-        if let text = period.totalText {
+        if let text = period.totalText(amounts) {
             Text(text).font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
         }
     }
@@ -155,6 +158,7 @@ private struct PeriodHeader: View {
 
 /// 1 つの予算。左端の輪が、見出しではなく予算であることの目印になる
 private struct BudgetRow: View {
+    @Environment(\.amounts) private var amounts
     let budget: Budget
     let balance: Balance?
     let groups: [[BudgetCommand]]
@@ -167,7 +171,7 @@ private struct BudgetRow: View {
             UsageRing(balance: balance).budgetTint(budget.path)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(budget.name).lineLimit(2)
+                    Text(amounts.hiding(in: budget.name)).lineLimit(2)
                     Spacer(minLength: 0)
                     menu
                 }
@@ -195,6 +199,7 @@ private struct BudgetRow: View {
 
 /// 残りと、予算のうちどれだけ引いたか。内訳は、予算を選ぶと `BudgetHeader` に出る
 private struct BudgetRowFigures: View {
+    @Environment(\.amounts) private var amounts
     let balance: Balance?
     /// 選ばれている行では背景がアクセント色になり、赤やオレンジの文字が読めない
     @Environment(\.backgroundProminence) private var prominence
@@ -206,12 +211,14 @@ private struct BudgetRowFigures: View {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text("残り").font(.caption).foregroundStyle(.secondary)
                 // 桁が多いときは、切らずに縮める
-                Text(balance.remaining.yenText).font(.system(.title3, design: .rounded).weight(.semibold))
-                    .monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                    .foregroundStyle(balance.remaining < 0 ? color(.red) : .primary)
+                Text(amounts.text(balance.remaining)).font(
+                    .system(.title3, design: .rounded).weight(.semibold)
+                )
+                .monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .foregroundStyle(balance.remaining < 0 ? color(.red) : .primary)
             }
-            Text(balance.usageText).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            Text(balance.usageText(amounts)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 .lineLimit(1).minimumScaleFactor(0.8)
             if let note = balance.incompleteNote {
                 // 左の一覧の中の Label は、アイコンの分だけ字下げされて左端が揃わない

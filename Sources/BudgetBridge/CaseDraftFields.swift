@@ -15,31 +15,49 @@ struct CaseDraftFields: View {
     var chooseKind: ((String?, ExpenseKinds) -> Void)?
     /// Return を押したとき
     let submit: () -> Void
+    @Environment(\.amounts) private var amounts
+    /// 隠している間に、押して見せている欄
+    @State private var isAmountRevealed = false
+    @State private var isForeignRevealed = false
 
     var body: some View {
-        TextField("件名", text: $draft.title, axis: .vertical).onSubmit(submit)
+        ConcealedField("件名", shown: amounts.hiding(in: draft.title), of: draft.title) {
+            TextField("件名", text: $draft.title, axis: .vertical).onSubmit(submit)
+        }
         TextField("日付", text: $draft.date, prompt: Text("例: 2026-12-22")).onSubmit(submit)
         CandidateButtons(
             label: proposalLabel, candidates: proposal.dates, title: \.display,
             isCurrent: { $0.date.text == draft.date }, choose: { choose(.date($0.date)) })
-        TextField("金額", text: $draft.amount, prompt: Text("例: 12800円")).onSubmit(submit)
+        ConcealedField(
+            "金額", shown: amounts.field(draft.amount), of: draft.amount, isRevealed: $isAmountRevealed
+        ) {
+            TextField("金額", text: $draft.amount, prompt: Text("例: 12800円")).onSubmit(submit)
+        }
         if !draft.amountChoices.isEmpty {
-            choices(draft.amountChoices, title: \.display) { draft.choose($0) }
+            choices(
+                draft.amountChoices, title: { AmountDisplay.shown.text($0) }, isRevealed: $isAmountRevealed,
+                choose: { draft.choose($0) })
         }
         CandidateButtons(
-            label: proposalLabel, candidates: proposal.amounts, title: \.display,
+            label: proposalLabel, candidates: proposal.amounts, title: { AmountDisplay.shown.text($0) },
             isCurrent: { $0.yen == draft.yen && $0.isApproximate == draft.isApproximate },
-            choose: { choose(.amount($0)) })
+            isRevealed: $isAmountRevealed, choose: { choose(.amount($0)) })
         if let yen = draft.yen, draft.amount.contains(where: { $0 == "+" || $0 == "＋" }) {
-            LabeledContent("合計", value: yen.yenText)
+            LabeledContent("合計", value: (isAmountRevealed ? .shown : amounts).text(yen))
         }
-        TextField("外貨", text: $draft.foreignAmount, prompt: Text("例: $120")).onSubmit(submit)
+        ConcealedField(
+            "外貨", shown: amounts.field(draft.foreignAmount), of: draft.foreignAmount,
+            isRevealed: $isForeignRevealed
+        ) {
+            TextField("外貨", text: $draft.foreignAmount, prompt: Text("例: $120")).onSubmit(submit)
+        }
         if !draft.foreignChoices.isEmpty {
-            choices(draft.foreignChoices, title: \.text) { draft.choose($0) }
+            choices(draft.foreignChoices, title: \.text, isRevealed: $isForeignRevealed) { draft.choose($0) }
         }
         CandidateButtons(
             label: proposalLabel, candidates: proposal.foreignAmounts, title: \.text,
-            isCurrent: { $0.text == draft.foreignAmount }, choose: { choose(.foreignAmount($0)) })
+            isCurrent: { $0.text == draft.foreignAmount },
+            isRevealed: $isForeignRevealed, choose: { choose(.foreignAmount($0)) })
         if let kinds {
             let current = kinds.found(in: draft.labelList)
             Picker(
@@ -85,12 +103,17 @@ struct CaseDraftFields: View {
 
     /// 名前に書かれていて、どれか決められないもの
     private func choices<Choice: Hashable>(
-        _ choices: [Choice], title: KeyPath<Choice, String>, choose: @escaping (Choice) -> Void
+        _ choices: [Choice], title: @escaping (Choice) -> String, isRevealed: Binding<Bool>,
+        choose: @escaping (Choice) -> Void
     ) -> some View {
         LabeledContent("名前にある金額") {
-            HStack {
-                ForEach(choices, id: \.self) { choice in
-                    Button(choice[keyPath: title]) { choose(choice) }
+            if amounts == .hidden, !isRevealed.wrappedValue {
+                RevealButton(isRevealed: isRevealed)
+            } else {
+                HStack {
+                    ForEach(choices, id: \.self) { choice in
+                        Button(title(choice)) { choose(choice) }
+                    }
                 }
             }
         }
@@ -99,23 +122,31 @@ struct CaseDraftFields: View {
 
 /// 書類にある値。欄に入っているものしか無ければ出さない
 struct CandidateButtons<Candidate: Hashable>: View {
+    @Environment(\.amounts) private var amounts
     let label: String
     let candidates: [Candidate]
-    let title: KeyPath<Candidate, String>
+    let title: (Candidate) -> String
     let isCurrent: (Candidate) -> Bool
+    /// 金額の候補なら、隠している間も見せるか。金額でなければ `nil`
+    var isRevealed: Binding<Bool>?
     let choose: (Candidate) -> Void
 
     var body: some View {
         if !candidates.allSatisfy(isCurrent) {
             let buttons = ForEach(candidates, id: \.self) { candidate in
-                Button(candidate[keyPath: title]) { choose(candidate) }.disabled(isCurrent(candidate))
+                Button(title(candidate)) { choose(candidate) }.disabled(isCurrent(candidate))
             }
             LabeledContent(label) {
-                ViewThatFits(in: .horizontal) {
-                    HStack { buttons }
-                    VStack(alignment: .trailing) { buttons }
+                if amounts == .hidden, let isRevealed, !isRevealed.wrappedValue {
+                    // どれも同じ「****」では選べないので、まず見せる
+                    RevealButton(isRevealed: isRevealed).controlSize(.small)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack { buttons }
+                        VStack(alignment: .trailing) { buttons }
+                    }
+                    .controlSize(.small)
                 }
-                .controlSize(.small)
             }
         }
     }

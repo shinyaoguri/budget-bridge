@@ -4,6 +4,7 @@ import SwiftUI
 /// 案件の項目を直す欄と、できあがる名前
 struct CaseEditSections: View {
     @Environment(LedgerStore.self) private var store
+    @Environment(\.amounts) private var amounts
     let edit: CaseEdit
     let close: () -> Void
 
@@ -43,7 +44,7 @@ struct CaseEditSections: View {
         }
     }
 
-    private var warnings: [String] { card.item.issues.map(\.message) }
+    private var warnings: [String] { card.item.issues.map { amounts.hiding(in: $0.message) } }
 
     private var card: LocatedCase { edit.card }
     private var draft: CaseDraft { edit.draft }
@@ -58,8 +59,13 @@ struct CaseEditSections: View {
 
     @ViewBuilder private var result: some View {
         switch Result(catching: { () throws(CaseDraftProblem) in try draft.folderName() }) {
-        case .success(let name): Text(name).textSelection(.enabled)
-        case .failure(let problem): Label(problem.message, systemImage: "pencil.slash").foregroundStyle(.red)
+        case .success(let name): Text(amounts.hiding(in: name)).textSelection(.enabled)
+        case .failure(let problem):
+            Label(
+                problem.showsExample ? problem.message : amounts.hiding(in: problem.message),
+                systemImage: "pencil.slash"
+            )
+            .foregroundStyle(.red)
         }
         HStack {
             if edit.isSaving { ProgressView().controlSize(.small) }
@@ -75,7 +81,7 @@ struct CaseEditSections: View {
     private func save() { Task { await store.save() } }
 
     @ViewBuilder private func tidying(to name: String) -> some View {
-        Text(name).textSelection(.enabled)
+        Text(amounts.hiding(in: name)).textSelection(.enabled)
         HStack {
             Text("内容は同じまま、書き方だけをそろえます").font(.caption).foregroundStyle(.secondary)
             Spacer()
@@ -99,7 +105,7 @@ struct CaseEditSections: View {
         } else {
             Label("編集中に、ほかで次の名前に変わりました。入力は残してあります", systemImage: "person.2.fill")
                 .foregroundStyle(.red)
-            Text(card.folderName).textSelection(.enabled)
+            Text(amounts.hiding(in: card.folderName)).textSelection(.enabled)
             HStack {
                 Button("入力を捨てる") { store.updateEdit(edit.id) { $0.discardDraft() } }
                 Spacer()

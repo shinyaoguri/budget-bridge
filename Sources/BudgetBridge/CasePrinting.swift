@@ -95,11 +95,11 @@ extension PrintBundle.Problem {
     /// 印刷に入らない PDF があることを、紙を使う前に伝える
     ///
     /// - Returns: 残りを印刷するか
-    static func confirm(_ pdfs: GatheredPDFs) async -> Bool {
+    static func confirm(_ pdfs: GatheredPDFs, amounts: AmountDisplay) async -> Bool {
         guard let window = NSApp.mainWindow else { return false }
         let alert = NSAlert()
         alert.messageText = "印刷に入らない PDF が \(pdfs.omitted.count) 件あります"
-        alert.informativeText = pdfs.omitted.joined(separator: "\n")
+        alert.informativeText = amounts.hiding(in: pdfs.omitted.joined(separator: "\n"))
         alert.addButton(withTitle: "残りを印刷…")
         alert.addButton(withTitle: "キャンセル")
         return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
@@ -138,11 +138,14 @@ extension PrintBundle.Problem {
 struct PrintCaseButton: View {
     @Environment(SheetPresenter.self) private var sheets
     @Environment(LedgerStore.self) private var store
+    @Environment(\.amounts) private var amounts
     let item: FolderPath
 
     var body: some View {
-        Button("PDF をまとめて印刷…", systemImage: "printer") { Task { await sheets.printPDFs(of: item) } }
-            .disabled(store.gathering != nil)
-            .help("この案件の中の PDF を、すべて 1 回で印刷する")
+        Button("PDF をまとめて印刷…", systemImage: "printer") {
+            Task { await sheets.printPDFs(of: item) { await PrintPanel.confirm($0, amounts: amounts) } }
+        }
+        .disabled(store.gathering != nil)
+        .help("この案件の中の PDF を、すべて 1 回で印刷する")
     }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import BudgetBridgeCore
 
 /// ウィンドウを閉じたら終了し、その前に、保存していない入力を確かめる
 ///
@@ -10,6 +11,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var confirm: @MainActor (_ folderName: String) -> Bool = {
         DiscardAlert.run(folderName: $0, discard: "入力を捨てて終了")
     }
+
+    /// 案件の名前に入った金額を隠すか
+    var amounts: @MainActor () -> AmountDisplay = { .hidden }
 
     /// 変更が終わるのを待たずに終了してよいか
     var confirmInterruption: @MainActor () -> Bool = { InterruptionAlert.run() }
@@ -33,7 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return .terminateCancel
         }
-        return store()?.mayDiscardInput(confirm) != false ? .terminateNow : .terminateCancel
+        return store()?.mayDiscardInput({ confirm(amounts().hiding(in: $0)) }) != false
+            ? .terminateNow : .terminateCancel
     }
 
     /// ウィンドウが 1 つだけのアプリは閉じると終わるが、「BudgetBridge について」などを足すと終わらなくなるので、自分で決める

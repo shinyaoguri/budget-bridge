@@ -27,6 +27,7 @@ struct ContentView: View {
     @Environment(OpenedRoot.self) private var opened
     @Environment(LedgerStore.self) private var store
     @Environment(SheetPresenter.self) private var sheets
+    @Environment(AmountPrivacy.self) private var privacy
     /// メニューから検索を頼まれた回数。増えたら検索欄へ移る
     let searchRequests: Int
     @FocusState private var isSearchFocused: Bool
@@ -60,7 +61,10 @@ struct ContentView: View {
         }
         .fileImporter(isPresented: sheets.isChoosing(.root), allowedContentTypes: [.folder]) { result in
             guard case .success(let url) = result,
-                store.mayDiscardInput({ DiscardAlert.run(folderName: $0, discard: "入力を捨てて選び直す") })
+                store.mayDiscardInput({
+                    DiscardAlert.run(
+                        folderName: privacy.amounts.hiding(in: $0), discard: "入力を捨てて選び直す")
+                })
             else { return }
             Task { await opened.choose(url) }
         }
@@ -74,15 +78,20 @@ struct ContentView: View {
             Button("入力を捨てて閉じる", role: .destructive) { store.discardInput() }
             Button("編集を続ける", role: .cancel) {}
         } message: {
-            Text(DiscardAlert.message(folderName: store.openedCase?.card.folderName ?? ""))
+            Text(DiscardAlert.message(folderName: openedName))
         }
         // シートの中でも使うので、シートより外側に付ける
+        .environment(\.amounts, privacy.amounts)
         .environment(\.budgetColors, store.ledger?.budgetColors ?? [:])
         .environment(\.kindColors, store.ledger?.kindColors ?? KindColors())
         .onChange(of: undoManager, initial: true) { store.undoManager = undoManager }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
             _ in
             Task { await store.refresh() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) {
+            _ in
+            privacy.leaveApp()
         }
         .task { await refreshInBackground() }
         // 続けて使う `store` が前のフォルダのもののままにならないよう、差し替わったら始め直す
@@ -153,7 +162,7 @@ struct ContentView: View {
                     ContentUnavailableView {
                         Label("フォルダを読めません", systemImage: "exclamationmark.triangle")
                     } description: {
-                        Text(failure)
+                        Text(privacy.amounts.hiding(in: failure))
                     } actions: {
                         Button("フォルダを選び直す…") { sheets.open(.root) }
                     }
@@ -164,6 +173,7 @@ struct ContentView: View {
             .navigationTitle(title)
             .navigationSubtitle(subtitle)
             .toolbar {
+                AmountToggle()
                 if !store.isSearching, let budget = store.selectedBudget {
                     LabelFilterMenu(filter: $store.labelFilter, budget: budget)
                 }
@@ -208,7 +218,7 @@ struct ContentView: View {
             Button("入力を捨てる", role: .destructive) { store.discardAndSelect() }
             Button("編集を続ける", role: .cancel) { store.keepEditing() }
         } message: { _ in
-            Text(DiscardAlert.message(folderName: store.openedCase?.card.folderName ?? ""))
+            Text(DiscardAlert.message(folderName: openedName))
         }
     }
 
@@ -247,12 +257,18 @@ struct ContentView: View {
         store.isSearching ? FolderPath() : store.selectedBudget?.path ?? FolderPath()
     }
 
+    /// 入力を捨てるかを確かめるときに出す、開いている案件の名前
+    private var openedName: String {
+        privacy.amounts.hiding(in: store.openedCase?.card.folderName ?? "")
+    }
+
     private var isHoldingSelection: Binding<Bool> {
         Binding(get: { store.heldSelection != nil }, set: { if !$0 { store.keepEditing() } })
     }
 
     private var title: String {
-        store.isSearching ? "検索" : store.selectedBudget?.name ?? "すべての予算"
+        store.isSearching
+            ? "検索" : store.selectedBudget.map { privacy.amounts.hiding(in: $0.name) } ?? "すべての予算"
     }
 
     /// 年度の違う同じ名前の予算を見分けられるように、まとまりを添える
