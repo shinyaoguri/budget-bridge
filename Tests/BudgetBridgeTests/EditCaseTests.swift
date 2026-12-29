@@ -55,6 +55,24 @@ import Testing
         }
     }
 
+    @Test("種別を選んで保存すると、フォルダの名前に残り、種別ごとの額に足される。⌘Z で両方が戻る")
+    func saveKind() async throws {
+        let store = try await store()
+        let rows = {
+            store.ledger.flatMap { ledger in
+                ledger.budgets.first.flatMap { ledger.kindSpending(of: $0)?.rows }
+            }?.map { "\($0.group.name) \($0.yen)" }
+        }
+        #expect(rows() == [])
+        try edit(store) { $0.setKind("旅費", in: .standard) }
+        await store.save()
+        try await wait { rows() == ["旅費 500", "種別なし 800"] }
+        #expect(try names() == ["電球_500円_#旅費", "工具 800円"])
+        undoManager.undo()
+        try await wait { rows() == [] }
+        #expect(try names() == ["電球_500円", "工具 800円"])
+    }
+
     @Test("保存すると、中の書類ごと改名し、詳細が付いていく。⌘Z で元の名前に戻る")
     func saveAndUndo() async throws {
         let store = try await store()

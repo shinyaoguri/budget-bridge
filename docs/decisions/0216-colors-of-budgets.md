@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-28、[#216](https://github.com/shinyaoguri/budget-bridge/issues/216))
+採用 (2026-12-28、[#216](https://github.com/shinyaoguri/budget-bridge/issues/216))。予算の画面の棒で、引いた額を種別ごとの色に塗り分けることは、[0236](0236-expense-kinds.md) で加えた
 
 ## 文脈
 

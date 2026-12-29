@@ -11,7 +11,7 @@ struct CaseEditSections: View {
         if edit.isMissing || edit.isRenamedElsewhere { Section { interruption } }
         Section {
             CaseDraftFields(
-                draft: draftBinding, proposal: edit.offers, proposalLabel: "書類では",
+                draft: draftBinding, budget: card.budgetPath, proposal: edit.offers, proposalLabel: "書類では",
                 choose: { choice in store.updateEdit(edit.id) { $0.choose(choice) } }, submit: save
             )
             .disabled(edit.isSaving)

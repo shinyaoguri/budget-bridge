@@ -181,7 +181,7 @@ fieldset input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: po
 .paper { background: #f7faf9; color: #56625f; border-radius: 8px; box-shadow: 0 0 0 1px var(--shot-line); padding: 12px 14px; font-size: 15px; line-height: 1.9; }
 .paper mark { background: #7cf7e3; color: #17211f; border-radius: 3px; padding: 2px 4px; margin-left: -4px; }
 .inside + .feature { margin-top: clamp(56px, 8vw, 112px); }
-.more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px clamp(24px, 4vw, 56px); margin-top: clamp(56px, 8vw, 104px); padding-top: 32px; border-top: 1px solid var(--line); }
+.more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px clamp(24px, 4vw, 56px); margin-top: clamp(56px, 8vw, 104px); padding-top: 32px; border-top: 1px solid var(--line); }
 dt { font-weight: 700; line-height: 1.5; }
 .more dd, .faq dd { margin-top: 8px; color: var(--soft); font-size: 16px; }
 

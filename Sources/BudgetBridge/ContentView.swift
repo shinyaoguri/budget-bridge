@@ -111,7 +111,8 @@ struct ContentView: View {
                 if let ledger = store.ledger {
                     if !store.isSearching, let budget = store.selectedBudget {
                         BudgetHeader(
-                            balance: ledger.balance(of: budget), schedule: ledger.schedule(of: budget),
+                            balance: ledger.balance(of: budget), kinds: ledger.kindSpending(of: budget),
+                            schedule: ledger.schedule(of: budget),
                             today: .today, yearText: budget.fiscalYear?.remainingText(on: .today)
                         )
                         .budgetTint(budget.path)
