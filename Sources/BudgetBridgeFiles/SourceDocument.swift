@@ -5,6 +5,8 @@ import Foundation
 /// 書類を案件に入れられない理由
 public enum DocumentProblem: Error, Hashable, Sendable {
     case isFolder
+    /// Google ドキュメントなど、本体が Google Drive にあり、ファイルは本体を指すだけのもの
+    case isGoogleFile
     case missing
     case notPermitted
     /// 手元に無く、取得もできない
@@ -40,6 +42,8 @@ public struct SourceDocument: Hashable, Sendable {
         do {
             // エイリアスやリンクのままでは、中身が入らない
             let source = try URL(resolvingAliasFileAt: url, options: [.withoutUI, .withoutMounting])
+            // 写しには中身が無く、元を片付けると本体がゴミ箱へ移る
+            guard !isGoogleFile(source) else { throw DocumentProblem.isGoogleFile }
             let data = try contents(of: source)
             // 人が落としたのはリンクで、指している先を動かすとは思っていない
             let isLink = try url.resourceValues(forKeys: [.isAliasFileKey]).isAliasFile ?? false
@@ -49,6 +53,16 @@ public struct SourceDocument: Hashable, Sendable {
             return (document, data)
         } catch { throw problem(for: error) }
     }
+
+    /// 本体が Google Drive にあるファイルか。中身を読めないことも、本体の番号だけが読めることもあるので、名前で見分ける
+    private static func isGoogleFile(_ file: URL) -> Bool {
+        googleExtensions.contains(file.pathExtension.lowercased())
+    }
+
+    private static let googleExtensions: Set<String> = [
+        "gdoc", "gsheet", "gslides", "gform", "gdraw", "gmap", "gsite", "gscript", "gtable", "gjam", "gvid",
+        "glink",
+    ]
 
     /// まだ手元に無い書類を取得する。取得を待って長く止まることがある。手元にあれば、中身を読まずにすぐ戻る
     public static func fetch(_ url: URL) throws(DocumentProblem) {

@@ -194,14 +194,23 @@ extension Memo {
     /// 文章の後ろに、1 行空けて足す
     private mutating func append(_ text: String) {
         // 同じ文章がすでにあれば、2 つにしない
-        guard !Self.isBlank(text), !body.contains(text.trimmingCharacters(in: .whitespacesAndNewlines))
-        else { return }
+        guard !Self.isBlank(text), !Self.contains(text, in: body) else { return }
         guard !Self.isBlank(body) else {
             body = text
             return
         }
         let ending = body.reversed().prefix(while: \.isWhitespace).count(where: \.isNewline)
         body += String(repeating: newline, count: max(0, 2 - ending)) + text
+    }
+
+    /// 続いた行として、そのまま入っているか。`未済` の中の `済` のような、行の一部だけの一致は数えない
+    private static func contains(_ text: String, in body: String) -> Bool {
+        let lines = { (text: String) in
+            text.trimmingCharacters(in: .whitespacesAndNewlines)
+                .split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+        }
+        return lines(body).contains(lines(text))
     }
 
     private static func isBlank(_ text: String) -> Bool { text.allSatisfy(\.isWhitespace) }

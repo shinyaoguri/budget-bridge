@@ -134,6 +134,12 @@ final class LedgerStore {
         undoHistory.manager = nil
     }
 
+    /// フォルダの変更が、まだ終わっていないか
+    var isChangingFolders: Bool { queue.pending > 0 }
+
+    /// 頼んだフォルダの変更が、すべて終わるまで待つ
+    func finishFolderChanges() async { await queue.finishFolderChanges() }
+
     /// まとまりの中の予算を、渡した順に並べる。空なら名前の順に戻す
     func arrange(_ budgets: [FolderPath], in period: FolderPath) {
         var order = preferences.budgetOrder

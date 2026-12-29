@@ -106,8 +106,9 @@ extension FolderWriter {
         for name in documents {
             let url = file(name, in: source)
             let size = try stamp(of: url)?.size
-            // 大きさが同じものだけを読む。比べるためだけに取得しないようにする
-            let similar = inside.filter { $0.size == size }
+            // 大きさが同じものだけを読む。比べるためだけに取得しないようにする。
+            // 空のファイルは、どれも同じ中身に見えるだけで、同じ書類とは言えない
+            let similar = size == 0 ? [] : inside.filter { $0.size == size }
             if !similar.isEmpty {
                 let own = try digest(of: url)
                 if let twin = try similar.first(where: { try digest(of: $0.url) == own }) {
@@ -156,9 +157,10 @@ extension FolderWriter {
         return .init(size: Int64(found.st_size), modified: found.st_mtimespec.tv_sec)
     }
 
+    /// リンクは、指しているフォルダとみなす。リンクとその先をまとめると、本体をゴミ箱へ移してしまう
     private static func identity(of folder: URL) throws -> [UInt64] {
         var found = stat()
-        guard lstat(folder.path, &found) == 0 else { throw error(for: errno, source: folder) }
+        guard stat(folder.path, &found) == 0 else { throw error(for: errno, source: folder) }
         return [UInt64(truncatingIfNeeded: found.st_dev), UInt64(found.st_ino)]
     }
 

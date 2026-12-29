@@ -11,14 +11,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DiscardAlert.run(folderName: $0, discard: "入力を捨てて終了")
     }
 
+    /// 変更が終わるのを待たずに終了してよいか
+    var confirmInterruption: @MainActor () -> Bool = { InterruptionAlert.run() }
+    var quit: @MainActor () -> Void = { NSApplication.shared.terminate(nil) }
+    /// 変更が終わったら終了するために待っているもの
+    private(set) var waiting: Task<Void, Never>?
+
+    /// フォルダの変更の途中なら、終わってから終了する。途中で終わると、書類が 2 つの案件に分かれて残ることがある。
+    ///
+    /// 取得を待って長く止まることがあるので、待っている間にもう一度頼まれたら、待たずに終了するかを聞く。
+    /// `.terminateLater` は使わない。更新の仕組みから頼まれたときに、待っている変更まで止まるおそれがある
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        store()?.mayDiscardInput(confirm) != false ? .terminateNow : .terminateCancel
+        if let store = store(), store.isChangingFolders {
+            if waiting != nil, confirmInterruption() { return .terminateNow }
+            if waiting == nil {
+                waiting = Task {
+                    await store.finishFolderChanges()
+                    waiting = nil
+                    quit()
+                }
+            }
+            return .terminateCancel
+        }
+        return store()?.mayDiscardInput(confirm) != false ? .terminateNow : .terminateCancel
     }
 
     /// ウィンドウが 1 つだけのアプリは閉じると終わるが、「BudgetBridge について」などを足すと終わらなくなるので、自分で決める
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationWillTerminate(_ notification: Notification) { ReceivedFiles.removeAll() }
+}
+
+/// フォルダの変更が終わる前に、終了してよいか確かめる
+enum InterruptionAlert {
+    /// - Returns: 待たずに終了してよければ `true`
+    @MainActor static func run() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "フォルダを変更しています"
+        alert.informativeText = "終わったら、自動で終了します。今すぐ終了すると、変更が途中のまま残ることがあります。"
+        alert.addButton(withTitle: "終わるまで待つ")
+        alert.addButton(withTitle: "今すぐ終了").hasDestructiveAction = true
+        return alert.runModal() == .alertSecondButtonReturn
+    }
 }
 
 /// 保存していない入力を捨ててよいか確かめる
