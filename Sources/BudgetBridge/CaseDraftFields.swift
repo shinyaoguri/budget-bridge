@@ -11,6 +11,8 @@ struct CaseDraftFields: View {
     var proposal = DocumentProposal()
     var proposalLabel = "書類にある値"
     var choose: (DocumentProposal.Choice) -> Void = { _ in }
+    /// 種別を選んだときに、欄に入れる代わりに行うこと
+    var chooseKind: ((String?, ExpenseKinds) -> Void)?
     /// Return を押したとき
     let submit: () -> Void
 
@@ -42,7 +44,15 @@ struct CaseDraftFields: View {
             let current = kinds.found(in: draft.labelList)
             Picker(
                 "種別",
-                selection: Binding(get: { current }, set: { draft.setKind($0.first, in: kinds) })
+                selection: Binding(
+                    get: { current },
+                    set: {
+                        if let chooseKind {
+                            chooseKind($0.first, kinds)
+                        } else {
+                            draft.setKind($0.first, in: kinds)
+                        }
+                    })
             ) {
                 Text("なし").tag([String]())
                 ForEach(kinds.names, id: \.self) { Text($0).tag([$0]) }

@@ -22,6 +22,8 @@ public struct CaseEdit: Identifiable, Sendable {
     private var numberFiller = InvoiceNumberFiller()
     /// 保存を始めてから、結果を読み直すまで
     public private(set) var isSaving = false
+    /// 保存しているのが種別だけで、ほかに保存していない名前の入力が無い
+    private var isSavingOnlyKind = false
     /// 中の書類から読んだ値
     public private(set) var readings = DocumentReadings()
     /// 書類の写しを足している途中の回数
@@ -46,6 +48,11 @@ public struct CaseEdit: Identifiable, Sendable {
 
     /// 名前とメモのどちらかに、保存していない入力があるか
     public var hasUnsavedInput: Bool { isDirty || memo.edit?.isDirty == true }
+
+    /// 閉じると失う入力があるか。選んだ種別をそのまま保存している間は、失うものが無い
+    public var losesInputOnClose: Bool {
+        isSaving && isSavingOnlyKind ? memo.edit?.isDirty == true : hasUnsavedInput
+    }
 
     /// 保存するときの新しい名前。まだ保存できなければ `nil`
     public var nameToSave: String? {
@@ -75,7 +82,14 @@ public struct CaseEdit: Identifiable, Sendable {
         let isRenamed = found.folderName != card.folderName
         card = found
         guard isRenamed else { return }
+        let before = original
         original = CaseDraft(folderName: found.folderName)
+        if wasDirty, !isRenamedElsewhere, before.differsOnlyInLabels(from: original),
+            (try? draft.folderName()) != found.folderName
+        {
+            draft.applyLabelChange(from: before, to: original)
+            return
+        }
         // 自分で保存したか、ほかで同じ名前にしたなら、もう直すところは無い
         isRenamedElsewhere = wasDirty && (try? draft.folderName()) != found.folderName
         guard !isRenamedElsewhere else { return }
@@ -98,6 +112,24 @@ public struct CaseEdit: Identifiable, Sendable {
 
     public mutating func startSaving() { isSaving = true }
 
+    /// 種別を選び、すぐに保存できるなら保存を始める。ほかの欄の入力は、保存せずに残す
+    ///
+    /// - Returns: 今の名前から種別だけを変えた、新しい名前。今の名前のままでよいか、名前を決められなければ `nil`。
+    ///   決められないときは、入力した内容として残る
+    public mutating func chooseKind(_ kind: String?, in kinds: ExpenseKinds) -> String? {
+        guard !isSaving else { return nil }
+        draft.setKind(kind, in: kinds)
+        guard !isRenamedElsewhere, !isMissing else { return nil }
+        var saved = original
+        saved.setKind(kind, in: kinds)
+        guard saved.labelList != original.labelList, let name = try? saved.folderName(),
+            name != card.folderName
+        else { return nil }
+        isSaving = true
+        isSavingOnlyKind = (try? draft.folderName()) == name
+        return name
+    }
+
     /// 保存できなかった
     public mutating func failSaving() {
         isSaving = false
@@ -114,6 +146,28 @@ public struct CaseEdit: Identifiable, Sendable {
     public mutating func discardMemo() {
         numberFiller.hold()
         memo.edit?.discardDraft()
+    }
+}
+
+extension CaseDraft {
+    /// どちらも名前にでき、違うのがラベルだけか
+    fileprivate func differsOnlyInLabels(from other: CaseDraft) -> Bool {
+        var relabeled = self
+        relabeled.labels = other.labels
+        guard let name = try? relabeled.folderName() else { return false }
+        return name == (try? other.folderName())
+    }
+
+    /// 名前のラベルが変わった分だけを、入力にも加える。入力の途中のほかのラベルは残す
+    fileprivate mutating func applyLabelChange(from old: CaseDraft, to new: CaseDraft) {
+        guard labelList != old.labelList else {
+            labels = new.labels
+            return
+        }
+        let removed = old.labelList.filter { !new.labelList.contains($0) }
+        let kept = labelList.filter { !removed.contains($0) }
+        let added = new.labelList.filter { !old.labelList.contains($0) && !kept.contains($0) }
+        labels = (added + kept).joined(separator: " ")
     }
 }
 
