@@ -67,7 +67,7 @@ private struct CalendarPopover: NSViewRepresentable {
         // 描いている途中に開け閉めすると、閉じた知らせで状態を変えることになる
         Task { @MainActor in
             panel.show(day, canClear: canClear)
-            if isShown { panel.open(from: area) } else { panel.popover.close() }
+            if isShown { panel.open(from: area, at: day) } else { panel.popover.close() }
         }
     }
 
@@ -114,12 +114,12 @@ private final class ClickArea: NSView {
     var choose: (CalendarDate?) -> Void = { _ in }
     var closed: () -> Void = {}
     let popover = NSPopover()
-    private let picker = DayPicker()
+    private let stack = NSStackView()
+    private var picker: DayPicker?
     private let clearButton = NSButton()
 
     override init() {
         super.init()
-        picker.picked = { [weak self] in self?.choose($0) }
         let today = NSButton(title: "今日", target: self, action: #selector(chooseToday))
         clearButton.title = "日付を消す"
         clearButton.target = self
@@ -129,7 +129,7 @@ private final class ClickArea: NSView {
             button.controlSize = .small
             button.refusesFirstResponder = true
         }
-        let stack = NSStackView(views: [picker, buttons])
+        stack.addArrangedSubview(buttons)
         stack.orientation = .vertical
         stack.edgeInsets = NSEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
         let controller = NSViewController()
@@ -140,17 +140,22 @@ private final class ClickArea: NSView {
         popover.delegate = self
     }
 
-    /// 空の欄では、今日の月を出す
+    /// 欄の内容に合わせる。読めない間は、前に出した月のままにする
     func show(_ day: CalendarDate?, canClear: Bool) {
         clearButton.isEnabled = canClear
-        // 入れ直すと、送った月が戻ってしまう
-        guard !popover.isShown || day != nil, let date = (day ?? .today).noon, picker.dateValue != date
-        else { return }
+        guard let picker, let date = day?.noon, picker.dateValue != date else { return }
         picker.dateValue = date
     }
 
-    func open(from area: NSView) {
+    /// - Parameter day: 初めに出す日。無ければ今日
+    func open(from area: NSView, at day: CalendarDate?) {
         guard !popover.isShown, area.window != nil else { return }
+        // 前に送った月は、値を入れ直しても戻らないので、開くたびに作る
+        picker?.removeFromSuperview()
+        let picker = DayPicker(day: day ?? .today)
+        picker.picked = { [weak self] in self?.choose($0) }
+        stack.insertArrangedSubview(picker, at: 0)
+        self.picker = picker
         // 日付は欄の右端に出る
         let width = min(area.bounds.width, 90)
         popover.show(
@@ -174,7 +179,7 @@ private final class DayPicker: NSDatePicker, NSDatePickerCellDelegate {
     var picked: (CalendarDate) -> Void = { _ in }
     private var isPicking = false
 
-    init() {
+    init(day: CalendarDate) {
         super.init(frame: .zero)
         datePickerStyle = .clockAndCalendar
         datePickerElements = .yearMonthDay
@@ -185,6 +190,7 @@ private final class DayPicker: NSDatePicker, NSDatePickerCellDelegate {
         isBezeled = false
         drawsBackground = false
         focusRingType = .none
+        if let noon = day.noon { dateValue = noon }
         delegate = self
     }
 
