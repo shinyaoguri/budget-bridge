@@ -8,20 +8,6 @@ jobs:
   exp:
     runs-on: macos-26
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {name: as-is, edit: "s,zzz,zzz,"}
-          - {name: no-tilt, edit: "s/tilt.level(box(of: piece, in: image))/box(of: piece, in: image)/"}
-          - {name: no-edges, edit: "s/paper.confidence >= 0.9/paper.confidence >= 9/"}
-          - {name: no-turn, edit: "s/counts\\[\\$0\\] \\* 2 > turns.count/false/"}
-          - {name: no-exif, edit: "s/CreateThumbnailWithTransform: true/CreateThumbnailWithTransform: false/"}
-          - {name: no-gate, edit: "s/guard DocumentFacts(lines: lines).isLikelyDocument/guard true/"}
-    name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: |
-          sed -i '' '${{ matrix.edit }}' Sources/BudgetBridgeDocuments/Photo.swift Sources/BudgetBridgeDocuments/DocumentReader.swift
-          git diff --stat
-          swift test --filter 'PhotoTests|DocumentReaderTests|ReportTests|readPhotoInside|isReadable' 2>&1 | grep -vE "^\[|Compiling" | tail -150
+      - run: swiftc -swift-version 5 -o /tmp/exp .github/exp/main.swift && /tmp/exp
