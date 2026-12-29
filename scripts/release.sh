@@ -102,7 +102,7 @@ changes() {
 }
 
 notes() {
-    changes "$1" "\`BudgetBridge-${1#v}.zip\` を開き、中の \`BudgetBridge.app\` を「アプリケーション」へ移します。macOS 26 以上の Apple Silicon の Mac で動きます。"$'\n'
+    changes "$1" "\`BudgetBridge.dmg\` を開き、出てきたウィンドウでアプリを「アプリケーション」へドラッグします。macOS 26 以上の Apple Silicon の Mac で動きます。"$'\n'
 }
 
 section() {

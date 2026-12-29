@@ -2,7 +2,23 @@
 
 [release.yml](../.github/workflows/release.yml) が毎週月曜 10:23 (日本時間) に動き、前の版からの変更をまとめて [Release](https://github.com/shinyaoguri/budget-bridge/releases) を出します。`feat`・`fix`・`perf`・破壊的変更が無い週は出しません。版の決め方と理由は [ADR 0032](decisions/0032-weekly-release.md) にあります。
 
-Release には、同じ zip を `BudgetBridge-X.Y.Z.zip` と `BudgetBridge.zip` の 2 つの名前で置きます。アプリの更新は前者を、[案内のページ](https://shinyaoguri.github.io/budget-bridge/)と README は後者を使います ([ADR 0135](decisions/0135-landing-page.md))。`BudgetBridge-X.Y.Z.dSYM.zip` は、[クラッシュの記録を調べる](#クラッシュの記録を調べる)ときに使うもので、利用者には要りません。
+Release に置くもの:
+
+| ファイル | 使い道 |
+|---|---|
+| `BudgetBridge.dmg` | 手で入れる人に渡す ([ADR 0223](decisions/0223-install-from-dmg.md)) |
+| `BudgetBridge-X.Y.Z.zip` | アプリの更新に使う。`appcast.xml` が指しているので、消さない |
+| `BudgetBridge.zip` | 上と同じもの。[案内のページ](https://shinyaoguri.github.io/budget-bridge/)と README が dmg を指すまで残す |
+| `BudgetBridge-X.Y.Z.dSYM.zip` | [クラッシュの記録を調べる](#クラッシュの記録を調べる)ときに使う。利用者には要らない |
+| `appcast.xml` | アプリが新しい版を知る |
+
+dmg を開いたときの見た目は、手元でも確かめられます。Python 3.11 以上が要ります。
+
+```bash
+./scripts/build-app.sh && ./scripts/make-dmg.sh && open build/BudgetBridge.dmg
+```
+
+絵は `scripts/dmg/background.swift`、アイコンの位置とウィンドウの大きさは `scripts/dmg/settings.py` にあります。
 
 次の週を待てないときは、手で起動します。
 

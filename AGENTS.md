@@ -45,8 +45,9 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - リリースは週 1 回 `release.yml` が行う。版はタグだけで持ち、次の版とノートは PR タイトルの型から決まる ([ADR 0032](docs/decisions/0032-weekly-release.md)、手順は [docs/releasing.md](docs/releasing.md))
 - 案内のページは `site/` の HTML と CSS だけで、`main` に入ると GitHub Pages に出る。外部のものを読み込まない。動く環境・できること・外へ送るものを変えたら、同じ PR で直す。画像の予算はダミーにする ([ADR 0135](docs/decisions/0135-landing-page.md))
 - 不具合の報告は、人が診断情報を確かめてから GitHub Issue のフォームを開く。中身は `ProblemReport` (`BudgetBridgeCore`) だけで作り、名前・金額・パス・メモ・エラーの文を入れない。フォルダの変更・読み取りとメモの失敗は、`LedgerStore.recentFailures` に種類と番号だけを残す ([ADR 0138](docs/decisions/0138-problem-reports.md))
+- 手で入れる人には dmg (`scripts/make-dmg.sh`)、アプリの更新には zip を使う。dmg の絵 (`scripts/dmg/background.swift`) とアイコンの位置 (`scripts/dmg/settings.py`) は揃える。変えたら、ライトとダークの両方で開いて確かめる ([ADR 0223](docs/decisions/0223-install-from-dmg.md))
 - アプリは Sparkle で自分を更新する ([ADR 0034](docs/decisions/0034-in-app-update.md))。Sparkle に触れるのは `Updater` だけで、画面とテストは `AppUpdate` を使う。版が `0.0.0` のアプリ (手元の組み立て) では動かない
-- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト・リリースのスクリプトのテスト・リリースした見本の検査・Gmail の取り込みのテスト。node が要る)。CI の `swift` は、これと `./scripts/build-app.sh`、`./scripts/check-launch.sh` (起動するか) を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
+- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト・リリースのスクリプトのテスト・リリースした見本の検査・Gmail の取り込みのテスト。node が要る)。CI の `swift` は、これと `./scripts/build-app.sh`、`./scripts/check-launch.sh` (起動するか)、`./scripts/make-dmg.sh` を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
 - 機能を足す・変える PR には、その振る舞いのテストを含める。失敗する場合か境界の値を 1 つ以上入れ、実装を一時的に壊してテストが落ちることを確かめる。画面の部品 (View) は自動ではほとんどテストしていないので、処理は `LedgerStore` か `BudgetBridgeCore` に置いてテストし、画面で確かめたことと確かめていないことを PR の「確認方法」に書く
 
 ## 非自明な注意

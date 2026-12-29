@@ -31,3 +31,6 @@ jobs:
         run: ./scripts/build-app.sh
       - name: 組み立てたアプリの起動
         run: ./scripts/check-launch.sh
+      # 週 1 回のリリースの途中で、初めて壊れに気付くのを防ぐ
+      - name: dmg の組み立て
+        run: ./scripts/make-dmg.sh
