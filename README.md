@@ -31,8 +31,8 @@
 
 macOS 26 以上の Apple Silicon の Mac で動きます。
 
-1. [BudgetBridge.zip](https://github.com/shinyaoguri/budget-bridge/releases/latest/download/BudgetBridge.zip) をダウンロードして開く
-2. `BudgetBridge.app` を「アプリケーション」へ移して開く
+1. [BudgetBridge.dmg](https://github.com/shinyaoguri/budget-bridge/releases/latest/download/BudgetBridge.dmg) をダウンロードして開く
+2. 出てきたウィンドウで、アプリを「アプリケーション」へドラッグし、そこから開く
 3. 予算を入れるフォルダを選ぶ。まだ無ければ、空のフォルダを選んで「予算を作る…」を押す
 
 新しい版が出ると、アプリが知らせます。続きは[使い方](docs/usage.md)にあります。
