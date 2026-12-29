@@ -79,7 +79,8 @@ struct NewCaseView: View {
             Form {
                 Section("新しい案件") {
                     CaseDraftFields(
-                        draft: $new.draft, proposal: documents?.proposal ?? DocumentProposal(),
+                        draft: $new.draft, budget: new.budget,
+                        proposal: documents?.proposal ?? DocumentProposal(),
                         choose: { new.choose($0) }, submit: create)
                     invoiceNumber
                     readingNote.font(.callout)

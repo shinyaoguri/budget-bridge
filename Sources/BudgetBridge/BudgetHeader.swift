@@ -43,6 +43,8 @@ struct BudgetHeader: View {
 
     /// 金額が無ければ `nil`
     let balance: Balance?
+    /// 引いた額の、種別ごとの内訳。メモを読めていなければ `nil`
+    var kinds: KindSpending?
     let schedule: BudgetSchedule
     let today: CalendarDate
     /// 日付を書いていないときに出す、年度末までの日数
@@ -74,6 +76,7 @@ struct BudgetHeader: View {
             } else {
                 Text("金額が無いので、残額は計算しません").foregroundStyle(.secondary)
             }
+            if let kinds, !kinds.rows.isEmpty { KindSpendingView(spending: kinds) }
             dates
             ScheduleNotes(schedule: schedule)
         }
@@ -153,5 +156,33 @@ private struct FigureView: View {
         }
         .font(.callout).lineLimit(1)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// 引いた額を、種別ごとに並べる。幅に合わせて折り返す
+private struct KindSpendingView: View {
+    let spending: KindSpending
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "tag").foregroundStyle(.secondary).accessibilityHidden(true)
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .leading)],
+                alignment: .leading, spacing: 4
+            ) {
+                ForEach(spending.rows, id: \.group) { row in
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(row.group.name).foregroundStyle(.secondary)
+                        Text(row.yen.yenText).monospacedDigit()
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .font(.callout)
+        .help("引いた額を、案件の種別ごとに足したもの")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("種別ごとの引いた額")
     }
 }

@@ -5,6 +5,8 @@ import SwiftUI
 struct CaseDraftFields: View {
     @Environment(LedgerStore.self) private var store
     @Binding var draft: CaseDraft
+    /// 案件を入れる予算。決まっていなければ `nil`
+    let budget: FolderPath?
     /// 書類から読めた値。欄の下に候補として並べる
     var proposal = DocumentProposal()
     var proposalLabel = "書類にある値"
@@ -36,8 +38,22 @@ struct CaseDraftFields: View {
         CandidateButtons(
             label: proposalLabel, candidates: proposal.foreignAmounts, title: \.text,
             isCurrent: { $0.text == draft.foreignAmount }, choose: { choose(.foreignAmount($0)) })
+        if let kinds {
+            let current = kinds.found(in: draft.labelList)
+            Picker(
+                "種別",
+                selection: Binding(get: { current }, set: { draft.setKind($0.first, in: kinds) })
+            ) {
+                Text("なし").tag([String]())
+                ForEach(kinds.names, id: \.self) { Text($0).tag([$0]) }
+                // 選ぶまでは、付いているものを変えない
+                if current.count > 1 { Text("\(current.joined(separator: "・")) (1 つに決めてください)").tag(current) }
+            }
+        }
         TextField("ラベル", text: $draft.labels, prompt: Text("空白で区切る")).onSubmit(submit)
-        if let labels = store.ledger?.labels, !labels.isEmpty {
+        // 種別は、上の欄で 1 つだけ選ぶ
+        let labels = (store.ledger?.labels ?? []).filter { kinds?.contains($0) != true }
+        if !labels.isEmpty {
             Menu("既存のラベルから選ぶ") {
                 ForEach(labels, id: \.self) { label in
                     Toggle(
@@ -51,6 +67,10 @@ struct CaseDraftFields: View {
         if draft.looksCopied {
             Toggle("複製ではない (名前から複製の印を外す)", isOn: $draft.isConfirmedNotCopy)
         }
+    }
+
+    private var kinds: ExpenseKinds? {
+        budget.flatMap { store.ledger?.expenseKinds(of: $0) }
     }
 
     /// 名前に書かれていて、どれか決められないもの

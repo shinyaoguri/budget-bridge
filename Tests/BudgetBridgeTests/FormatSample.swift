@@ -97,6 +97,8 @@ struct FolderMeaning: Decodable, Equatable {
         var dates: [[String]]?
         /// メモに書いた色。`#2C8EFE` の形。無ければ `nil`
         var color: String?
+        /// メモに書いた支出の種別の一覧。標準の一覧なら `nil`
+        var kinds: [String]?
         var stages: [Stage]
         var cases: [Case]
     }
@@ -178,6 +180,7 @@ extension FolderMeaning {
         budgets = try ledger.budgets.map { budget in
             var seen: Set<String?> = []
             let dates = ledger.schedule(of: budget).entries.map { [$0.label, $0.date.text] }
+            let kinds = ledger.expenseKinds(of: budget.path)
             let flows = budget.stages.map(\.flow).filter { seen.insert($0).inserted }
             return Budget(
                 period: budget.period, name: budget.name, amount: budget.amount?.text,
@@ -187,6 +190,7 @@ extension FolderMeaning {
                         isIncomplete: $0.isIncomplete ? true : nil)
                 },
                 dates: dates.isEmpty ? nil : dates, color: ledger.budgetColors[budget.path]?.code,
+                kinds: kinds == .standard ? nil : kinds?.names,
                 stages: flows.flatMap { flow in
                     let stages = budget.stages(inFlow: flow).map(\.stage)
                     return stages.map { stage in

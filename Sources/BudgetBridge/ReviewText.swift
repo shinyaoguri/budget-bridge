@@ -67,6 +67,16 @@ extension Ledger {
     }
 }
 
+extension KindSpending.Group {
+    var name: String {
+        switch self {
+        case .kind(let name): name
+        case .several: "種別が 2 つ以上"
+        case .none: "種別なし"
+        }
+    }
+}
+
 extension DocumentFacts.DatedLabel {
     /// 何の日付かを添える
     var display: String { [date.text, label].compactMap(\.self).joined(separator: " ") }

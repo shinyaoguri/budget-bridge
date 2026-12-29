@@ -54,12 +54,37 @@ import Testing
         #expect(Self.figures(balance) == ["予算 1000", "引いた額 300", "検討中 200", "見送り 50"])
     }
 
+    /// すべての種別と、種別の無い案件、2 つ付いた案件がある予算
+    private static let manyKinds = FolderNode.folder(
+        "研究費",
+        [
+            .folder(
+                "科研費A_1200万円",
+                [
+                    .folder(
+                        "20_発注済",
+                        (ExpenseKinds.standard.names.map { "#\($0)" } + ["#旅費 #設備", "#展示"]).enumerated()
+                            .map { .folder("物\($0.offset)_1234567円_\($0.element)") }),
+                    .folder("80_完了"),
+                ])
+        ])
+
+    @Test("種別ごとの額の、画面での名前")
+    func kindNames() throws {
+        let budget = try #require(Ledger.read(root: Self.manyKinds).budgets.first)
+        let rows = KindSpending(of: budget.deductions, by: .standard).rows
+        #expect(rows.map(\.group.name) == ExpenseKinds.standard.names + ["種別が 2 つ以上", "種別なし"])
+    }
+
     @Test("予算の画面の上は、狭くてもその幅に収まる。はみ出すと、左の一覧が画面の外へ押し出される", arguments: [1000, 600, 280, 200])
     @MainActor func headerFitsWidth(width: Double) {
         let view = BudgetHeader(
             balance: Self.balance(
                 12_000_000, 5_135_000, notDeducted: 1_650_000, considering: 1_130_000, consideringUncounted: 2
             ),
+            kinds: Ledger.read(root: Self.manyKinds).budgets.first.map {
+                KindSpending(of: $0.deductions, by: .standard)
+            },
             schedule: BudgetSchedule(
                 memo: .text(
                     (1...9).map { "とても長い名前の付いた締切\($0): 2026-12-0\($0)\n" }.joined() + "提出: 2026-11-31\n終了: 未定"
