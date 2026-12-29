@@ -224,7 +224,7 @@ struct ContentView: View {
         case .folderEdit(.budget(let edit)): EditBudgetView(edit: edit)
         case .folderEdit(.period(let period)): RenamePeriodView(period: period)
         case .budgetColor(let edit): BudgetColorView(edit: edit)
-        case .kindColors(let edit): KindColorsView(edit: edit)
+        case .kinds(let edit): KindsView(edit: edit)
         case .problemReport(let report): ProblemReportView(report: report)
         }
     }

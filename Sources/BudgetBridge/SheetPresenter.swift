@@ -9,7 +9,7 @@ enum OpenSheet: Identifiable {
     case mergeCase(CaseMerge)
     case folderEdit(FolderEdit)
     case budgetColor(BudgetColorEdit)
-    case kindColors(KindColorEdit)
+    case kinds(KindEdit)
     case problemReport(ProblemReport)
 
     var id: AnyHashable {
@@ -19,7 +19,7 @@ enum OpenSheet: Identifiable {
         case .mergeCase(let merge): merge.id
         case .folderEdit(let edit): edit.id
         case .budgetColor(let edit): edit.id
-        case .kindColors(let edit): edit.id
+        case .kinds(let edit): ["種別", edit.id] as [AnyHashable]
         case .problemReport(let report): report.id
         }
     }
@@ -118,22 +118,18 @@ enum OpenSheet: Identifiable {
         if let budget = store.selectedBudget { chooseColor(of: budget) }
     }
 
-    /// 支出の種別の色を選ぶ画面を開く。並べるのは、この予算の種別の一覧
-    func chooseKindColors(of budget: Budget) {
+    /// 支出の種別の一覧と色を変える画面を開く
+    func editKinds(of budget: Budget) {
         guard canOpen, let ledger = store.ledger else { return }
-        guard let kinds = ledger.expenseKinds(of: budget.path) else {
-            store.problem = "予算の「\(Memo.fileName)」を読めていないので、支出の種別が分かりません"
+        guard let edit = KindEdit(budget, in: ledger) else {
+            store.problem = "管理するフォルダか予算の「\(Memo.fileName)」を読めていないので、支出の種別が分かりません"
             return
         }
-        guard let edit = KindColorEdit(kinds, colors: ledger.kindColors) else {
-            store.problem = "この予算の支出の種別には、色を付けられる名前がありません"
-            return
-        }
-        sheet = .kindColors(edit)
+        sheet = .kinds(edit)
     }
 
-    func chooseKindColorsOfSelectedBudget() {
-        if let budget = store.selectedBudget { chooseKindColors(of: budget) }
+    func editKindsOfSelectedBudget() {
+        if let budget = store.selectedBudget { editKinds(of: budget) }
     }
 
     func rename(_ period: PeriodRename) {

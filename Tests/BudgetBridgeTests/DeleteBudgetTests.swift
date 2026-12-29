@@ -160,9 +160,9 @@ import Testing
     func groups() throws {
         let normal = try budget(.folder("研究費", [.folder("科研費A_10万円", Self.stages)]))
         #expect(
-            BudgetCommand.groups(for: normal, among: [normal]) == [[.edit, .color, .kindColors], [.delete]])
+            BudgetCommand.groups(for: normal, among: [normal]) == [[.edit, .color, .kinds], [.delete]])
         let root = try budget(.folder("科研費A_10万円", Self.stages))
-        #expect(BudgetCommand.groups(for: root, among: [root]) == [[.edit, .color, .kindColors]])
+        #expect(BudgetCommand.groups(for: root, among: [root]) == [[.edit, .color, .kinds]])
     }
 
     @Test("端の予算には、動けない向きを出さない")

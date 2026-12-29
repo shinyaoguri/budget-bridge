@@ -137,9 +137,9 @@ def new_case(screen):
     screen.menu("ファイル", "新しい案件…")
 
 
-def kind_colors(screen):
+def kinds(screen):
     board(screen)
-    screen.menu("ファイル", "支出の種別の色を変える…")
+    screen.menu("ファイル", "支出の種別を変える…")
 
 
 def settings(screen):
@@ -154,7 +154,7 @@ SCREENS = [
     ("app-detail", "案件の詳細", detail),
     ("app-new-case", "新しい案件", new_case),
     ("app-new-budget", "新しい予算", lambda screen: screen.menu("ファイル", "新しい予算…")),
-    ("app-kind-colors", "支出の種別の色", kind_colors),
+    ("app-kinds", "支出の種別", kinds),
     ("app-settings", "設定", settings),
 ]
 

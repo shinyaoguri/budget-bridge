@@ -119,6 +119,40 @@ public struct Memo: Hashable, Sendable {
         setValue(value, at: index)
     }
 
+    /// 名前の同じ項目のうち、読める値のものを 1 つにして、その値を変える。ほかの行と文章は、書かれたまま残す。
+    ///
+    /// 読めない値の項目は、人が別の意味で書いたものとみなして触れない。空の項目があれば、そこに入れる
+    ///
+    /// - Parameters:
+    ///   - value: `nil` なら、項目を消す
+    ///   - isReadable: アプリが読める値か
+    /// - Returns: `false` なら、項目名として書けない名前なので、変えていない
+    mutating func setItem(named name: String, to value: String?, where isReadable: (String) -> Bool) -> Bool {
+        let isNamed = { (line: Line) in line.name.map(NameText.canonical) == NameText.canonical(name) }
+        var unwanted = lines.indices.filter { isNamed(lines[$0]) && isReadable(lines[$0].value) }
+        if let value {
+            if !unwanted.isEmpty {
+                setValue(value, at: unwanted.removeFirst())
+            } else if let empty = lines.firstIndex(where: { isNamed($0) && $0.value.isEmpty }) {
+                setValue(value, at: empty)
+            } else {
+                guard addItem(named: name) else { return false }
+                setValue(value, at: lines.count - 1)
+            }
+        }
+        for index in unwanted.reversed() {
+            var rest = self
+            rest.removeItem(at: index)
+            // 項目が 1 つも無くなると、後ろの文章が項目として読まれることがある。そのときは、項目を空にして残す
+            if lines.count(where: { $0.name != nil }) == 1, !rest.lines.isEmpty {
+                setValue("", at: index)
+            } else {
+                self = rest
+            }
+        }
+        return true
+    }
+
     /// 請求書番号。項目が無ければ空
     public var invoiceNumber: String {
         lines.first { $0.name == Self.invoiceNumberName }?.value ?? ""

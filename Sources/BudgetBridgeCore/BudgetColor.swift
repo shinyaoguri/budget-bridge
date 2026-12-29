@@ -83,30 +83,10 @@ extension BudgetColor {
     ) -> String? {
         var memo = Memo(text: text ?? "")
         guard written(in: memo, as: name) != color else { return nil }
-        var unwanted = memo.lines.indices.filter { Self.color(memo.lines[$0], as: name) != nil }
-        if let color {
-            if !unwanted.isEmpty {
-                memo.setValue(color.code, at: unwanted.removeFirst())
-            } else if let empty = memo.lines.firstIndex(where: {
-                isItem($0, named: name) && $0.value.isEmpty
-            }) {
-                memo.setValue(color.code, at: empty)
-            } else {
-                guard memo.addItem(named: name) else { return nil }
-                memo.setValue(color.code, at: memo.lines.count - 1)
-            }
+        let isChanged = memo.setItem(named: name, to: color?.code) {
+            BudgetColor(code: NameText.canonical($0)) != nil
         }
-        for index in unwanted.reversed() {
-            var rest = memo
-            rest.removeItem(at: index)
-            // 項目が 1 つも無くなると、後ろの文章が項目として読まれることがある。そのときは、項目を空にして残す
-            if memo.lines.count(where: { $0.name != nil }) == 1, !rest.lines.isEmpty {
-                memo.setValue("", at: index)
-            } else {
-                memo = rest
-            }
-        }
-        return memo.text
+        return isChanged ? memo.text : nil
     }
 
     private static func written(in memo: Memo, as name: String) -> BudgetColor? {
