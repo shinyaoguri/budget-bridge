@@ -1,6 +1,6 @@
 import AppKit
 
-/// 終了する前に、保存していない入力を確かめる
+/// ウィンドウを閉じたら終了し、その前に、保存していない入力を確かめる
 ///
 /// macOS 27 では、終了のときも `ContentView` の `dismissalConfirmationDialog` が先に確かめ、ここでは聞かない。
 /// 文書が約束しているのはウィンドウを閉じるときだけなので、そうならない場合に備えて残す。
@@ -14,6 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         store()?.mayDiscardInput(confirm) != false ? .terminateNow : .terminateCancel
     }
+
+    /// ウィンドウが 1 つだけのアプリは閉じると終わるが、「BudgetBridge について」などを足すと終わらなくなるので、自分で決める
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationWillTerminate(_ notification: Notification) { ReceivedFiles.removeAll() }
 }
