@@ -93,14 +93,7 @@ struct CaseDetailView: View {
         case .failure(let error): Text(error.localizedDescription).foregroundStyle(.secondary)
         case .success(let files) where files.isEmpty: Text("書類はありません").foregroundStyle(.secondary)
         case .success(let files):
-            ForEach(files) { file in
-                Button {
-                    NSWorkspace.shared.open(file.url)
-                } label: {
-                    Label(file.name, systemImage: file.isFolder ? "folder" : "doc").lineLimit(2)
-                }
-                .buttonStyle(.link)
-            }
+            CaseFileList(files: files)
         }
     }
 }

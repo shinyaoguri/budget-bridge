@@ -76,6 +76,17 @@ import Testing
         #expect(throws: DocumentProblem.notPermitted) { try SourceDocument.read(locked) }
     }
 
+    @Test("取得は、手元にある書類とフォルダでは何もしない。無くなっていれば知らせる")
+    func fetches() throws {
+        let file = inbox.appending(path: "請求書.pdf")
+        try Data("中身".utf8).write(to: file)
+        try SourceDocument.fetch(file)
+        try SourceDocument.fetch(inbox)
+        #expect(throws: DocumentProblem.missing) {
+            try SourceDocument.fetch(inbox.appending(path: "無い.pdf"))
+        }
+    }
+
     @Test("リンクとエイリアスは、指している書類を読む")
     func links() throws {
         let target = try write("請求書.pdf", "本物")
