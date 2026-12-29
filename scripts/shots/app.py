@@ -33,7 +33,7 @@ SAMPLE = {
         f"10_(検討中)/{YEAR}-06-20_見本の書籍_18000円": {},
         f"20_発注済/{YEAR}-05-02_見本の部品_86000円_#消耗品": {},
         f"20_発注済/{YEAR}-06-01_見本のノートPC_248000円_#設備": {
-            "メモ.txt": "請求書番号: MIHON-001\n\n型番の控え",
+            "メモ.txt": "請求書番号: MIHON-001\n購入先: 見本商店\n担当: 見本係\n\n型番の控え",
             "見積書.txt": "見本",
         },
         f"80_完了/{YEAR}-04-10_見本の旅費_152000円_#旅費": {},
@@ -104,9 +104,9 @@ class Screen:
         self.tell(f"set size of window 1 to {{{width}, {height}}}")
         time.sleep(3)
 
-    def click(self, text):
-        """画面の文字を探して押す。"""
-        run(self.pointer, "click", text)
+    def click(self, text, *offset):
+        """画面の文字を探して押す。文字の無いボタンは、隣の文字の右端からの幅で押す。"""
+        print(run(self.pointer, "click", text, *offset), flush=True)
         time.sleep(2)
 
     def menu(self, menu, item):
@@ -132,6 +132,17 @@ def detail(screen):
     screen.click("見本のノート")
 
 
+def edited_items(screen):
+    """項目の名前を打ち直してから、別の項目を消す。"""
+    detail(screen)
+    screen.click("担当")
+    screen.tell('keystroke "a" using command down')
+    screen.tell('keystroke "Staff"')
+    time.sleep(1)
+    # 値の右端は「−」とつながって読まれることがあるので、左の名前からの幅で押す
+    screen.click("購入先", 256)
+
+
 def new_case(screen):
     board(screen)
     screen.menu("ファイル", "新しい案件…")
@@ -152,6 +163,7 @@ SCREENS = [
     ("app-summary", "すべての予算", lambda screen: None),
     ("app-board", "予算のカンバン", board),
     ("app-detail", "案件の詳細", detail),
+    ("app-edited-items", "案件のメモの項目を直して消した後", edited_items),
     ("app-new-case", "新しい案件", new_case),
     ("app-new-budget", "新しい予算", lambda screen: screen.menu("ファイル", "新しい予算…")),
     ("app-kinds", "支出の種別", kinds),

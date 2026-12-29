@@ -182,3 +182,145 @@ import Testing
         #expect(state.edit?.draft.text == "自分の文")
     }
 }
+
+/// 足した項目を、消す・戻す・名前を直す
+@Suite struct MemoItemEditTests {
+    private static let text = "購入先： Acme\r\n知らない行\r\n担当: 山田\r\n\r\n文"
+
+    @Test("消した項目は、書かれたままの形で元の位置に戻る。後に消したものから戻る", arguments: [text, "購入先: Acme", "購入先: Acme\n担当: 山田"])
+    func restore(text: String) {
+        var edit = MemoEdit(text: text)
+        while let index = edit.draft.lines.firstIndex(where: { $0.name != nil }) {
+            edit.removeItem(at: index)
+        }
+        #expect(edit.isDirty)
+        while edit.removedItem != nil { edit.restoreItem() }
+        #expect(edit.draft.text == text)
+        #expect(!edit.isDirty)
+    }
+
+    @Test("消した後にほかを直していても、その入力を残して戻す")
+    func restoreAfterTyping() {
+        var edit = MemoEdit(text: Self.text)
+        edit.removeItem(at: 0)
+        edit.draft.setValue("鈴木", at: 1)
+        edit.draft.body = "続き"
+        edit.restoreItem()
+        #expect(edit.draft.text == "購入先： Acme\r\n知らない行\r\n担当: 鈴木\r\n\r\n続き")
+    }
+
+    @Test(
+        "最後の 1 つを消した後に文章を書いても、戻した項目と混ざらない",
+        arguments: ["購入先: Acme", "購入先: Acme\n", "購入先: Acme\n\n文"])
+    func restoreOnlyItem(text: String) {
+        var edit = MemoEdit(text: text)
+        edit.removeItem(at: 0)
+        edit.draft.body = "担当は未定"
+        edit.restoreItem()
+        let read = Memo(text: edit.draft.text)
+        #expect(read.lines.map(\.name) == ["購入先"])
+        #expect(read.lines.first?.value == "Acme")
+        #expect(read.body == "担当は未定")
+    }
+
+    @Test("改行で終わらない最後の行を消してから、別の項目を足しても、行がつながらない")
+    func restoreLastLine() {
+        var edit = MemoEdit(text: "担当: 山田\n購入先: Acme")
+        edit.removeItem(at: 1)
+        edit.draft.addItem(named: "控え")
+        edit.restoreItem()
+        #expect(Memo(text: edit.draft.text).lines.map(\.name) == ["担当", "購入先", "控え"])
+        edit.removeItem(at: 1)
+        edit.removeItem(at: 1)
+        edit.draft.setValue("鈴木", at: 0)
+        edit.restoreItem()
+        #expect(edit.draft.text == "担当: 鈴木\n購入先: Acme\n")
+    }
+
+    @Test("足したばかりの空の項目は、消せば元どおりになり、戻すものも残らない")
+    func removesEmpty() {
+        var edit = MemoEdit(text: "担当: 山田\n")
+        edit.draft.addItem(named: "購入崎")
+        edit.removeItem(at: 1)
+        #expect(!edit.isDirty)
+        #expect(edit.removedItem == nil)
+    }
+
+    @Test("保存した後も戻せる。入力を捨てるか、ほかで書き換えられたら、戻すものは残らない")
+    func restoreAfterSaving() {
+        var edit = MemoEdit(text: Self.text)
+        edit.removeItem(at: 0)
+        edit.saved(edit.draft.text)
+        #expect(!edit.isDirty)
+        edit.follow(edit.base)
+
+        var saved = edit
+        saved.restoreItem()
+        #expect(saved.textToSave == Self.text)
+
+        var discarded = edit
+        discarded.discardDraft()
+        #expect(discarded.removedItem == nil)
+
+        edit.follow("ほかの文")
+        #expect(edit.removedItem == nil)
+        edit.restoreItem()
+        #expect(edit.draft.text == "ほかの文")
+    }
+
+    @Test("名前を直しても、値と、ほかの行は変わらない")
+    func rename() {
+        var edit = MemoEdit(text: Self.text)
+        edit.typeName("発注先 ", at: 0)
+        #expect(edit.nameText(at: 0) == "発注先 ")
+        #expect(edit.renaming?.isAccepted == true)
+        edit.finishNaming()
+        #expect(edit.nameText(at: 0) == "発注先")
+        #expect(edit.draft.text == "発注先： Acme\r\n知らない行\r\n担当: 山田\r\n\r\n文")
+        // 項目として読めない行には、名前が無い
+        edit.typeName("名前", at: 1)
+        #expect(edit.draft.lines[1].name == nil)
+    }
+
+    @Test("名前にできない間は元の名前のままにし、打った文字は欄に残す", arguments: ["", " ", "10", "a:b", "a：b", "a\nb"])
+    func rejectsName(name: String) {
+        var edit = MemoEdit(text: Self.text)
+        edit.typeName("購", at: 0)
+        edit.typeName(name, at: 0)
+        #expect(edit.nameText(at: 0) == name)
+        #expect(edit.renaming?.isAccepted == false)
+        #expect(!edit.isDirty)
+        edit.typeName("発注先", at: 0)
+        #expect(edit.draft.lines[0].name == "発注先")
+
+        edit.typeName(name, at: 0)
+        edit.finishNaming()
+        #expect(edit.nameText(at: 0) == "購入先")
+    }
+
+    @Test("欄を選んだだけでは、何も変わらない")
+    func focusOnly() {
+        var edit = MemoEdit(text: Self.text)
+        edit.typeName("購入先", at: 0)
+        #expect(edit.renaming == nil)
+        #expect(!edit.isDirty)
+    }
+
+    @Test("並びの印は、行が増減したときだけ変わる。保存しても打っている欄はそのまま")
+    func layout() {
+        var edit = MemoEdit(text: Self.text)
+        let first = edit.layout
+        edit.typeName("発注先", at: 0)
+        edit.draft.setValue("Beta", at: 0)
+        edit.saved(edit.draft.text)
+        #expect(edit.layout == first)
+        #expect(edit.renaming != nil)
+        edit.removeItem(at: 0)
+        #expect(edit.layout != first)
+        #expect(edit.renaming == nil)
+        let second = edit.layout
+        edit.saved(edit.draft.text)
+        edit.follow("別: 1")
+        #expect(edit.layout != second)
+    }
+}

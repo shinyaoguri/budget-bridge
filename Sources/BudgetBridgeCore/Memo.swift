@@ -86,7 +86,7 @@ public struct Memo: Hashable, Sendable {
             let range = lines[index].prefix.range(of: old)
         else { return false }
         let prefix = lines[index].prefix.replacingCharacters(in: range, with: name)
-        guard Line(prefix, ending: "").name == name else { return false }
+        guard Line(prefix, ending: "").name == name, !name.contains(where: \.isNewline) else { return false }
         lines[index].name = name
         lines[index].prefix = prefix
         return true
@@ -110,6 +110,19 @@ public struct Memo: Hashable, Sendable {
         if lines.isEmpty { gap = "" }
         // 項目が無くなれば、残った行は文章になる
         self = Memo(text: text)
+    }
+
+    /// 消した項目を、元の位置に書かれたまま戻す。行が減っていれば、項目の最後に入れる
+    mutating func restoreItem(_ line: Line, at index: Int) {
+        guard line.name != nil else { return }
+        // 改行の種類は、戻す行を入れる前の文から決める
+        let newline = newline
+        if lines.isEmpty, !rest.isEmpty { gap = newline }
+        let index = min(max(index, 0), lines.count)
+        if index == lines.count { endLastLine() }
+        lines.insert(line, at: index)
+        let isLast = index == lines.count - 1
+        if !Self.isEnded(line.ending), !isLast || !gap.isEmpty { lines[index].ending = newline }
     }
 
     /// 名前の同じ、最初の項目の値を変える。無ければ項目を足す
