@@ -30,6 +30,7 @@ struct BudgetBridgeApp: App {
         }
         .defaultSize(width: 1280, height: 760)
         .commands {
+            CommandGroup(replacing: .appInfo) { AboutMenuItem() }
             CommandGroup(after: .appInfo) {
                 if updater.update.ready == nil {
                     Button("アップデートを確認…") { updater.check() }.disabled(!updater.update.canCheck)
@@ -69,5 +70,19 @@ struct BudgetBridgeApp: App {
                     .disabled(!sheets.canOpen)
             }
         }
+
+        Window("BudgetBridge について", id: AboutView.windowID) { AboutView(info: .current) }
+            .windowStyle(.hiddenTitleBar)
+            .windowResizability(.contentSize)
+            .restorationBehavior(.disabled)
+            .defaultLaunchBehavior(.suppressed)
+            // 「ウインドウ」メニューには並べない
+            .commandsRemoved()
+
+        Window("オープンソースライセンス", id: LicensesView.windowID) { LicensesView() }
+            .defaultSize(width: 760, height: 520)
+            .restorationBehavior(.disabled)
+            .defaultLaunchBehavior(.suppressed)
+            .commandsRemoved()
     }
 }
