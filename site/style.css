@@ -40,7 +40,7 @@ nav li a { display: block; padding-block: 10px; text-decoration: none; white-spa
 nav .brand { white-space: nowrap; }
 nav li a:hover { text-decoration: underline; }
 .lead { width: min(860px, 100% - 40px); margin: clamp(28px, 5vw, 64px) auto clamp(36px, 5vw, 60px); text-align: center; }
-h1 { font-size: clamp(22px, 7.2vw, 58px); line-height: 1.22; }
+h1 { font-size: clamp(20px, 6.6vw, 58px); line-height: 1.22; }
 .lead > p:not(.get, .phone) { max-width: 37em; margin: 20px auto 0; text-wrap: pretty; }
 .get { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-top: 30px; }
 .lead .get { justify-content: center; }
@@ -96,6 +96,21 @@ fieldset input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: po
 .move:has(#at-1:checked) .at-1 > *, .move:has(#at-2:checked) .at-2 > *, .move:has(#at-3:checked) .at-3 > * { visibility: visible; animation: arrive .35s ease-out; }
 .move:has(#at-1:checked) .left.at-1, .move:has(#at-2:checked) .left.at-2, .move:has(#at-3:checked) .left.at-3 { display: flex; }
 .move:has(#at-2:checked) .at-1:not(.left), .move:has(#at-3:checked) .at-2:not(.left) { outline: 1px dashed #93a19e; outline-offset: -1px; border-radius: 8px; }
+/* フォルダの中の書類。段階が進むほど増える */
+.contents { grid-column: 1 / -1; }
+.contents ul { display: flex; flex-wrap: wrap; gap: 20px clamp(16px, 3vw, 40px); padding: 26px clamp(18px, 3vw, 40px) 20px; border-radius: 0 16px 16px 16px; background: linear-gradient(var(--back-1), var(--back-2)); position: relative; margin-top: 26px; }
+.contents ul::before { content: ""; position: absolute; left: 0; bottom: calc(100% - 1px); width: 150px; height: 14px; border-radius: 10px 10px 0 0; background: var(--back-1); }
+.contents li { width: 124px; text-align: center; font-size: 13px; line-height: 1.5; visibility: hidden; }
+.doc { width: 92px; height: 122px; margin: 0 auto 12px; padding: 12px 8px; background: repeating-linear-gradient(#0000 0 8px, #c5cfcd 8px 10px) 10px 44px / 72px 62px no-repeat, #fff; color: #17211f; box-shadow: 0 6px 14px #0006; font-size: 12px; line-height: 1.4; }
+.contents li:nth-child(1) .doc { rotate: -8deg; }
+.contents li:nth-child(2) .doc { rotate: 5deg; translate: -14px 8px; }
+.contents li:nth-child(3) .doc { rotate: -3deg; translate: 6px -7px; }
+.contents li:nth-child(4) .doc { rotate: 9deg; translate: -10px 3px; }
+.contents li:nth-child(5) .doc { rotate: -5deg; translate: 4px 7px; }
+.contents li:nth-child(6) .doc { rotate: 7deg; translate: 0 -4px; }
+/* 机の上で撮ったレシート */
+.photo { width: 116px; height: 96px; margin-top: 26px; padding: 8px 30px; background: repeating-linear-gradient(#0000 0 6px, #c5cfcd 6px 8px) 40px 38px / 36px 40px no-repeat, linear-gradient(#f3f1ea, #f3f1ea) 32px 0 / 52px 100% no-repeat, #8a6a4c; border: 3px solid #fff; }
+.from-1, .move:not(:has(#at-1:checked)) .from-2, .move:has(#at-3:checked) .from-3 { visibility: visible !important; animation: arrive .35s ease-out; }
 @keyframes arrive { from { opacity: 0; translate: 0 -14px; } }
 .map { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(24px, 4vw, 56px); margin-top: 28px; }
 .map div { padding-block: 16px; border-top: 1px solid var(--front-line); }
@@ -174,6 +189,8 @@ footer li a { display: block; padding-block: 8px; }
   .board { gap: 6px; }
   .board > div { padding: 8px 6px; min-height: 0; }
   .card > div { padding: 8px; font-size: 13px; }
+  .contents ul { gap: 18px 8px; padding-inline: 12px; }
+  .contents li { width: 98px; }
   .versus thead { display: none; }
   .versus, .versus tbody, .versus tr, .versus th, .versus td { display: block; }
   .versus tr > * { width: auto !important; border: 0; padding: 0; }
@@ -185,5 +202,5 @@ footer li a { display: block; padding-block: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .move [class*="at-"] > * { animation: none !important; }
+  .move * { animation: none !important; }
 }

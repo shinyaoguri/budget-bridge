@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BudgetBridge — 研究費をフォルダで管理する Mac アプリ</title>
-<meta name="description" content="研究費の会計手続きを、フォルダの移動で管理する無料の Mac アプリです。データベースを使わず、フォルダの名前と場所から残額とカンバンを作ります。">
+<title>BudgetBridge — 研究費の書類をフォルダで管理する Mac アプリ</title>
+<meta name="description" content="手もとの見積書・請求書・領収書を買い物ごとのフォルダに入れ、進み具合をフォルダの移動で管理する無料の Mac アプリです。データベースを使わず、残額とカンバンが見えます。">
 <link rel="canonical" href="https://shinyaoguri.github.io/budget-bridge/">
 <link rel="icon" href="images/icon.png" type="image/png">
 <link rel="apple-touch-icon" href="images/icon.png">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ja_JP">
-<meta property="og:title" content="BudgetBridge — 研究費をフォルダで管理する Mac アプリ">
-<meta property="og:description" content="手続きが進んだら、フォルダを移す。データベースは使いません。無料です。">
+<meta property="og:title" content="BudgetBridge — 研究費の書類をフォルダで管理する Mac アプリ">
+<meta property="og:description" content="手もとの見積書・請求書・領収書を、フォルダを移して管理。データベースは使いません。無料です。">
 <meta property="og:url" content="https://shinyaoguri.github.io/budget-bridge/">
 <meta property="og:image" content="https://shinyaoguri.github.io/budget-bridge/images/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -31,8 +31,8 @@
   </nav>
 
   <div class="lead" id="top">
-    <h1>研究費の手続きを、<wbr>フォルダの移動で管理する。</h1>
-    <p>書類の入ったフォルダを、「検討中」から「発注済」へ、「発注済」から「受取済」へ移していく。BudgetBridge は、そのフォルダをカンバンと残額にして見せる Mac アプリです。データベースは使わないので、やめてもフォルダがそのまま残ります。</p>
+    <h1>研究費の請求書や領収書を、<wbr>フォルダを移して管理する。</h1>
+    <p>買い物のたびに、手もとには見積書や請求書の PDF がたまります。BudgetBridge は、それを入れたフォルダを「検討中」「発注済」「受取済」と移すだけで、どこまで進んだか、あといくら使えるかが見える Mac アプリです。データベースは使わず、やめてもフォルダが残ります。</p>
     <p class="get">
       <a class="button" href="https://github.com/shinyaoguri/budget-bridge/releases/latest/download/BudgetBridge.dmg">ダウンロード</a>
       <span>無料。macOS 26 以上の Apple シリコンの Mac で動きます。</span>
@@ -52,15 +52,15 @@
 
 <section class="front" id="idea">
   <div class="wrap">
-    <h2>手続きが進んだら、<wbr>フォルダを移す</h2>
-    <p>請求書や領収書を入れるフォルダは、どのみち作ります。それなら、手続きの進み具合もフォルダで表せば、別の表へ書き写さずに済みます。買い物 1 件をフォルダ 1 つにし、進んだら次の段階のフォルダへ移します。</p>
+    <h2>買い物が進んだら、<wbr>フォルダを移す</h2>
+    <p>申請や支払いは大学のシステムで行っても、書類は手もとに残り、「注文したか」「届いたか」は自分で覚えておくことになります。そこで、買い物 1 件をフォルダ 1 つにし、進んだら次の段階のフォルダへ移します。書類をしまう場所が、そのままやることの一覧になります。</p>
 
     <div class="move">
       <fieldset>
         <legend>押して、フォルダを移してみてください</legend>
         <label><input type="radio" name="at" id="at-1">検討中</label>
-        <label><input type="radio" name="at" id="at-2" checked>発注済</label>
-        <label><input type="radio" name="at" id="at-3">受取済</label>
+        <label><input type="radio" name="at" id="at-2">発注済</label>
+        <label><input type="radio" name="at" id="at-3" checked>受取済</label>
       </fieldset>
       <figure>
         <figcaption>Finder で見ると</figcaption>
@@ -79,14 +79,25 @@
         <div class="board">
           <p class="left at-1">残り <b>402,990円</b> <span>検討中の額は、まだ引きません</span></p>
           <p class="left at-2">残り <b>390,190円</b> <span>発注したので、12,800円を引きました</span></p>
-          <p class="left at-3">残り <b>390,190円</b> <span>受け取っても、残額は変わりません</span></p>
+          <p class="left at-3">残り <b>390,190円</b> <span>発注したときに、12,800円を引いてあります</span></p>
           <div><p class="col">検討中</p><div class="card at-1"><div><p>Acme フィラメント 白 1kg</p><p><b>12,800円</b></p></div></div></div>
           <div><p class="col">発注済</p><div class="card at-2"><div><p>Acme フィラメント 白 1kg</p><p><b>12,800円</b></p></div></div></div>
           <div><p class="col">受取済</p><div class="card at-3"><div><p>Acme フィラメント 白 1kg</p><p><b>12,800円</b></p></div></div></div>
         </div>
       </figure>
+      <figure class="contents">
+        <figcaption>フォルダの中には、届いた書類をそのまま入れる</figcaption>
+        <ul>
+          <li class="from-1"><div class="doc"><b>見積書</b></div><span>見積書 (1).pdf</span></li>
+          <li class="from-1"><div class="doc"><b>御見積書</b></div><span>見積書_他社.pdf</span></li>
+          <li class="from-2"><div class="doc"><b>ご注文の確認</b></div><span>注文メール.pdf</span></li>
+          <li class="from-2"><div class="doc"><b>請求書</b></div><span>invoice.pdf</span></li>
+          <li class="from-3"><div class="doc"><b>納品書</b></div><span>scan0031.pdf</span></li>
+          <li class="from-3"><div class="doc photo"><b>領収書</b></div><span>IMG_4417.jpeg</span></li>
+        </ul>
+      </figure>
     </div>
-    <p>2 つは同じフォルダを見ています。アプリでカードをドラッグすればフォルダが移り、Finder でフォルダを移せばカードが動きます。</p>
+    <p>書類の名前は、ばらばらのままで構いません。Finder と BudgetBridge は同じフォルダを見ているので、アプリでカードをドラッグすればフォルダが移り、Finder でフォルダを移せばカードが動きます。</p>
 
     <h3>データベースの代わりに、フォルダがある</h3>
     <p>管理のアプリの多くは、入力した内容を自分のデータベースにしまいます。BudgetBridge は、フォルダそのものを記録にします。</p>
@@ -197,6 +208,7 @@
   <div class="wrap">
     <h2>使う前に気になること</h2>
     <dl>
+      <div><dt>大学の会計システムの代わりになりますか</dt><dd>なりません。申請や支払いは、これまでどおり大学のシステムで行います。BudgetBridge は、手もとの書類と、どこまで進んだか、あといくら使えるかを管理するためのものです。</dd></div>
       <div><dt>書類や金額は、外へ送られますか</dt><dd>送りません。書類の読み取りも、すべて Mac の中で行います。インターネットへつなぐのは、新しい版を GitHub で確かめてダウンロードするときだけです。不具合を報告するときは、名前や金額の入らない診断情報を、中身を確かめてから GitHub に渡せます。</dd></div>
       <div><dt>大事な書類が消えませんか</dt><dd>同じ名前のものがあれば、上書きせずに知らせます。案件に入れた書類の元はゴミ箱に残ります。予算を削除したときも、中身ごとゴミ箱へ移すだけです。ただし予算の削除は ⌘Z では戻せないので、Finder でゴミ箱から戻します。</dd></div>
       <div><dt>読み取りは正確ですか</dt><dd>間違えることがあります。だから、読み取った値は入力欄に入れるところまでにし、書類と見比べてから作るようにしています。件名の案は、Apple Intelligence を使えない Mac では出ないので、自分で入れます。</dd></div>
