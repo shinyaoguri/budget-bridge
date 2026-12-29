@@ -312,7 +312,7 @@ private struct CardView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
+        .padding(10)
         .raisedCard(radius: Look.cardRadius, isSelected: isSelected)
         .contentShape(.rect)
     }
