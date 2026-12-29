@@ -22,8 +22,8 @@ public struct CaseEdit: Identifiable, Sendable {
     private var numberFiller = InvoiceNumberFiller()
     /// 保存を始めてから、結果を読み直すまで
     public private(set) var isSaving = false
-    /// 保存しているのが種別だけで、ほかに保存していない名前の入力が無い
-    private var isSavingOnlyKind = false
+    /// 保存しているのが選んだ種別か日付だけで、ほかに保存していない名前の入力が無い
+    private var isSavingOnlyChoice = false
     /// 中の書類から読んだ値
     public private(set) var readings = DocumentReadings()
     /// 書類の写しを足している途中の回数
@@ -49,9 +49,9 @@ public struct CaseEdit: Identifiable, Sendable {
     /// 名前とメモのどちらかに、保存していない入力があるか
     public var hasUnsavedInput: Bool { isDirty || memo.edit?.isDirty == true }
 
-    /// 閉じると失う入力があるか。選んだ種別をそのまま保存している間は、失うものが無い
+    /// 閉じると失う入力があるか。選んだ種別や日付をそのまま保存している間は、失うものが無い
     public var losesInputOnClose: Bool {
-        isSaving && isSavingOnlyKind ? memo.edit?.isDirty == true : hasUnsavedInput
+        isSaving && isSavingOnlyChoice ? memo.edit?.isDirty == true : hasUnsavedInput
     }
 
     /// 保存するときの新しい名前。まだ保存できなければ `nil`
@@ -84,10 +84,10 @@ public struct CaseEdit: Identifiable, Sendable {
         guard isRenamed else { return }
         let before = original
         original = CaseDraft(folderName: found.folderName)
-        if wasDirty, !isRenamedElsewhere, before.differsOnlyInLabels(from: original),
-            (try? draft.folderName()) != found.folderName
+        if wasDirty, !isRenamedElsewhere, (try? draft.folderName()) != found.folderName,
+            let merged = draft.merging(from: before, to: original)
         {
-            draft.applyLabelChange(from: before, to: original)
+            draft = merged
             return
         }
         // 自分で保存したか、ほかで同じ名前にしたなら、もう直すところは無い
@@ -117,16 +117,27 @@ public struct CaseEdit: Identifiable, Sendable {
     /// - Returns: 今の名前から種別だけを変えた、新しい名前。今の名前のままでよいか、名前を決められなければ `nil`。
     ///   決められないときは、入力した内容として残る
     public mutating func chooseKind(_ kind: String?, in kinds: ExpenseKinds) -> String? {
+        saveChoice { $0.setKind(kind, in: kinds) }
+    }
+
+    /// カレンダーで日付を選び、種別と同じように、すぐに保存できるなら保存を始める
+    ///
+    /// - Parameter day: 日付を消すなら `nil`
+    public mutating func chooseDay(_ day: CalendarDate?) -> String? {
+        saveChoice { $0.date = day?.text ?? "" }
+    }
+
+    private mutating func saveChoice(_ choose: (inout CaseDraft) -> Void) -> String? {
         guard !isSaving else { return nil }
-        draft.setKind(kind, in: kinds)
+        choose(&draft)
         guard !isRenamedElsewhere, !isMissing else { return nil }
         var saved = original
-        saved.setKind(kind, in: kinds)
-        guard saved.labelList != original.labelList, let name = try? saved.folderName(),
-            name != card.folderName
+        choose(&saved)
+        guard saved.labelList != original.labelList || saved.date != original.date,
+            let name = try? saved.folderName(), name != card.folderName
         else { return nil }
         isSaving = true
-        isSavingOnlyKind = (try? draft.folderName()) == name
+        isSavingOnlyChoice = (try? draft.folderName()) == name
         return name
     }
 
@@ -150,12 +161,20 @@ public struct CaseEdit: Identifiable, Sendable {
 }
 
 extension CaseDraft {
-    /// どちらも名前にでき、違うのがラベルだけか
-    fileprivate func differsOnlyInLabels(from other: CaseDraft) -> Bool {
-        var relabeled = self
-        relabeled.labels = other.labels
-        guard let name = try? relabeled.folderName() else { return false }
-        return name == (try? other.folderName())
+    /// 名前のラベルと日付だけが変わったなら、変わった分を加えた入力。どちらを残すか決められなければ `nil`
+    fileprivate func merging(from old: CaseDraft, to new: CaseDraft) -> CaseDraft? {
+        var changed = old
+        changed.labels = new.labels
+        changed.date = new.date
+        guard let name = try? changed.folderName(), name == (try? new.folderName()) else { return nil }
+        var merged = self
+        if new.date != old.date {
+            // 入力でも別の日付に変えていれば、どちらにするかは人が決める
+            guard [old.date, new.date].contains(date) else { return nil }
+            merged.date = new.date
+        }
+        merged.applyLabelChange(from: old, to: new)
+        return merged
     }
 
     /// 名前のラベルが変わった分だけを、入力にも加える。入力の途中のほかのラベルは残す
