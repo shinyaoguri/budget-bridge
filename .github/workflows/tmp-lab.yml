@@ -1,0 +1,16 @@
+name: tmp lab
+on:
+  push:
+    branches: [claude/project-thread-yamktn]
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          defaults write com.apple.dock autohide -bool true; killall Dock
+          ./scripts/build-app.sh > /tmp/build.log 2>&1 || { grep -A6 "error:" /tmp/build.log; tail -5 /tmp/build.log; exit 1; }
+          python3 lab/try.py
