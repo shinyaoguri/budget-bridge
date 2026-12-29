@@ -3,6 +3,7 @@ import CoreText
 import ImageIO
 import UniformTypeIdentifiers
 import Vision
+import CoreImage
 
 let pieces: [(String, CGFloat, CGFloat, CGFloat)] = [
   ("領収書", 250, 780, 22), ("架空大学 御中", 50, 730, 12), ("領収番号", 360, 740, 10), ("領収日", 360, 722, 10),
@@ -10,9 +11,9 @@ let pieces: [(String, CGFloat, CGFloat, CGFloat)] = [
   ("品名", 50, 600, 10), ("金額", 460, 600, 10), ("架空フィラメント 白 1kg", 50, 580, 10), ("12,800", 460, 580, 10),
   ("小計", 50, 520, 10), ("消費税 (10%)", 50, 502, 10), ("合計", 50, 484, 12),
   ("12,800円", 460, 520, 10), ("1,280円", 460, 502, 10), ("14,080円", 460, 484, 12)]
-func paper(_ deg: Double, w: Int = 3000, h: Int = 4000) -> CGImage {
+func paper(_ deg: Double, desk: Bool = true, w: Int = 3000, h: Int = 4000) -> CGImage {
   let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-  c.setFillColor(CGColor(red: 0.45, green: 0.35, blue: 0.25, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+  c.setFillColor(desk ? CGColor(red: 0.45, green: 0.35, blue: 0.25, alpha: 1) : CGColor(gray: 0.95, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
   c.translateBy(x: CGFloat(w)/2, y: CGFloat(h)/2); c.rotate(by: deg * .pi / 180); 
   let s = 0.85 * CGFloat(min(w,h)) / 700; c.scaleBy(x: s, y: s); c.translateBy(x: -297.5, y: -421)
   c.setFillColor(CGColor(gray: 0.95, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 595, height: 842)); c.setFillColor(CGColor(gray: 0.1, alpha: 1))
@@ -23,28 +24,43 @@ func paper(_ deg: Double, w: Int = 3000, h: Int = 4000) -> CGImage {
   }
   return c.makeImage()!
 }
-func encode(_ i: CGImage, _ t: UTType, _ o: Int) -> Data? {
-  let d = NSMutableData(); guard let k = CGImageDestinationCreateWithData(d, t.identifier as CFString, 1, nil) else { return nil }
-  CGImageDestinationAddImage(k, i, [kCGImagePropertyOrientation: o] as CFDictionary)
-  return CGImageDestinationFinalize(k) ? d as Data : nil
+
+func deg(_ a: CGPoint, _ b: CGPoint) -> Double { atan2(b.y - a.y, b.x - a.x) * 180 / .pi }
+func f(_ x: Double) -> String { String(format: "%.1f", x) }
+func warp(_ i: CGImage) -> CGImage {
+  let W = CGFloat(i.width), H = CGFloat(i.height)
+  let o = CIImage(cgImage: i).applyingFilter("CIPerspectiveTransform", parameters: [
+    "inputTopLeft": CIVector(x: W*0.10, y: H*0.93), "inputTopRight": CIVector(x: W*0.86, y: H*0.90),
+    "inputBottomLeft": CIVector(x: 0, y: 0), "inputBottomRight": CIVector(x: W, y: H*0.03)])
+  return CIContext().createCGImage(o, from: CGRect(x: 0, y: 0, width: W, height: H))!
 }
-func read(_ i: CGImage) async throws {
+func probe(_ i: CGImage) async throws {
+  let W = CGFloat(i.width), H = CGFloat(i.height)
+  func P(_ p: NormalizedPoint) -> CGPoint { CGPoint(x: p.x * W, y: p.y * H) }
+  if let q = try await DetectDocumentSegmentationRequest().perform(on: i) {
+    print("  quad conf=\(q.confidence) top=\(f(deg(P(q.topLeft), P(q.topRight)))) bottom=\(f(deg(P(q.bottomLeft), P(q.bottomRight)))) left=\(f(deg(P(q.bottomLeft), P(q.topLeft)))) tl=\(P(q.topLeft)) br=\(P(q.bottomRight))")
+  } else { print("  quad none") }
   var r = RecognizeTextRequest(); r.recognitionLevel = .accurate
   r.recognitionLanguages = [.init(identifier: "ja-JP"), .init(identifier: "en-US")]
-  let clock = ContinuousClock(); let s = clock.now
+  var out: [String] = []
   for o in try await r.perform(on: i) {
-    let W = CGFloat(i.width), H = CGFloat(i.height)
-    let a = atan2((o.topRight.y - o.topLeft.y) * H, (o.topRight.x - o.topLeft.x) * W) * 180 / .pi
-    let b = o.boundingBox.cgRect
-    print("  \(o.topCandidates(1).first?.string ?? "-") conf=\(o.confidence) angle=\(String(format: "%.1f", a)) box=\(Int(b.minX*W)),\(Int(b.minY*H)),\(Int(b.width*W)),\(Int(b.height*H))")
+    guard let t = o.topCandidates(1).first, t.string.count >= 5 else { continue }
+    let s = t.string
+    let a = t.boundingBox(for: s.startIndex..<s.index(after: s.startIndex)), b = t.boundingBox(for: s.index(before: s.endIndex)..<s.endIndex)
+    var x = "-"
+    if let a, let b { let ca = a.boundingBox.cgRect, cb = b.boundingBox.cgRect
+      x = f(deg(CGPoint(x: ca.midX*W, y: ca.midY*H), CGPoint(x: cb.midX*W, y: cb.midY*H))) }
+    out.append("\(s.prefix(6)):\(f(deg(P(o.topLeft), P(o.topRight))))/\(x)")
   }
-  print("  time \(clock.now - s)")
+  print("  text(corner/char) " + out.joined(separator: " "))
+  var d = DetectTextRectanglesRequest(); d.reportCharacterBoxes = true
+  var o2: [String] = []
+  for o in try await d.perform(on: i) {
+    guard let c = o.characterBoxes, c.count >= 5, let a = c.first, let b = c.last else { continue }
+    func mid(_ r: RectangleObservation) -> CGPoint { CGPoint(x: (P(r.topLeft).x + P(r.bottomRight).x)/2, y: (P(r.topLeft).y + P(r.bottomRight).y)/2) }
+    o2.append("\(c.count):\(f(deg(mid(a), mid(b))))")
+  }
+  print("  rects " + o2.joined(separator: " "))
 }
-for d in [0.0, 3, 8, 15, 30, 90, 180, 270] { print("== angle \(d)"); try await read(paper(d)) }
-for t in [UTType.jpeg, .heic] { for o in [1, 6] {
-  guard let d = encode(paper(0), t, o) else { print("encode failed \(t)"); continue }
-  let n = NSImage(data: d); let s = CGImageSourceCreateWithData(d as CFData, nil)!
-  let th = CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 2000] as CFDictionary)
-  print("== \(t) orient \(o) NSImage \(n?.size as Any) thumb \(th?.width ?? 0)x\(th?.height ?? 0) count \(CGImageSourceGetCount(s))")
-} }
-for t in ["PDF ではない", ""] { let s = CGImageSourceCreateWithData(Data(t.utf8) as CFData, nil); print("broken", s.map { CGImageSourceGetCount($0) } as Any, s.flatMap { CGImageSourceGetType($0) } as Any) }
+for desk in [true, false] { for d in [0.0, 1, 2, 3, 5, 8, -4, 94, 184] { print("== desk \(desk) angle \(d)"); try await probe(paper(d, desk: desk)) } }
+for desk in [true, false] { print("== warp \(desk)"); try await probe(warp(paper(2, desk: desk))) }
