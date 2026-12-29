@@ -17,7 +17,11 @@ const WIDTHS = [
 async function main([site, out]) {
   fs.mkdirSync(out, { recursive: true });
   // CI では Playwright のブラウザを落とさず、入っている Chrome を使う
-  const browser = await chromium.launch({ channel: process.env.SHOTS_BROWSER || undefined });
+  // GPU で描くと、縮めた画像の縁が撮るたびに変わる
+  const browser = await chromium.launch({
+    channel: process.env.SHOTS_BROWSER || undefined,
+    args: ["--disable-gpu", "--disable-checker-imaging"],
+  });
   const manifest = [];
   for (const { name, label, width, height } of WIDTHS) {
     const page = await browser.newPage({ viewport: { width, height }, locale: "ja-JP", reducedMotion: "reduce" });

@@ -1,5 +1,7 @@
-// 変更の前と後で、画素まで同じ画面を探し、名前を後の unchanged.json に書く。
-// PNG には撮った時刻などが入るので、ファイルのままでは比べられない。
+// 変更の前と後で同じに見える画面を探し、名前を後の unchanged.json に書く。
+//
+// 同じアプリを 2 回撮っても、角や文字の縁の色がわずかに揺れ、入力欄のカーソルは点滅する。
+// 色の差が 8 以下の画素は同じとみなし、違う画素が 40 以下 (カーソル 1 本は 32) なら変わらないとする。
 //
 //   swift compare.swift <前のフォルダ> <後のフォルダ>
 import CoreGraphics
@@ -25,6 +27,11 @@ func pixels(_ url: URL) -> (width: Int, height: Int, bytes: [UInt8])? {
     return drawn ? (image.width, image.height, bytes) : nil
 }
 
+/// アプリのウィンドウの題の下に出る「12:11 に読み込み」。撮るたびに変わるので比べない
+func isLoadedTime(_ file: String, x: Int, y: Int) -> Bool {
+    file.hasPrefix("app-") && (290..<445).contains(x) && (26..<44).contains(y)
+}
+
 let before = URL(filePath: CommandLine.arguments[1])
 let after = URL(filePath: CommandLine.arguments[2])
 var unchanged: [String] = []
@@ -39,11 +46,13 @@ for file in files {
         continue
     }
     var different = 0
-    for start in stride(from: 0, to: new.bytes.count, by: 4)
-    where (0..<3).contains(where: { old.bytes[start + $0] != new.bytes[start + $0] }) {
+    for pixel in 0..<(new.width * new.height)
+    where (0..<3).contains(where: { abs(Int(old.bytes[pixel * 4 + $0]) - Int(new.bytes[pixel * 4 + $0])) > 8 })
+        && !isLoadedTime(file, x: pixel % new.width, y: pixel / new.width)
+    {
         different += 1
     }
     print("\(file): \(different) 画素が違う")
-    if different == 0 { unchanged.append(file) }
+    if different <= 40 { unchanged.append(file) }
 }
 try JSONEncoder().encode(unchanged).write(to: after.appending(path: "unchanged.json"))
