@@ -12,14 +12,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: VERSION=0.4.0 ./scripts/build-app.sh
       - run: python3 shots.py
-  base:
-    runs-on: macos-26
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: git fetch --depth 1 origin main && git checkout FETCH_HEAD -- Sources Resources scripts/build-app.sh && rm Sources/BudgetBridge/AboutView.swift Sources/BudgetBridge/LicensesView.swift
-      - run: VERSION=0.4.0 ./scripts/build-app.sh
-      - run: python3 shots.py base
   test:
     runs-on: macos-26
     timeout-minutes: 15
@@ -29,7 +21,6 @@ jobs:
       - run: ./scripts/check.sh
       - name: 壊すと落ちるか
         run: |
-          sed -i '' 's/link = Self.developer.url/link = nil/; s/?? "0.0.0"/?? "x"/' Sources/BudgetBridge/AboutView.swift
-          sed -i '' 's/else { return nil }/else { self.init(name: name, site: site, text: ""); return }/' Sources/BudgetBridge/LicensesView.swift
+          sed -i '' 's/-> Bool { true }/-> Bool { false }/' Sources/BudgetBridge/AppDelegate.swift
           git diff --stat
-          if swift test --filter 'AboutInfoTests|LicenseTests'; then echo "@@MUT 見逃した"; else echo "@@MUT 落ちた"; fi
+          if swift test --filter AppDelegateTests; then echo "@@MUT 見逃した"; else echo "@@MUT 落ちた"; fi
