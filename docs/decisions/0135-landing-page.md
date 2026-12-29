@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-24、[#135](https://github.com/shinyaoguri/budget-bridge/issues/135))。配るファイルは [0223](0223-install-from-dmg.md) で dmg に変える
+採用 (2026-12-24、[#135](https://github.com/shinyaoguri/budget-bridge/issues/135))。`BudgetBridge.zip` は、[0223](0223-install-from-dmg.md) で `BudgetBridge.dmg` に置き換えた
 
 ## 文脈
 

@@ -131,8 +131,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # 案内のページと README が指している。dmg を指すように変えたら、添えるのをやめる (docs/decisions/0223)
-          cp "build/BudgetBridge-${TAG#v}.zip" build/BudgetBridge.zip
-          gh release create "$TAG" build/BudgetBridge.dmg "build/BudgetBridge-${TAG#v}.zip" build/BudgetBridge.zip \
+          gh release create "$TAG" build/BudgetBridge.dmg "build/BudgetBridge-${TAG#v}.zip" \
             "build/BudgetBridge-${TAG#v}.dSYM.zip" build/appcast.xml \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

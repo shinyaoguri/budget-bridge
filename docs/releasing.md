@@ -6,9 +6,8 @@ Release に置くもの:
 
 | ファイル | 使い道 |
 |---|---|
-| `BudgetBridge.dmg` | 手で入れる人に渡す ([ADR 0223](decisions/0223-install-from-dmg.md)) |
+| `BudgetBridge.dmg` | 手で入れる人に渡す。[案内のページ](https://shinyaoguri.github.io/budget-bridge/)と README が指している ([ADR 0223](decisions/0223-install-from-dmg.md)) |
 | `BudgetBridge-X.Y.Z.zip` | アプリの更新に使う。`appcast.xml` が指しているので、消さない |
-| `BudgetBridge.zip` | 上と同じもの。[案内のページ](https://shinyaoguri.github.io/budget-bridge/)と README が dmg を指すまで残す |
 | `BudgetBridge-X.Y.Z.dSYM.zip` | [クラッシュの記録を調べる](#クラッシュの記録を調べる)ときに使う。利用者には要らない |
 | `appcast.xml` | アプリが新しい版を知る |
 
