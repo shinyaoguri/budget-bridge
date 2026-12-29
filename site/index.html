@@ -64,29 +64,46 @@
       </fieldset>
       <figure>
         <figcaption>Finder で見ると</figcaption>
-        <ul class="tree">
-          <li><i></i>科研費 基盤C_120万円
-            <ul>
-              <li><i></i>10_(検討中)<ul><li class="at-1"><span><i></i>2026-12-22_Acme フィラメント 白 1kg_12800円</span></li></ul></li>
-              <li><i></i>30_発注済<ul><li class="at-2"><span><i></i>2026-12-22_Acme フィラメント 白 1kg_12800円</span></li></ul></li>
-              <li><i></i>40_受取済<ul><li class="at-3"><span><i></i>2026-12-22_Acme フィラメント 白 1kg_12800円</span></li></ul></li>
-            </ul>
-          </li>
-        </ul>
+        <div class="window finder">
+          <div class="side" aria-hidden="true"><span class="lights"></span><p>よく使う項目</p><ul><li>デスクトップ</li><li>書類</li><li>ダウンロード</li></ul><p>場所</p><ul><li>iCloud Drive</li><li class="on">Google Drive</li><li>OneDrive</li></ul></div>
+          <div class="main">
+          <p class="title"><span aria-hidden="true">‹ ›</span><b>2026年度</b></p>
+          <p class="heads" aria-hidden="true"><span>名前</span><span>変更日</span></p>
+          <ul class="rows">
+            <li class="d0"><u>⌄</u><i></i><b>科研費 基盤C_120万円</b><time>2026/12/22</time></li>
+            <li class="d1"><u>⌄</u><i></i><b>10_(検討中)</b><time>2026/12/22</time></li>
+            <li class="d2 here at-1"><u>›</u><i></i><b>2026-12-22_Acme フィラメント 白 1kg_12800円</b><time>2026/12/22</time></li>
+            <li class="d2"><u>›</u><i></i><b>ポスター印刷 A0_約9000円</b><time>2026/12/21</time></li>
+            <li class="d1"><u>⌄</u><i></i><b>30_発注済</b><time>2026/12/22</time></li>
+            <li class="d2"><u>›</u><i></i><b>2026-12-15_三脚と雲台_34200円</b><time>2026/12/15</time></li>
+            <li class="d2"><u>›</u><i></i><b>2026-12-16_工具セット_9870円</b><time>2026/12/16</time></li>
+            <li class="d2 here at-2"><u>›</u><i></i><b>2026-12-22_Acme フィラメント 白 1kg_12800円</b><time>2026/12/22</time></li>
+            <li class="d1"><u>⌄</u><i></i><b>40_受取済</b><time>2026/12/22</time></li>
+            <li class="d2"><u>›</u><i></i><b>2026-12-18_USB ハブ_4980円</b><time>2026/12/18</time></li>
+            <li class="d2 here at-3"><u>›</u><i></i><b>2026-12-22_Acme フィラメント 白 1kg_12800円</b><time>2026/12/22</time></li>
+            <li class="d1"><u>›</u><i></i><b>80_完了</b><time>2026/12/10</time></li>
+          </ul>
+          </div>
+        </div>
       </figure>
       <figure>
         <figcaption>BudgetBridge で見ると</figcaption>
-        <div class="board">
+        <div class="window app">
+          <p class="title"><span class="lights"></span><b>科研費 基盤C</b></p>
           <p class="left at-1">残り <b>402,990円</b> <span>検討中の額は、まだ引きません</span></p>
           <p class="left at-2">残り <b>390,190円</b> <span>発注したので、12,800円を引きました</span></p>
           <p class="left at-3">残り <b>390,190円</b> <span>発注したときに、12,800円を引いてあります</span></p>
-          <div><p class="col">検討中</p><div class="card at-1"><div><p>Acme フィラメント 白 1kg</p><p><b>12,800円</b></p></div></div></div>
-          <div><p class="col">発注済</p><div class="card at-2"><div><p>Acme フィラメント 白 1kg</p><p><b>12,800円</b></p></div></div></div>
-          <div><p class="col">受取済</p><div class="card at-3"><div><p>Acme フィラメント 白 1kg</p><p><b>12,800円</b></p></div></div></div>
+          <div class="board">
+            <div><p class="col">検討中</p><div class="card"><div><p>ポスター印刷 A0</p><p><b>約9,000円</b></p></div></div><div class="card at-1"><div><p>Acme フィラメント 白 1kg</p><p><b>12,800円</b></p></div></div></div>
+            <div><p class="col">発注済</p><div class="card"><div><p>三脚と雲台</p><p><b>34,200円</b></p></div></div><div class="card"><div><p>工具セット</p><p><b>9,870円</b></p></div></div><div class="card at-2"><div><p>Acme フィラメント 白 1kg</p><p><b>12,800円</b></p></div></div></div>
+            <div><p class="col">受取済</p><div class="card"><div><p>USB ハブ</p><p><b>4,980円</b></p></div></div><div class="card at-3"><div><p>Acme フィラメント 白 1kg</p><p><b>12,800円</b></p></div></div></div>
+          </div>
         </div>
       </figure>
       <figure class="contents">
-        <figcaption>フォルダの中には、届いた書類をそのまま入れる</figcaption>
+        <figcaption>そのフォルダを開くと、届いた書類がそのまま入っている</figcaption>
+        <div class="window finder">
+        <p class="title"><span class="lights"></span><span aria-hidden="true">‹ ›</span><b>2026-12-22_Acme フィラメント 白 1kg_12800円</b></p>
         <ul>
           <li class="from-1"><div class="doc"><b>見積書</b></div><span>見積書 (1).pdf</span></li>
           <li class="from-1"><div class="doc"><b>御見積書</b></div><span>見積書_他社.pdf</span></li>
@@ -95,6 +112,8 @@
           <li class="from-3"><div class="doc"><b>納品書</b></div><span>scan0031.pdf</span></li>
           <li class="from-3"><div class="doc photo"><b>領収書</b></div><span>IMG_4417.jpeg</span></li>
         </ul>
+        <p class="path"><span>2026年度</span><span>科研費 基盤C_120万円</span><span class="show at-1">10_(検討中)</span><span class="show at-2">30_発注済</span><span class="show at-3">40_受取済</span><span>2026-12-22_Acme フィラメント 白 1kg_12800円</span></p>
+        </div>
       </figure>
     </div>
     <p>書類の名前は、ばらばらのままで構いません。Finder と BudgetBridge は同じフォルダを見ているので、アプリでカードをドラッグすればフォルダが移り、Finder でフォルダを移せばカードが動きます。</p>
@@ -123,6 +142,15 @@
         <tr><th scope="row">やめるとき</th><td data-head="管理サービスに入力する">書き出して、次の道具に合わせて直します。サービスが終わるときも同じです。</td><td data-head="フォルダを移すだけ">何もしません。フォルダがそのまま残ります。</td></tr>
       </tbody>
     </table>
+
+    <h3>同期は、いつものクラウドに任せる</h3>
+    <p>BudgetBridge は、フォルダを見やすく並べ、代わりに動かすだけのアプリです。Google ドライブや OneDrive の中のフォルダを選べば、そのサービスがふだんどおり自動で同期します。研究室で移したフォルダは、自宅の Mac でも移っています。</p>
+    <div class="sync">
+      <div><b>研究室の Mac</b><span>フォルダを「受取済」へ移す</span></div>
+      <div class="cloud"><b>いつものクラウド</b><span>Google ドライブ、OneDrive、iCloud Drive など</span></div>
+      <div><b>自宅の Mac</b><span>カードも「受取済」に移っている</span></div>
+    </div>
+    <p>BudgetBridge のためのアカウントも、サーバーもありません。Windows の PC やスマートフォンからも、そのクラウドのフォルダとして書類を開けます。</p>
 
     <div class="leave">
       <h3>やめても、<wbr>フォルダが残る</h3>
@@ -210,10 +238,10 @@
     <h2>使う前に気になること</h2>
     <dl>
       <div><dt>大学の会計システムの代わりになりますか</dt><dd>なりません。申請や支払いは、これまでどおり大学のシステムで行います。BudgetBridge は、手もとの書類と、どこまで進んだか、あといくら使えるかを管理するためのものです。</dd></div>
-      <div><dt>書類や金額は、外へ送られますか</dt><dd>送りません。書類の読み取りも、件名を作る AI も、すべて Mac の中で動きます。開発者がデータを集めることもありません。インターネットへつなぐのは、新しい版を GitHub で確かめてダウンロードするときだけです。不具合を報告するときは、名前や金額の入らない診断情報を、中身を確かめてから GitHub に渡せます。</dd></div>
+      <div><dt>書類や金額は、外へ送られますか</dt><dd>BudgetBridge は送りません。書類の読み取りも、件名を作る AI も、すべて Mac の中で動きます。開発者がデータを集めることもありません。クラウドの中のフォルダを選んだときは、そのサービスがフォルダを同期します。インターネットへつなぐのは、新しい版を GitHub で確かめてダウンロードするときだけです。不具合を報告するときは、名前や金額の入らない診断情報を、中身を確かめてから GitHub に渡せます。</dd></div>
       <div><dt>大事な書類が消えませんか</dt><dd>同じ名前のものがあれば、上書きせずに知らせます。フォルダに入れた書類の元はゴミ箱に残ります。予算を削除したときも、中身ごとゴミ箱へ移すだけです。ただし予算の削除は ⌘Z では戻せないので、Finder でゴミ箱から戻します。</dd></div>
       <div><dt>読み取りは正確ですか</dt><dd>間違えることがあります。だから、読み取った値は入力欄に入れるところまでにし、書類と見比べてから作るようにしています。件名の案は、Apple Intelligence を使えない Mac では出ないので、自分で入れます。</dd></div>
-      <div><dt>Google ドライブに置けますか</dt><dd>置けます。2 台の Mac で同じ買い物を同時に変えたときは、どちらが残るかを Google ドライブの同期が決めます。</dd></div>
+      <div><dt>2 台以上の Mac で使えますか</dt><dd>使えます。Google ドライブや OneDrive など、クラウドの中のフォルダを両方の Mac で選びます。2 台で同じ買い物を同時に変えたときは、どちらが残るかをそのサービスの同期が決めます。</dd></div>
       <div><dt>研究費でなくても使えますか</dt><dd>使えます。予算と段階の名前は自由です。年度は 4 月から翌年 3 月として数え、違うときは期間を決められます。</dd></div>
       <div><dt>Intel の Mac や Windows では</dt><dd>アプリは動きません。フォルダはそのまま開けるので、ほかの人が名前を読んだり、書類を取り出したりはできます。</dd></div>
       <div><dt>お金はかかりますか</dt><dd>無料です。ソースコードも MIT ライセンスで公開しています。</dd></div>
