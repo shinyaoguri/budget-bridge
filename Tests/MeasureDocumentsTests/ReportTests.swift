@@ -28,7 +28,7 @@ import Testing
         #expect(
             text.contains(
                 "としたとき)\n  金額: 正解 1/2 件 (50%)、候補の中に正解 0 件、違うもの 0 件、見つからない 1 件\n  日付: 正解 比べられるものなし"))
-        #expect(text.contains("■ 開けない PDF: 1 件"))
+        #expect(text.contains("■ 開けないか、書類ではなさそうなもの: 1 件"))
         #expect(text.contains("この Mac では使えません"))
     }
 

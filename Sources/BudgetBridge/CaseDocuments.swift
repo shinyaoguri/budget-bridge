@@ -67,12 +67,12 @@ extension LedgerStore {
         }
     }
 
-    /// 開いている案件の中の PDF から値を読み、編集の欄に出す。書類には触れない
+    /// 開いている案件の中の PDF と写真から値を読み、編集の欄に出す。書類には触れない
     func readDocuments() async {
         guard let edit, !edit.isMissing, !edit.readings.isReading, let folder = urls[edit.card.id] else {
             return
         }
-        let listed = await onOwnThread { try FolderScanner.files(in: folder).filter(\.isPDF).map(\.url) }
+        let listed = await onOwnThread { try FolderScanner.files(in: folder).filter(\.isReadable).map(\.url) }
         switch listed {
         case .success(let files):
             await readValues(of: files.map(\.lastPathComponent), for: edit.id, startingOver: true) { index in
