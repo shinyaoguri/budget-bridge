@@ -45,7 +45,8 @@ jobs:
     if: needs.decide.outputs.tag != ''
     # 版は ci.yml の `swift` ジョブと揃える
     runs-on: macos-26
-    timeout-minutes: 60
+    # 公証をアプリと dmg で 2 回待つ
+    timeout-minutes: 90
     # 署名と公証の鍵はここに置く。main からしか使えない
     environment: release
     permissions:
@@ -130,8 +131,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # 版の入らない名前は、案内のページがいつも最新版を指すため (docs/decisions/0135)
+          # 案内のページと README が指している。dmg を指すように変えたら、添えるのをやめる (docs/decisions/0223)
           cp "build/BudgetBridge-${TAG#v}.zip" build/BudgetBridge.zip
-          gh release create "$TAG" "build/BudgetBridge-${TAG#v}.zip" build/BudgetBridge.zip \
+          gh release create "$TAG" build/BudgetBridge.dmg "build/BudgetBridge-${TAG#v}.zip" build/BudgetBridge.zip \
             "build/BudgetBridge-${TAG#v}.dSYM.zip" build/appcast.xml \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

@@ -78,7 +78,7 @@ check "ノートの中身" '## 互換性のない変更
 
 ## 入れ方
 
-`BudgetBridge-0.2.0.zip` を開き、中の `BudgetBridge.app` を「アプリケーション」へ移します。macOS 26 以上の Apple Silicon の Mac で動きます。
+`BudgetBridge.dmg` を開き、出てきたウィンドウでアプリを「アプリケーション」へドラッグします。macOS 26 以上の Apple Silicon の Mac で動きます。
 
 [v0.1.0 からのすべての変更](https://github.com/example/app/compare/v0.1.0...v0.2.0)' \
     "$(GITHUB_REPOSITORY=example/app "$release" notes v0.2.0)"

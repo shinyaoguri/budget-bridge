@@ -39,4 +39,16 @@ for part in .DS_Store .background.tiff .VolumeIcon.icns; do
         exit 1
     fi
 done
+# 名前の綴りが合わないと、アイコンが矢印から外れた所に並ぶ
+"$work/venv/bin/python" - "$work/mount" <<'EOF'
+import os, sys
+from ds_store import DSStore
+
+root = sys.argv[1]
+with DSStore.open(os.path.join(root, ".DS_Store"), "r") as store:
+    placed = {entry.filename for entry in store if entry.code == b"Iloc"}
+missing = [name for name in os.listdir(root) if not name.startswith(".") and name not in placed]
+if missing:
+    sys.exit(f"dmg の中に、位置の決まっていないものがある: {missing}")
+EOF
 echo "$dmg"

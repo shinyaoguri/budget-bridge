@@ -13,6 +13,11 @@ jobs:
       - run: ./scripts/build-app.sh
       - run: python3 --version && ./scripts/make-dmg.sh && ls -l build
       - run: |
+          cp scripts/dmg/settings.py s.bak
+          sed -i '' 's/unicodedata.normalize("NFD", applications)/applications/' scripts/dmg/settings.py
+          if ./scripts/make-dmg.sh build/BudgetBridge.app build/broken.dmg; then echo NOT-CAUGHT; exit 1; else echo CAUGHT; fi
+          mv s.bak scripts/dmg/settings.py; hdiutil info | grep -c mount || true
+      - run: |
           set -x
           swiftc tmpshots/drag.swift -o drag
           defaults write -g AppleLanguages '("ja-JP")'

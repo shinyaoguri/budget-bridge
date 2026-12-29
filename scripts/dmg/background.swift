@@ -22,7 +22,7 @@ func drawBackground() {
         ending: NSColor(srgbRed: 0.55, green: 0.90, blue: 0.84, alpha: 1))!
         .draw(in: NSRect(origin: .zero, size: size), angle: 90)
 
-    draw("右のフォルダへドラッグしてください", size: 22, weight: .bold, y: 44, width: size.width)
+    draw("BudgetBridge を右のフォルダへドラッグしてください", size: 22, weight: .bold, y: 44, width: size.width)
     draw("移し終えたら「アプリケーション」から開きます", size: 14, weight: .regular, y: 340, width: size.width)
 
     let arrow = NSBezierPath()
