@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# 手で入れる人に渡す dmg を作る。開いたウィンドウで、アプリを「アプリケーション」へドラッグしてもらう (docs/decisions/0223)。
+# 署名と公証は package-release.sh が行う。Python 3.11 以上が要る。
+#
+#   scripts/make-dmg.sh [<アプリ> [<出力先>]]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+app="${1:-build/BudgetBridge.app}"
+dmg="${2:-build/BudgetBridge.dmg}"
+work="$(mktemp -d)"
+mounted=""
+cleanup() {
+    [[ -z $mounted ]] || hdiutil detach -quiet -force "$work/mount" || true
+    rm -rf "$work"
+}
+trap cleanup EXIT
+
+python3 -m venv "$work/venv"
+"$work/venv/bin/pip" install --quiet --disable-pip-version-check --require-hashes --only-binary :all: \
+    -r scripts/dmg/requirements.txt
+swift scripts/dmg/background.swift "$work"
+
+rm -f "$dmg"
+"$work/venv/bin/dmgbuild" -s scripts/dmg/settings.py -D app="$app" -D background="$work/background.png" \
+    BudgetBridge "$dmg" >/dev/null
+
+# 開いて、入れるのに要るものが揃っているか確かめる
+hdiutil attach -quiet -readonly -nobrowse -mountpoint "$work/mount" "$dmg"
+mounted=yes
+codesign --verify --strict --deep "$work/mount/$(basename "$app")"
+if [[ $(readlink "$work/mount/アプリケーション") != /Applications ]]; then
+    echo "dmg に「アプリケーション」への入口が無い" >&2
+    exit 1
+fi
+for part in .DS_Store .background.tiff .VolumeIcon.icns; do
+    if [[ ! -s "$work/mount/$part" ]]; then
+        echo "dmg に $part が無い" >&2
+        exit 1
+    fi
+done
+echo "$dmg"
