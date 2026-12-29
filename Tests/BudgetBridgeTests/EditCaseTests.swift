@@ -73,6 +73,67 @@ import Testing
         #expect(try names() == ["電球_500円", "工具 800円"])
     }
 
+    private func chooseKind(_ kind: String?, in store: LedgerStore) async throws {
+        await store.chooseKind(kind, in: .standard, for: try #require(store.edit).id)?.value
+    }
+
+    @Test("詳細で種別を選ぶと、保存しなくても名前が変わる。⌘Z で戻る")
+    func choosesKind() async throws {
+        let store = try await store()
+        try await chooseKind("旅費", in: store)
+        try await wait { store.edit?.card.folderName == "電球_500円_#旅費" }
+        #expect(store.edit?.isDirty == false)
+        #expect(try names() == ["電球_500円_#旅費", "工具 800円"])
+        undoManager.undo()
+        try await wait { store.edit?.card.folderName == "電球_500円" }
+        #expect(store.edit?.draft.labels == "")
+        #expect(try names() == ["電球_500円", "工具 800円"])
+    }
+
+    @Test("ほかに保存していない入力があれば、種別だけを保存して入力を残す。⌘Z でも残る")
+    func choosesKindWhileEditing() async throws {
+        let store = try await store()
+        try edit(store) { $0.amount = "600円" }
+        try await chooseKind("旅費", in: store)
+        try await wait { store.edit?.card.folderName == "電球_500円_#旅費" }
+        #expect(try names() == ["電球_500円_#旅費", "工具 800円"])
+        #expect(store.edit?.isRenamedElsewhere == false)
+        #expect(store.edit?.nameToSave == "電球_600円_#旅費")
+
+        undoManager.undo()
+        try await wait { store.edit?.card.folderName == "電球_500円" }
+        #expect(store.edit?.nameToSave == "電球_600円")
+    }
+
+    @Test("種別を保存できなければ、選んだものを残して知らせ、もう一度保存できる")
+    func failsToSaveKind() async throws {
+        let fails = Mutex(true)
+        let store = try await store { source, destination in
+            if fails.withLock({ $0 }) { throw FolderWriteError.notPermitted }
+            try FolderWriter.move(source, to: destination)
+        }
+        try await chooseKind("旅費", in: store)
+        #expect(store.problem == FolderWriteError.notPermitted.message(for: .rename))
+        #expect(store.edit?.nameToSave == "電球_500円_#旅費")
+        #expect(try names() == ["電球_500円", "工具 800円"])
+        fails.withLock { $0 = false }
+        await store.save()
+        try await wait { store.edit?.isDirty == false }
+        #expect(try names() == ["電球_500円_#旅費", "工具 800円"])
+    }
+
+    @Test("種別を選んですぐに別の案件を開いても、確かめずに開き、種別は保存される")
+    func choosesKindAndLeaves() async throws {
+        let store = try await store()
+        let saving = store.chooseKind("旅費", in: .standard, for: try #require(store.edit).id)
+        let tool = FolderPath(["科研費A_10万円", "10_検討中", "工具 800円"])
+        store.selectedCase = tool
+        #expect(store.heldSelection == nil)
+        #expect(store.selectedCase == tool)
+        await saving?.value
+        #expect(try names() == ["電球_500円_#旅費", "工具 800円"])
+    }
+
     @Test("保存すると、中の書類ごと改名し、詳細が付いていく。⌘Z で元の名前に戻る")
     func saveAndUndo() async throws {
         let store = try await store()

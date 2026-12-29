@@ -240,6 +240,59 @@ import Testing
         #expect(edit.nameToSave == "電球 白_500円")
     }
 
+    @Test("種別を選ぶと、今の名前から種別だけを変えて保存し、ほかの入力を残す")
+    func choosesKind() throws {
+        var edit = CaseEdit(card: try card("電球_500円_#急ぎ"))
+        edit.draft.amount = "600円"
+        edit.draft.labels = "急ぎ 展示"
+        #expect(edit.chooseKind("旅費", in: .standard) == "電球_500円_#旅費 #急ぎ")
+        #expect(edit.isSaving)
+        #expect(edit.losesInputOnClose)
+        // 保存が終わるまでは、次を選べない
+        #expect(edit.chooseKind("設備", in: .standard) == nil)
+        // 改名の前に読んだ結果が、先に届くことがある
+        edit.follow(try card("電球_500円_#急ぎ"))
+        edit.follow(try card("電球_500円_#旅費 #急ぎ"))
+        #expect(!edit.isRenamedElsewhere)
+        #expect(edit.nameToSave == "電球_600円_#旅費 #急ぎ #展示")
+        // 取り消したとき
+        edit.follow(try card("電球_500円_#急ぎ"))
+        #expect(!edit.isRenamedElsewhere)
+        #expect(edit.nameToSave == "電球_600円_#急ぎ #展示")
+    }
+
+    @Test("ラベルのほかも変わっていれば、今までどおり行き違いとして知らせる")
+    func relabeledAndRenamedElsewhere() throws {
+        var edit = CaseEdit(card: try card("電球_500円"))
+        edit.draft.amount = "600円"
+        edit.follow(try card("電球 白_500円_#旅費"))
+        #expect(edit.isRenamedElsewhere)
+        // どうするかを決める前にラベルだけが変わっても、知らせは消えない
+        edit.follow(try card("電球 白_500円_#設備"))
+        #expect(edit.isRenamedElsewhere)
+        #expect(edit.chooseKind("旅費", in: .standard) == nil)
+    }
+
+    @Test("種別だけを保存している間は、閉じても失う入力が無い")
+    func savesOnlyKind() throws {
+        var edit = CaseEdit(card: try card("電球_500円"))
+        #expect(edit.chooseKind("旅費", in: .standard) == "電球_500円_#旅費")
+        #expect(!edit.losesInputOnClose)
+        edit.failSaving()
+        #expect(edit.losesInputOnClose)
+        // 保存できなかった種別を元に戻せば、することは無い
+        #expect(edit.chooseKind(nil, in: .standard) == nil)
+        #expect(!edit.isDirty)
+    }
+
+    @Test("名前を決められない案件で種別を選んだら、入力に残して「保存」に任せる", arguments: ["電球_500円_600円"])
+    func choosesKindWithoutName(folderName: String) throws {
+        var edit = CaseEdit(card: try card(folderName))
+        #expect(edit.chooseKind("旅費", in: .standard) == nil)
+        #expect(!edit.isSaving)
+        #expect(edit.draft.labelList == ["旅費"])
+    }
+
     @Test("入力の途中では「整える」を出さない")
     func tidiedName() throws {
         var edit = CaseEdit(card: try card("電球 500円"))

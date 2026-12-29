@@ -503,7 +503,7 @@ extension LedgerStore {
         get { openedCase?.card.id }
         set {
             guard newValue != selectedCase else { return }
-            if edit?.hasUnsavedInput == true {
+            if edit?.losesInputOnClose == true {
                 heldSelection = HeldSelection(item: newValue)
             } else {
                 open(newValue)
@@ -563,6 +563,17 @@ extension LedgerStore {
         await rename(edit, to: name)
     }
 
+    /// 種別を選ぶ。選ぶだけで決まる欄なので、「保存」を待たずに名前を変える
+    ///
+    /// - Returns: 名前を変えているところ。すぐに保存できず、入力に残しただけなら `nil`
+    @discardableResult
+    func chooseKind(_ kind: String?, in kinds: ExpenseKinds, for id: CaseEdit.ID) -> Task<Void, Never>? {
+        var name: String?
+        updateEdit(id) { name = $0.chooseKind(kind, in: kinds) }
+        guard let edit, let name else { return nil }
+        return Task { await rename(edit, to: name) }
+    }
+
     /// 内容は変えずに、名前の書き方だけを標準の形に直す
     func tidy() async {
         guard let edit, let name = edit.tidiedName else { return }
@@ -573,6 +584,7 @@ extension LedgerStore {
         let path = edit.card.id
         guard let source = place(path) else {
             problem = FolderWriteError.sourceMissing.message(for: .rename)
+            updateEdit(edit.id) { $0.failSaving() }
             return
         }
         updateEdit(edit.id) { $0.startSaving() }

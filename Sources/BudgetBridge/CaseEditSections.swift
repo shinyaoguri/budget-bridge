@@ -12,7 +12,8 @@ struct CaseEditSections: View {
         Section {
             CaseDraftFields(
                 draft: draftBinding, budget: card.budgetPath, proposal: edit.offers, proposalLabel: "書類では",
-                choose: { choice in store.updateEdit(edit.id) { $0.choose(choice) } }, submit: save
+                choose: { choice in store.updateEdit(edit.id) { $0.choose(choice) } },
+                chooseKind: { store.chooseKind($0, in: $1, for: edit.id) }, submit: save
             )
             .disabled(edit.isSaving)
             readingNote.font(.callout).foregroundStyle(.secondary)
