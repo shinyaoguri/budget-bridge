@@ -20,7 +20,7 @@ let package = Package(
         .target(name: "BudgetBridgeCore"),
         // 実際のフォルダの読み取りと変更。変更は FolderWriter だけが行う
         .target(name: "BudgetBridgeFiles", dependencies: ["BudgetBridgeCore"]),
-        // PDF の文字の読み取りと、件名の案。すべて Mac の中で行う
+        // PDF と写真の文字の読み取りと、件名の案。すべて Mac の中で行う
         .target(name: "BudgetBridgeDocuments", dependencies: ["BudgetBridgeCore"]),
         // 読み取りの精度を手元で測る道具。アプリには入れない
         .executableTarget(

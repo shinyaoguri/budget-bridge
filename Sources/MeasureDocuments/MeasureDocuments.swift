@@ -3,7 +3,7 @@ import BudgetBridgeDocuments
 import BudgetBridgeFiles
 import Foundation
 
-/// 管理している案件の名前を正解とみなし、中の PDF をどれだけ正しく読めるかを測る。
+/// 管理している案件の名前を正解とみなし、中の PDF と写真をどれだけ正しく読めるかを測る。
 ///
 /// 読むだけで、何も変更しない。出すのは件数・割合・時間だけで、書類の中身や名前は出さない。
 @main
@@ -21,7 +21,7 @@ enum MeasureDocuments {
             FileHandle.standardError.write(Data("\r書類 \(done)/\(total) 件".utf8))
         }
         FileHandle.standardError.write(Data("\n\n".utf8))
-        guard !results.isEmpty else { fail("案件の中に PDF がありません") }
+        guard !results.isEmpty else { fail("案件の中に PDF も写真もありません") }
         print(Report(results: results, cases: cases, isModelAvailable: TitleSuggester.isAvailable).text)
     }
 
@@ -36,7 +36,7 @@ enum MeasureDocuments {
     ) async -> (documents: [Measured], cases: [MeasuredCase]) {
         let documents = cards.enumerated().flatMap { index, card in
             let files = urls[card.id].flatMap { try? FolderScanner.files(in: $0) } ?? []
-            return files.filter(\.isPDF)
+            return files.filter(\.isReadable)
                 .map { (item: index, name: card.item.name, file: $0) }
         }
         var results: [Measured] = []
@@ -61,7 +61,7 @@ enum MeasureDocuments {
             return (Measured(item: item, source: .unreadable), nil)
         }
         let facts = DocumentFacts(lines: text.lines)
-        var result = Measured(item: item, source: text.source == .embedded ? .embedded : .recognized)
+        var result = Measured(item: item, source: Measured.Source(text.source))
         result.readSeconds = (clock.now - start) / .seconds(1)
         // `約` の付いた金額は、まだ正解とは言えない
         if let amount = answer.amount, !amount.isApproximate {

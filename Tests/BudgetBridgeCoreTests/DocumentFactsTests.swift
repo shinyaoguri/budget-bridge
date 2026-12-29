@@ -175,6 +175,23 @@ import Testing
         #expect(facts("ただの手紙です").kind == nil)
     }
 
+    @Test("種類の言葉か、合計と日付の両方があれば、書類らしいとみなす")
+    func likelyDocument() {
+        #expect(facts("領収書\n¥5,000").isLikelyDocument)
+        #expect(facts("2026年12月22日 12:34\n合計 ¥1,980").isLikelyDocument)
+        #expect(facts("Dec 22, 2026\nTotal $20.00").isLikelyDocument)
+    }
+
+    @Test("値札や品物の箱の文字は、書類らしいとみなさない")
+    func unlikelyDocument() {
+        #expect(!facts("").isLikelyDocument)
+        #expect(!facts("特価 ¥1,980\n税込 2,178円").isLikelyDocument)
+        #expect(!facts("製造日 2026.12.22\n入数 1,000").isLikelyDocument)
+        // 合計だけ、日付だけでは決めない
+        #expect(!facts("合計 1,000 個").isLikelyDocument)
+        #expect(!facts("小計 ¥1,980\n2026年12月22日").isLikelyDocument)
+    }
+
     @Test("ファイル名から種類が分かる")
     func kindInFileName() {
         #expect(DocumentKind(in: "見積書_0001.pdf") == .quotation)

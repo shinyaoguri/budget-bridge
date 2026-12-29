@@ -63,10 +63,10 @@ struct CaseDetailView: View {
                 }
             }
             AddDocumentsButton { sheets.open(.addedDocuments) }
-            if case .success(let files) = store.files, files.contains(where: \.isPDF) {
+            if case .success(let files) = store.files, files.contains(where: \.isReadable) {
                 Button("書類から読み取る") { Task { await store.readDocuments() } }
                     .disabled(edit.readings.isReading || edit.isSaving)
-                    .help("中の PDF から金額や日付を読み、上の欄に候補を出します。保存するまで、フォルダ名は変わりません")
+                    .help("中の PDF や写真から金額や日付を読み、上の欄に候補を出します。保存するまで、フォルダ名は変わりません")
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
