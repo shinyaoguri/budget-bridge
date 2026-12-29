@@ -116,30 +116,43 @@ private final class ClickArea: NSView {
     var choose: (CalendarDate?) -> Void = { _ in }
     var closed: () -> Void = {}
     let popover = NSPopover()
-    private let stack = NSStackView()
+    private let content = NSView()
+    private let buttons: NSStackView
     private var picker: DayPicker?
     private let clearButton = NSButton()
 
     override init() {
-        super.init()
-        let today = NSButton(title: "今日", target: self, action: #selector(chooseToday))
+        let today = NSButton(title: "今日", target: nil, action: #selector(chooseToday))
         clearButton.title = "日付を消す"
-        clearButton.target = self
         clearButton.action = #selector(clear)
-        let buttons = NSStackView(views: [today, clearButton])
+        buttons = NSStackView(views: [today, clearButton])
+        super.init()
+        // 両端を、上のカレンダーの罫線の端に揃える
+        buttons.distribution = .equalSpacing
+        buttons.translatesAutoresizingMaskIntoConstraints = false
         for button in [today, clearButton] {
+            button.target = self
             button.controlSize = .small
             button.refusesFirstResponder = true
         }
-        stack.addArrangedSubview(buttons)
-        stack.orientation = .vertical
-        stack.edgeInsets = NSEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
+        content.addSubview(buttons)
+        NSLayoutConstraint.activate([
+            buttons.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Margin.side),
+            buttons.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Margin.side),
+            buttons.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Margin.vertical),
+        ])
         let controller = NSViewController()
-        controller.view = stack
+        controller.view = content
         popover.contentViewController = controller
         popover.behavior = .transient
         popover.animates = false
         popover.delegate = self
+    }
+
+    /// 標準の「カレンダー」アプリ (macOS 26) の吹き出しで測った、縁から中身までの間
+    private enum Margin {
+        static let side: CGFloat = 16
+        static let vertical: CGFloat = 20
     }
 
     /// 欄の内容に合わせる。読めない間は、前に出した月のままにする
@@ -156,7 +169,17 @@ private final class ClickArea: NSView {
         picker?.removeFromSuperview()
         let picker = DayPicker(day: day ?? .today)
         picker.picked = { [weak self] in self?.choose($0) }
-        stack.insertArrangedSubview(picker, at: 0)
+        picker.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(picker)
+        NSLayoutConstraint.activate([
+            picker.topAnchor.constraint(
+                equalTo: content.topAnchor, constant: Margin.vertical - DayPicker.blank.height),
+            picker.leadingAnchor.constraint(
+                equalTo: content.leadingAnchor, constant: Margin.side - DayPicker.blank.width),
+            picker.trailingAnchor.constraint(
+                equalTo: content.trailingAnchor, constant: DayPicker.blank.width - Margin.side),
+            picker.bottomAnchor.constraint(equalTo: buttons.topAnchor, constant: -8),
+        ])
         self.picker = picker
         // 日付は欄の右端に出る
         let width = min(area.bounds.width, 90)
@@ -178,6 +201,8 @@ private final class ClickArea: NSView {
 /// 日を押したときにだけ値の確認 (`validateProposedDateValue`) が来るので、それで見分ける。
 /// 選んである日をもう一度押したときも来るので、空の欄で今日を選べる。
 private final class DayPicker: NSDatePicker, NSDatePickerCellDelegate {
+    /// 部品の端から、見えている罫線と月の名前までの間
+    static let blank = CGSize(width: 3, height: 6)
     var picked: (CalendarDate) -> Void = { _ in }
     private var isPicking = false
 
