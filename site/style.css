@@ -58,13 +58,19 @@ h1 { font-size: clamp(22px, 7.2vw, 58px); line-height: 1.22; }
 /* フォルダの前の板。最初の画面の画像に重ねる */
 .front { position: relative; background: var(--front); color: #f1f6f5; padding-block: clamp(52px, 7vw, 96px); border-radius: clamp(20px, 3vw, 40px) clamp(20px, 3vw, 40px) 0 0; margin-top: calc(-1 * clamp(20px, 3vw, 40px)); }
 .front .wrap > p { max-width: 42em; margin-top: 18px; color: var(--front-soft); }
+.front h3 { font-size: clamp(20px, 2.2vw, 26px); margin-top: clamp(40px, 5vw, 64px); }
+.front .wrap > h3 + p { margin-top: 10px; }
+.how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px clamp(24px, 4vw, 56px); margin-top: 28px; }
+.how h4 { margin: 16px 0 0; font-size: 17px; line-height: 1.5; }
+.how h4 + p { margin-top: 6px; color: var(--front-soft); font-size: 16px; }
+.paper { background: #f7faf9; color: #56625f; border-radius: 8px; padding: 12px 14px; font-size: 15px; line-height: 1.9; }
+.paper mark { background: #7cf7e3; color: #17211f; border-radius: 3px; padding: 2px 4px; margin-left: -4px; }
 .name { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 0; margin-block: clamp(32px, 5vw, 56px); font-size: clamp(20px, 3.7vw, 44px); line-height: 1.35; }
 .part b { display: block; font-weight: 600; word-break: keep-all; border-bottom: 3px solid #58e6d2; padding-bottom: 6px; }
 .part i { display: block; margin-top: 8px; font-style: normal; font-size: 15px; line-height: 1.5; color: #58e6d2; }
 .money b { color: #7cf7e3; }
 .bar { padding-inline: .12em; color: #7d8a88; }
-.front .wrap > .how { margin-block: 0 clamp(32px, 5vw, 56px); }
-.reads { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 28px clamp(24px, 4vw, 56px); border-top: 1px solid var(--front-line); padding-top: 28px; }
+.reads { margin-top: 28px; display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 28px clamp(24px, 4vw, 56px); border-top: 1px solid var(--front-line); padding-top: 28px; }
 figcaption { color: var(--front-soft); font-size: 15px; margin-bottom: 12px; }
 .tree { font-size: 15px; line-height: 1.5; }
 .tree ul { margin-left: 10px; padding-left: 16px; border-left: 1px solid var(--front-line); }
@@ -114,6 +120,7 @@ footer li a { display: block; padding-block: 8px; }
 
 @media (max-width: 900px) {
   .reads, .start ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .how { grid-template-columns: minmax(0, 1fr); }
   .reads figure:first-child { grid-column: 1 / -1; }
   .feature, .flip { grid-template-columns: minmax(0, 1fr); }
   .flip > div { order: 0; }
