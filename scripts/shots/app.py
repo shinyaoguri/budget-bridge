@@ -165,40 +165,8 @@ def budget_stages(screen):
     time.sleep(2)
 
 
-def tmp_change(screen):
-    settings("段階")(screen)
-    screen.click("見送り")
-
-
-def tmp_close(screen):
-    tmp_change(screen)
-    screen.tell('keystroke "w" using command down')
-    time.sleep(2)
-
-
-def tmp_save(screen):
-    tmp_close(screen)
-    screen.click("編集を続ける")
-    screen.click("保存")
-    time.sleep(2)
-
-
-def tmp_menu(screen):
-    board(screen)
-    screen.tell("click at {251, 211}")
-    time.sleep(1)
-    screen.tell("key code 125")
-    screen.tell("key code 125")
-    screen.tell("key code 36")
-    time.sleep(3)
-
-
 # (ファイル名, 説明, 起動した後の操作)。画面を足すときは、ここに 1 行足す
 SCREENS = [
-    ("tmp-change", "一時: 変えた", tmp_change),
-    ("tmp-close", "一時: 閉じる", tmp_close),
-    ("tmp-save", "一時: 保存", tmp_save),
-    ("tmp-menu", "一時: 予算の…", tmp_menu),
     ("app-summary", "すべての予算", lambda screen: None),
     ("app-board", "予算のカンバン", board),
     ("app-detail", "案件の詳細", detail),
