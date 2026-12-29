@@ -67,7 +67,7 @@ struct BudgetHeader: View {
                         }
                         narrow(balance)
                     }
-                    BudgetBar(balance: balance, schedule: schedule, today: today)
+                    BudgetBar(balance: balance, kinds: kinds, schedule: schedule, today: today)
                         .frame(height: Look.barHeight)
                     if let note = balance.consideringNote {
                         Text(note).font(.callout).foregroundStyle(.orange)
@@ -104,6 +104,9 @@ struct BudgetHeader: View {
         }
     }
 
+    /// 引いた額を、棒の中で種別ごとに塗り分けているか
+    private var isDivided: Bool { kinds?.isDivisible == true }
+
     private func remaining(_ balance: Balance) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             amount(balance)
@@ -127,7 +130,7 @@ struct BudgetHeader: View {
 
     private func figures(_ balance: Balance) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
-            ForEach(Figure.all(of: balance), id: \.self) { FigureView(figure: $0) }
+            ForEach(Figure.all(of: balance), id: \.self) { FigureView(figure: $0, hidesUsedMark: isDivided) }
         }
         .fixedSize()
     }
@@ -138,7 +141,9 @@ struct BudgetHeader: View {
             if balance.considering > 0 { AfterConsidering(balance: balance) }
             let column = GridItem(.flexible(minimum: 0), alignment: .leading)
             LazyVGrid(columns: [column, column], alignment: .leading, spacing: 4) {
-                ForEach(Figure.all(of: balance), id: \.self) { FigureView(figure: $0) }
+                ForEach(Figure.all(of: balance), id: \.self) {
+                    FigureView(figure: $0, hidesUsedMark: isDivided)
+                }
             }
         }
         .minimumScaleFactor(0.6)
@@ -147,10 +152,14 @@ struct BudgetHeader: View {
 
 private struct FigureView: View {
     let figure: BudgetHeader.Figure
+    /// 引いた額が 1 つの色で塗られていないので、色の印を付けない
+    let hidesUsedMark: Bool
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            if let style = figure.style { Circle().fill(style).frame(width: 8, height: 8) }
+            if let style = figure.style, !(hidesUsedMark && figure.kind == .deducted) {
+                Circle().fill(style).frame(width: 8, height: 8)
+            }
             Text(figure.name).foregroundStyle(.secondary)
             Text(figure.yen.yenText).monospacedDigit()
         }
@@ -168,13 +177,19 @@ private struct KindSpendingView: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "tag").foregroundStyle(.secondary).accessibilityHidden(true)
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .leading)],
+                columns: [GridItem(.adaptive(minimum: 170), spacing: 16, alignment: .leading)],
                 alignment: .leading, spacing: 4
             ) {
                 ForEach(spending.rows, id: \.group) { row in
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        if spending.isDivisible {
+                            Circle().fill(ChartStyle.kind(row.group, in: spending)).frame(width: 8, height: 8)
+                        }
                         Text(row.group.name).foregroundStyle(.secondary)
                         Text(row.yen.yenText).monospacedDigit()
+                        if let share = spending.shareText(of: row) {
+                            Text(share).foregroundStyle(.secondary).monospacedDigit()
+                        }
                     }
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .accessibilityElement(children: .combine)
@@ -182,7 +197,7 @@ private struct KindSpendingView: View {
             }
         }
         .font(.callout)
-        .help("引いた額を、案件の種別ごとに足したもの")
+        .help("引いた額を、案件の種別ごとに足したもの。% は、引いた額のうちの割合")
         .accessibilityElement(children: .contain)
         .accessibilityLabel("種別ごとの引いた額")
     }

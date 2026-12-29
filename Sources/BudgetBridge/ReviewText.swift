@@ -77,6 +77,22 @@ extension KindSpending.Group {
     }
 }
 
+extension KindSpending {
+    /// 棒を種別で塗り分けられるか
+    var isDivisible: Bool { rows.contains { share(of: $0) != nil } }
+
+    /// 引いた額のうちの割合。少しでも使っていれば、0% とは書かない
+    func shareText(of row: Row) -> String? {
+        share(of: row).map { share in
+            share > 0 && share < 0.01 ? "1% 未満" : "\(Int((share * 100).rounded()))%"
+        }
+    }
+
+    func text(of row: Row) -> String {
+        "\(row.group.name) \(row.yen.yenText)" + (shareText(of: row).map { " (\($0))" } ?? "")
+    }
+}
+
 extension DocumentFacts.DatedLabel {
     /// 何の日付かを添える
     var display: String { [date.text, label].compactMap(\.self).joined(separator: " ") }

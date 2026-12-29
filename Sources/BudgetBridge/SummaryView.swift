@@ -249,6 +249,8 @@ struct BudgetBar: View {
     }
 
     let balance: Balance
+    /// あれば、引いた額をこの割合で塗り分ける
+    var kinds: KindSpending?
     let schedule: BudgetSchedule
     let today: CalendarDate
 
@@ -257,7 +259,17 @@ struct BudgetBar: View {
             balance, elapsed: schedule.elapsedRatio(on: today), marks: schedule.markRatios)
         GeometryReader { space in
             HStack(spacing: 1.5) {
-                segment(lengths.used, ChartStyle.used, in: space.size.width)
+                if let kinds, kinds.isDivisible {
+                    ForEach(kinds.rows, id: \.group) { row in
+                        segment(
+                            lengths.used * (kinds.share(of: row) ?? 0), ChartStyle.kind(row.group, in: kinds),
+                            in: space.size.width
+                        )
+                        .help(kinds.text(of: row))
+                    }
+                } else {
+                    segment(lengths.used, ChartStyle.used, in: space.size.width)
+                }
                 segment(lengths.considering, ChartStyle.considering, in: space.size.width)
                 segment(lengths.remaining, ChartStyle.remaining, in: space.size.width)
                 segment(lengths.over, ChartStyle.over, in: space.size.width)

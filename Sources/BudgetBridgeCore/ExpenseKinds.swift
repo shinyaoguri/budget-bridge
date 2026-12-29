@@ -78,6 +78,7 @@ public struct KindSpending: Hashable, Sendable {
     /// 種別の一覧の順。決められないものと付いていないものは最後。当たる案件の無い行は作らず、
     /// 種別の付いた案件が 1 件も無ければ空
     public let rows: [Row]
+    private let names: [String]
 
     init(of deductions: [Budget.Deduction], by kinds: ExpenseKinds) {
         var totals: [Group: Int] = [:]
@@ -86,10 +87,23 @@ public struct KindSpending: Hashable, Sendable {
             let group: Group = found.count > 1 ? .several : found.first.map(Group.kind) ?? .none
             totals[group, default: 0] += deduction.yen
         }
+        names = kinds.names
         let order = kinds.names.map(Group.kind) + [.several, .none]
         rows =
             totals.keys.allSatisfy { $0 == .none }
             ? [] : order.compactMap { group in totals[group].map { Row(group: group, yen: $0) } }
+    }
+
+    /// 引いた額のうち、この行の割合。返金などでマイナスの行があるか、合計が 0 円なら `nil`
+    public func share(of row: Row) -> Double? {
+        let total = rows.reduce(0) { $0 + $1.yen }
+        guard total > 0, rows.allSatisfy({ $0.yen >= 0 }) else { return nil }
+        return Double(row.yen) / Double(total)
+    }
+
+    /// 一覧の何番目の種別か。色を選ぶのに使う。額の大きさや、ほかの種別があるかでは変わらない。種別でなければ `nil`
+    public func position(of group: Group) -> Int? {
+        if case .kind(let name) = group { names.firstIndex(of: name) } else { nil }
     }
 }
 

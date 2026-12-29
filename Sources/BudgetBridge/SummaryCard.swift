@@ -1,3 +1,4 @@
+import AppKit
 import BudgetBridgeCore
 import SwiftUI
 
@@ -8,6 +9,31 @@ enum ChartStyle {
     static let considering = AnyShapeStyle(.tint.opacity(0.55))
     static let remaining = AnyShapeStyle(.tint.opacity(remainingOpacity))
     static let over = AnyShapeStyle(.red)
+
+    /// 種別の色。隣どうしは、色覚の違いがあっても見分けられる並びにしてあるので、順番を変えない。
+    /// 赤は、予算を超えた額に使うので入れない
+    private static let kinds: [Color] = [
+        kind(0x257DE0, dark: 0x338CED), kind(0xF47230, dark: 0xE76624), kind(0x00B894, dark: 0x00A888),
+        kind(0xF2A600, dark: 0xD28E05), kind(0xEE7FAC, dark: 0xE24D8B), kind(0x008A17, dark: 0x0AAC23),
+        kind(0x6A4CE2, dark: 0x9887EF),
+    ]
+
+    /// 色が足りない分は、同じ色を 2 つの種別に使わず、灰色にする
+    static func kind(_ group: KindSpending.Group, in spending: KindSpending) -> AnyShapeStyle {
+        guard let position = spending.position(of: group) else {
+            return AnyShapeStyle(.gray.opacity(group == .several ? 0.9 : 0.5))
+        }
+        return AnyShapeStyle(kinds.indices.contains(position) ? kinds[position] : .gray.opacity(0.7))
+    }
+
+    private static func kind(_ light: UInt32, dark: UInt32) -> Color {
+        Color(
+            nsColor: NSColor(name: nil) { appearance in
+                let value = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+                let part = { (shift: UInt32) in CGFloat((value >> shift) & 0xFF) / 255 }
+                return NSColor(srgbRed: part(16), green: part(8), blue: part(0), alpha: 1)
+            })
+    }
 }
 
 /// サマリーの 1 枚。「ヘルスケア」のように、何の数字かを色の付いた印と見出しで示す

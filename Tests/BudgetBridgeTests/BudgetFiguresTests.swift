@@ -76,6 +76,22 @@ import Testing
         #expect(rows.map(\.group.name) == ExpenseKinds.standard.names + ["種別が 2 つ以上", "種別なし"])
     }
 
+    @Test("種別の割合を書く。少しでも使っていれば、0% とは書かない")
+    func kindShares() {
+        let spending = KindSpending(
+            of: [
+                Budget.Deduction(yen: 1, labels: ["設備"]), Budget.Deduction(yen: 2_000, labels: ["旅費"]),
+                Budget.Deduction(yen: 1_000, labels: []),
+            ], by: .standard)
+        #expect(
+            spending.rows.map(spending.text) == ["設備 1円 (1% 未満)", "旅費 2,000円 (67%)", "種別なし 1,000円 (33%)"])
+        let refunded = KindSpending(
+            of: [Budget.Deduction(yen: -5, labels: ["設備"]), Budget.Deduction(yen: 9, labels: ["旅費"])],
+            by: .standard)
+        #expect(!refunded.isDivisible)
+        #expect(refunded.rows.map(refunded.text) == ["設備 -5円", "旅費 9円"])
+    }
+
     @Test("予算の画面の上は、狭くてもその幅に収まる。はみ出すと、左の一覧が画面の外へ押し出される", arguments: [1000, 600, 280, 200])
     @MainActor func headerFitsWidth(width: Double) {
         let view = BudgetHeader(

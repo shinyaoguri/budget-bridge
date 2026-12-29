@@ -46,6 +46,27 @@ import Testing
         #expect(found.deducted == 120 + 900 + 50000 + 4003)
     }
 
+    @Test("割合は、引いた額を 1 として出す。マイナスの行があるか 0 円なら出さない")
+    func share() {
+        func spending(_ yen: [String: Int]) -> KindSpending {
+            KindSpending(
+                of: yen.map { Budget.Deduction(yen: $0.value, labels: [$0.key]) }, by: .standard)
+        }
+        let some = spending(["旅費": 300, "設備": 100, "展示": 600])
+        #expect(some.rows.map { some.share(of: $0) } == [0.1, 0.3, 0.6])
+        for none in [spending(["旅費": 300, "設備": -100]), spending(["旅費": 0])] {
+            #expect(none.rows.allSatisfy { none.share(of: $0) == nil })
+        }
+    }
+
+    @Test("色の番号は一覧の位置で決まり、ほかの種別が無くても変わらない")
+    func position() {
+        let spending = KindSpending(of: [Budget.Deduction(yen: 1, labels: ["旅費"])], by: .standard)
+        #expect(spending.position(of: .kind("旅費")) == 2)
+        #expect(spending.position(of: .several) == nil)
+        #expect(spending.position(of: .none) == nil)
+    }
+
     @Test("残額から引いていない案件と、金額を決めきれない案件は足さない")
     func onlyDeducted() throws {
         let found = try Self.spending(
