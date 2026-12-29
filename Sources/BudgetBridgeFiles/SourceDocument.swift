@@ -50,6 +50,19 @@ public struct SourceDocument: Hashable, Sendable {
         } catch { throw problem(for: error) }
     }
 
+    /// まだ手元に無い書類を取得する。取得を待って長く止まることがある。手元にあれば、中身を読まずにすぐ戻る
+    public static func fetch(_ url: URL) throws(DocumentProblem) {
+        do {
+            var found = stat()
+            guard stat(url.path, &found) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            let isMissingContents = found.st_flags & UInt32(SF_DATALESS) != 0
+            // 一部だけを読むと、その分しか取得されないことがある
+            if isMissingContents, found.st_mode & S_IFMT == S_IFREG { _ = try Data(contentsOf: url) }
+        } catch { throw problem(for: error) }
+    }
+
     /// ほかのアプリが自分のために置いているファイルか
     ///
     /// メッセージの添付や写真ライブラリの中身は、元の場所を渡されることがある。片付けると、そのアプリから消える。
