@@ -140,6 +140,7 @@ fieldset input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: po
 .inside { margin-top: clamp(40px, 5vw, 64px); }
 .inside h3 { font-size: 22px; }
 .inside > p { max-width: 42em; margin-top: 10px; color: var(--soft); }
+.inside strong { color: var(--ink); }
 .how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px clamp(24px, 4vw, 56px); margin-top: 28px; }
 .how h4 { margin: 16px 0 0; font-size: 17px; line-height: 1.5; }
 .how h4 + p { margin-top: 6px; color: var(--soft); font-size: 16px; }
