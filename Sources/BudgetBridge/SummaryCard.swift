@@ -18,12 +18,21 @@ enum ChartStyle {
         kind(0x6A4CE2, dark: 0x9887EF),
     ]
 
-    /// 色が足りない分は、同じ色を 2 つの種別に使わず、灰色にする
-    static func kind(_ group: KindSpending.Group, in spending: KindSpending) -> AnyShapeStyle {
-        guard let position = spending.position(of: group) else {
+    static func kind(
+        _ group: KindSpending.Group, in spending: KindSpending, colors: KindColors
+    ) -> AnyShapeStyle {
+        guard case .kind(let name) = group, let position = spending.position(of: group) else {
             return AnyShapeStyle(.gray.opacity(group == .several ? 0.9 : 0.5))
         }
-        return AnyShapeStyle(kinds.indices.contains(position) ? kinds[position] : .gray.opacity(0.7))
+        return AnyShapeStyle(kind(at: position, chosen: colors[name]))
+    }
+
+    /// 選んだ色が無ければ標準の色。標準の色が足りない分は、同じ色を 2 つの種別に使わず、灰色にする
+    ///
+    /// - Parameter position: 予算の種別の一覧での順番
+    static func kind(at position: Int, chosen: BudgetColor?) -> Color {
+        if let chosen { return Color(chosen) }
+        return kinds.indices.contains(position) ? kinds[position] : .gray.opacity(0.7)
     }
 
     private static func kind(_ light: UInt32, dark: UInt32) -> Color {

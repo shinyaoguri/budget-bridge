@@ -159,9 +159,10 @@ import Testing
     @Test("ルート自身が予算なら、削除を出さない")
     func groups() throws {
         let normal = try budget(.folder("研究費", [.folder("科研費A_10万円", Self.stages)]))
-        #expect(BudgetCommand.groups(for: normal, among: [normal]) == [[.edit, .color], [.delete]])
+        #expect(
+            BudgetCommand.groups(for: normal, among: [normal]) == [[.edit, .color, .kinds], [.delete]])
         let root = try budget(.folder("科研費A_10万円", Self.stages))
-        #expect(BudgetCommand.groups(for: root, among: [root]) == [[.edit, .color]])
+        #expect(BudgetCommand.groups(for: root, among: [root]) == [[.edit, .color, .kinds]])
     }
 
     @Test("端の予算には、動けない向きを出さない")

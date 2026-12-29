@@ -74,6 +74,7 @@ struct SidebarView: View {
         switch command {
         case .edit: sheets.edit(budget)
         case .color: sheets.chooseColor(of: budget)
+        case .kinds: sheets.editKinds(of: budget)
         case .moveUp: store.shift(budget.path, by: -1)
         case .moveDown: store.shift(budget.path, by: 1)
         case .delete: sheets.confirmDeletion(of: budget)

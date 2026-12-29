@@ -46,7 +46,7 @@ import Testing
     private func edit(_ store: LedgerStore, _ color: BudgetColor?) throws -> BudgetColorEdit {
         let budget = try #require(store.ledger?.budgets.first)
         var edit = BudgetColorEdit(budget, color: store.ledger?.budgetColors[budget.path])
-        edit.choose(color)
+        edit.input.choose(color)
         return edit
     }
 
@@ -144,7 +144,7 @@ import Testing
             return
         }
         #expect(edit.budget == Self.budget)
-        #expect(try edit.color() == Self.blue)
+        #expect(try edit.input.color() == Self.blue)
     }
 
     /// 輪の、真上から時計回りに 1/4 の所の色

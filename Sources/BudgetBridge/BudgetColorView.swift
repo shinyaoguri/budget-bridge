@@ -39,7 +39,7 @@ struct BudgetDot: View {
     }
 }
 
-extension BudgetColorEdit.Problem: InputProblem {
+extension ColorInput.Problem: InputProblem {
     var isUnfilled: Bool { self == .unfilled }
 }
 
@@ -50,31 +50,19 @@ struct BudgetColorView: View {
     @State var edit: BudgetColorEdit
     @State private var submission = SheetSubmission()
 
-    private static let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 10)
-
-    private var color: Result<BudgetColor?, BudgetColorEdit.Problem> {
-        Result { () throws(BudgetColorEdit.Problem) in try edit.color() }
+    private var color: Result<BudgetColor?, ColorInput.Problem> {
+        Result { () throws(ColorInput.Problem) in try edit.input.color() }
     }
 
     var body: some View {
-        let chosen = try? color.get()
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
                     Text("「\(edit.budgetName)」の色").font(.headline).lineLimit(2)
                     Spacer()
-                    Button("色を付けない") { edit.choose(nil) }
+                    Button("色を付けない") { edit.input.choose(nil) }
                 }
-                LazyVGrid(columns: Self.columns, spacing: 10) {
-                    ForEach(BudgetColor.presets, id: \.self) { preset in
-                        Swatch(preset: preset, isChosen: preset.color == chosen) {
-                            edit.choose(preset.color)
-                        }
-                    }
-                }
-                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
-                    ForEach(BudgetColorEdit.Channel.allCases, id: \.self, content: channel)
-                }
+                ColorInputFields(input: $edit.input)
             }
             .padding(20)
             .disabled(submission.isRunning)
@@ -90,31 +78,6 @@ struct BudgetColorView: View {
         }
         .frame(width: 460)
         .onChange(of: edit) { submission.forgetRefusal() }
-    }
-
-    private func channel(_ channel: BudgetColorEdit.Channel) -> some View {
-        GridRow {
-            Text(channel.name)
-            Slider(value: level(of: channel), in: 0...255)
-                .tint(Self.tint(of: channel)).accessibilityLabel(channel.name)
-            TextField(channel.name, text: $edit[channel], prompt: Text("0〜255"))
-                .labelsHidden().textFieldStyle(.roundedBorder).monospacedDigit()
-                .multilineTextAlignment(.trailing).frame(width: 64)
-        }
-    }
-
-    private static func tint(of channel: BudgetColorEdit.Channel) -> Color {
-        switch channel {
-        case .red: .red
-        case .green: .green
-        case .blue: .blue
-        }
-    }
-
-    private func level(of channel: BudgetColorEdit.Channel) -> Binding<Double> {
-        Binding(
-            get: { Double(edit.level(of: channel)) },
-            set: { edit.setLevel(UInt8($0.rounded()), of: channel) })
     }
 
     /// 左の一覧での見え方。使っていない予算でも色が分かるよう、割合は見本の値にする
@@ -137,6 +100,52 @@ struct BudgetColorView: View {
             }
             if isDone { dismiss() }
         }
+    }
+}
+
+/// 色を 1 つ決める欄。用意した色と、RGB の値
+struct ColorInputFields: View {
+    @Binding var input: ColorInput
+
+    private static let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 10)
+
+    var body: some View {
+        let chosen = try? input.color()
+        VStack(alignment: .leading, spacing: 18) {
+            LazyVGrid(columns: Self.columns, spacing: 10) {
+                ForEach(BudgetColor.presets, id: \.self) { preset in
+                    Swatch(preset: preset, isChosen: preset.color == chosen) { input.choose(preset.color) }
+                }
+            }
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                ForEach(ColorInput.Channel.allCases, id: \.self, content: channel)
+            }
+        }
+    }
+
+    private func channel(_ channel: ColorInput.Channel) -> some View {
+        GridRow {
+            Text(channel.name)
+            Slider(value: level(of: channel), in: 0...255)
+                .tint(Self.tint(of: channel)).accessibilityLabel(channel.name)
+            TextField(channel.name, text: $input[channel], prompt: Text("0〜255"))
+                .labelsHidden().textFieldStyle(.roundedBorder).monospacedDigit()
+                .multilineTextAlignment(.trailing).frame(width: 64)
+        }
+    }
+
+    private static func tint(of channel: ColorInput.Channel) -> Color {
+        switch channel {
+        case .red: .red
+        case .green: .green
+        case .blue: .blue
+        }
+    }
+
+    private func level(of channel: ColorInput.Channel) -> Binding<Double> {
+        Binding(
+            get: { Double(input.level(of: channel)) },
+            set: { input.setLevel(UInt8($0.rounded()), of: channel) })
     }
 }
 

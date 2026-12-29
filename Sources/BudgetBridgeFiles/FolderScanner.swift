@@ -35,7 +35,7 @@ public struct CaseFile: Hashable, Sendable, Identifiable {
 
 /// フォルダを読むだけで、変更はしない。終わるまで戻らないので、画面のスレッドから呼ばない。
 public enum FolderScanner {
-    /// ルートから予算・段階・案件の名前までと、予算のフォルダのメモを読む。
+    /// ルートから予算・段階・案件の名前までと、予算のフォルダとルートのメモを読む。
     ///
     /// 案件の中は読まない。Google Drive では、中を見るだけで取得が起きることがあるため。
     ///
@@ -48,25 +48,25 @@ public enum FolderScanner {
             let children = try reader.children(of: root, at: FolderPath())
             var ledger = Ledger.read(root: .folder(displayName(of: root), children))
             ledger.format = format(of: root)
-            ledger.budgetMemos = memos(of: ledger.budgets, urls: reader.urls)
+            for budget in ledger.budgets {
+                ledger.budgetMemos[budget.path] = memo(in: budget.path, urls: reader.urls)
+            }
+            ledger.rootMemo = memo(in: FolderPath(), urls: reader.urls)
             return FolderScan(
                 ledger: ledger, urls: reader.urls.merging([FolderPath(): root]) { found, _ in found },
                 identifiers: reader.identifiers)
         }
     }
 
-    private static func memos(of budgets: [Budget], urls: [FolderPath: URL]) -> [FolderPath: BudgetMemo] {
-        var memos: [FolderPath: BudgetMemo] = [:]
-        for budget in budgets {
-            guard let file = urls[FolderPath(budget.path.components + [Memo.fileName])] else { continue }
-            switch try? textFile(at: file) {
-            case .missing: break
-            case .text(let text): memos[budget.path] = .text(text)
-            case .unsupported: memos[budget.path] = .unsupported
-            case nil: memos[budget.path] = .unread
-            }
+    /// - Returns: 置いていなければ `nil`
+    private static func memo(in folder: FolderPath, urls: [FolderPath: URL]) -> BudgetMemo? {
+        guard let file = urls[FolderPath(folder.components + [Memo.fileName])] else { return nil }
+        return switch try? textFile(at: file) {
+        case .missing: nil
+        case .text(let text): .text(text)
+        case .unsupported: .unsupported
+        case nil: .unread
         }
-        return memos
     }
 
     private static func format(of root: URL) -> LedgerFormat {

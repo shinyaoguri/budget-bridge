@@ -66,13 +66,14 @@ import Testing
         #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == true)
     }
 
-    @Test("予算のフォルダのメモを読む。案件やまとまりのメモは読まない", arguments: [true, false])
+    @Test("予算のフォルダとルートのメモを読む。案件やまとまりのメモは読まない", arguments: [true, false])
     func budgetMemos(fetching: Bool) throws {
         let write = { (path: String, data: Data) in try data.write(to: self.root.appending(path: path)) }
         for name in ["あり_1円", "無し_1円", "読めない_1円", "権限なし_1円"] {
             try folder("2026年度/\(name)/20_発注済/電球_500円")
             try folder("2026年度/\(name)/80_完了")
         }
+        try write("メモ.txt", Data("旅費の色: #2C8EFE".utf8))
         try write("2026年度/メモ.txt", Data("まとまり".utf8))
         try write("2026年度/あり_1円/メモ.txt", Data("終了: 2027-01-31".utf8))
         try write("2026年度/無し_1円/20_発注済/電球_500円/メモ.txt", Data("案件".utf8))
@@ -88,6 +89,7 @@ import Testing
                 FolderPath(["2026年度", "読めない_1円"]): .unsupported,
                 FolderPath(["2026年度", "権限なし_1円"]): .unread,
             ])
+        #expect(scan.ledger.rootMemo == .text("旅費の色: #2C8EFE"))
         // 残額には関わらない
         let ledger = scan.ledger
         #expect(ledger.budgets.allSatisfy { ledger.balance(of: $0)?.isIncomplete == false })

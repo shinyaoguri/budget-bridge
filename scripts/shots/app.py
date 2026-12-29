@@ -27,6 +27,7 @@ YEAR = today.year if today.month >= 4 else today.year - 1
 
 # 見本のフォルダ。公開されるので、実在の予算・取引先・金額を書かない
 SAMPLE = {
+    "メモ.txt": "消耗品の色: #06A0BA\n旅費の色: #9A71F5\n",
     f"{YEAR}年度/科研費A_120万円": {
         "メモ.txt": "色: #2C8EFE\n発注の締切: %d-02-26\n" % (YEAR + 1),
         f"10_(検討中)/{YEAR}-06-20_見本の書籍_18000円": {},
@@ -54,12 +55,12 @@ def run(*command):
 
 
 def make(root, tree):
+    root.mkdir(parents=True, exist_ok=True)
     for name, content in tree.items():
         path = root / name
         if isinstance(content, str):
             path.write_text(content, encoding="utf-8")
         else:
-            path.mkdir(parents=True, exist_ok=True)
             make(path, content)
 
 
@@ -136,6 +137,11 @@ def new_case(screen):
     screen.menu("ファイル", "新しい案件…")
 
 
+def kinds(screen):
+    board(screen)
+    screen.menu("ファイル", "支出の種別を変える…")
+
+
 def settings(screen):
     screen.tell('keystroke "," using command down')
     time.sleep(2)
@@ -148,6 +154,7 @@ SCREENS = [
     ("app-detail", "案件の詳細", detail),
     ("app-new-case", "新しい案件", new_case),
     ("app-new-budget", "新しい予算", lambda screen: screen.menu("ファイル", "新しい予算…")),
+    ("app-kinds", "支出の種別", kinds),
     ("app-settings", "設定", settings),
 ]
 

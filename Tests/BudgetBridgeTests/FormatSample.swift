@@ -97,7 +97,7 @@ struct FolderMeaning: Decodable, Equatable {
         var dates: [[String]]?
         /// メモに書いた色。`#2C8EFE` の形。無ければ `nil`
         var color: String?
-        /// メモに書いた支出の種別の一覧。標準の一覧なら `nil`
+        /// 支出の種別の一覧。どの予算でも使う一覧と同じなら `nil`
         var kinds: [String]?
         var stages: [Stage]
         var cases: [Case]
@@ -109,6 +109,10 @@ struct FolderMeaning: Decodable, Equatable {
     var reviews: Int?
     /// 読めていないフォルダの数。無ければ `nil`
     var unread: Int?
+    /// ルートのメモに書いた、どの予算でも使う支出の種別の一覧。標準の一覧なら `nil`
+    var commonKinds: [String]?
+    /// ルートのメモで種別に選んだ色。どの予算の一覧にも無い種別は入れない。無ければ `nil`
+    var kindColors: [String: String]?
 
     /// 画面に並べる順は変わってよいので、そろえてから比べる。段階の順は意味なので変えない
     var sorted: FolderMeaning {
@@ -177,6 +181,8 @@ extension FolderMeaning {
     /// アプリが読み取った結果
     @MainActor init(_ store: LedgerStore) throws {
         let ledger = try #require(store.ledger)
+        let common = ExpenseKinds(memos: [ledger.rootMemo])
+        commonKinds = common == .standard ? nil : common?.names
         budgets = try ledger.budgets.map { budget in
             var seen: Set<String?> = []
             let dates = ledger.schedule(of: budget).entries.map { [$0.label, $0.date.text] }
@@ -190,7 +196,7 @@ extension FolderMeaning {
                         isIncomplete: $0.isIncomplete ? true : nil)
                 },
                 dates: dates.isEmpty ? nil : dates, color: ledger.budgetColors[budget.path]?.code,
-                kinds: kinds == .standard ? nil : kinds?.names,
+                kinds: kinds == common ? nil : kinds?.names,
                 stages: flows.flatMap { flow in
                     let stages = budget.stages(inFlow: flow).map(\.stage)
                     return stages.map { stage in
@@ -215,5 +221,8 @@ extension FolderMeaning {
         excluded = ledger.excluded.map { $0.components.joined(separator: "/") }
         reviews = ledger.reviews.isEmpty ? nil : ledger.reviews.count
         unread = ledger.unread.isEmpty ? nil : ledger.unread.count
+        let kinds = Set(ledger.budgets.flatMap { ledger.expenseKinds(of: $0.path)?.names ?? [] })
+        let colors = kinds.reduce(into: [:]) { $0[$1] = ledger.kindColors[$1]?.code }
+        kindColors = colors.isEmpty ? nil : colors
     }
 }

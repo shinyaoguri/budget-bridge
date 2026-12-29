@@ -3,7 +3,7 @@ import Testing
 @testable import BudgetBridgeCore
 
 @Suite struct ExpenseKindsTests {
-    private static func kinds(_ memo: String) -> [String]? { ExpenseKinds(memo: .text(memo))?.names }
+    private static func kinds(_ memo: String) -> [String]? { ExpenseKinds(memos: [.text(memo)])?.names }
 
     /// - Returns: 種別ごとの額と、残額から引いた額
     private static func spending(
@@ -97,7 +97,7 @@ import Testing
     func reading() {
         let standard = ExpenseKinds.standard.names
         #expect(standard == ["消耗品", "設備", "旅費", "謝金", "その他"])
-        #expect(ExpenseKinds(memo: nil)?.names == standard)
+        #expect(ExpenseKinds(memos: [nil])?.names == standard)
         #expect(Self.kinds("終了: 2027-01-31\n") == standard)
         #expect(Self.kinds("支出の種別:\n") == standard)
         #expect(Self.kinds("支出の種別: 、\n") == standard)
@@ -110,9 +110,20 @@ import Testing
         #expect(Self.kinds("支出の種別: PC、ＰＣ、a_b、図書\n") == ["PC", "図書"])
     }
 
+    @Test("予算のメモに一覧が無ければ、ルートの一覧を使う。要るメモを読めていなければ、決めない")
+    func rootKinds() {
+        let (own, common) = (BudgetMemo.text("支出の種別: 図書"), BudgetMemo.text("支出の種別: 旅費"))
+        #expect(ExpenseKinds(memos: [own, common])?.names == ["図書"])
+        #expect(ExpenseKinds(memos: [.text("色: #2C8EFE"), common])?.names == ["旅費"])
+        #expect(ExpenseKinds(memos: [nil, common])?.names == ["旅費"])
+        #expect(ExpenseKinds(memos: [own, .unread])?.names == ["図書"])
+        #expect(ExpenseKinds(memos: [nil, .unread]) == nil)
+        #expect(ExpenseKinds(memos: [.unread, common]) == nil)
+    }
+
     @Test("全角と半角の違いだけなら、同じ種別とみなす")
     func width() {
-        #expect(ExpenseKinds(memo: .text("支出の種別: PC、図書"))?.found(in: ["ＰＣ", "展示"]) == ["PC"])
+        #expect(ExpenseKinds(memos: [.text("支出の種別: PC、図書")])?.found(in: ["ＰＣ", "展示"]) == ["PC"])
         #expect(!ExpenseKinds.standard.contains("消耗品費"))
     }
 

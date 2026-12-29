@@ -244,6 +244,7 @@ final class LedgerStore {
                 let ledger = withKnownFormat(found.ledger)
                 hasUnread =
                     hasUnread || !ledger.unread.isEmpty || ledger.budgetMemos.values.contains(.unread)
+                    || ledger.rootMemo == .unread
                 // 前に見えていた場所が一瞬「未取得」に戻らないよう、取得を待てるときは待つ
                 let known = Set(self.ledger?.unread ?? [])
                 if self.ledger == nil || isFetching || !unshownChanges.isEmpty
@@ -712,17 +713,9 @@ extension LedgerStore {
     func save(_ edit: BudgetColorEdit) async throws(ChangeRefusal) {
         let ledger = try readLedger()
         let color: BudgetColor?
-        do { color = try edit.color() } catch { throw ChangeRefusal(message: error.message) }
+        do { color = try edit.input.color() } catch { throw ChangeRefusal(message: error.message) }
         // シートを開いた後にほかで書き足されたものを失わないよう、今のメモの色だけを変える
-        let old: String?
-        switch ledger.budgetMemos[edit.budget] {
-        case nil: old = nil
-        case .text(let text): old = text
-        case .unread:
-            throw ChangeRefusal(message: "「\(Memo.fileName)」をまだ読めていないので、色を変えられません")
-        case .unsupported:
-            throw ChangeRefusal(message: "「\(Memo.fileName)」が UTF-8 のテキストではないので、色を変えられません")
-        }
+        let old = try Self.writableText(ledger.budgetMemos[edit.budget], toChange: "色")
         guard let new = BudgetColor.newMemo(color, in: old) else { return }
         guard let folder = urls[edit.budget] else { throw refusal(.sourceMissing, .editBudget) }
         _ = try await runOrRefuse(
@@ -730,6 +723,45 @@ extension LedgerStore {
                 .init(
                     budget: edit.budget, result: edit.budget,
                     steps: [.writeMemo(in: folder, from: old, to: new)], renames: [])))
+    }
+
+    /// 支出の種別の一覧と色を、ルートと予算のメモに書く。変えていなければ、何もしない
+    func save(_ edit: KindEdit) async throws(ChangeRefusal) {
+        let ledger = try readLedger()
+        let what = "支出の種別"
+        let old = (
+            root: try Self.writableText(ledger.rootMemo, toChange: what),
+            budget: try Self.writableText(ledger.budgetMemos[edit.budget], toChange: what)
+        )
+        guard !edit.isOutdated(in: ledger) else {
+            throw ChangeRefusal(message: "支出の種別がほかで変えられたので、変えませんでした。閉じて、開き直してください")
+        }
+        let new: (root: String?, budget: String?)
+        do { new = try edit.newMemos(root: old.root, budget: old.budget) } catch {
+            throw ChangeRefusal(message: error.message)
+        }
+        guard let root = urls[FolderPath()], let budget = urls[edit.budget] else {
+            throw refusal(.sourceMissing, .editKinds)
+        }
+        var steps: [FolderStep] = []
+        if let text = new.root { steps.append(.writeMemo(in: root, from: old.root, to: text)) }
+        if let text = new.budget { steps.append(.writeMemo(in: budget, from: old.budget, to: text)) }
+        guard !steps.isEmpty else { return }
+        _ = try await runOrRefuse(.editKinds(steps))
+    }
+
+    /// 書き足せる、今のメモ。ファイルが無ければ `nil`
+    private static func writableText(
+        _ memo: BudgetMemo?, toChange what: String
+    ) throws(ChangeRefusal) -> String? {
+        switch memo {
+        case nil: return nil
+        case .text(let text): return text
+        case .unread:
+            throw ChangeRefusal(message: "「\(Memo.fileName)」をまだ読めていないので、\(what)を変えられません")
+        case .unsupported:
+            throw ChangeRefusal(message: "「\(Memo.fileName)」が UTF-8 のテキストではないので、\(what)を変えられません")
+        }
     }
 
     /// まとまりの名前を変える。変えるところが無ければ、何もしない

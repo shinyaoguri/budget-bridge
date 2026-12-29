@@ -170,6 +170,7 @@ private struct FigureView: View {
 
 /// 引いた額を、種別ごとに並べる。幅に合わせて折り返す
 private struct KindSpendingView: View {
+    @Environment(\.kindColors) private var colors
     let spending: KindSpending
 
     var body: some View {
@@ -183,7 +184,8 @@ private struct KindSpendingView: View {
                 ForEach(spending.rows, id: \.group) { row in
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         if spending.isDivisible {
-                            Circle().fill(ChartStyle.kind(row.group, in: spending)).frame(width: 8, height: 8)
+                            Circle().fill(ChartStyle.kind(row.group, in: spending, colors: colors))
+                                .frame(width: 8, height: 8)
                         }
                         Text(row.group.name).foregroundStyle(.secondary)
                         Text(row.yen.yenText).monospacedDigit()

@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-29、[#236](https://github.com/shinyaoguri/budget-bridge/issues/236))
+採用 (2026-12-29、[#236](https://github.com/shinyaoguri/budget-bridge/issues/236))。一覧と色をアプリから変えられるようにし、どの予算でも使う一覧を加えたことは、[0241](0241-colors-of-expense-kinds.md)
 
 ## 文脈
 
