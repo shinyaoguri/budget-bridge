@@ -1,0 +1,118 @@
+# 見た目に関わる PR で、変更の前と後の画面を撮り、変わったものを Gyazo に上げてコメントに並べる (docs/decisions/0234)。
+# 実体は scripts/shots/ に置く。変更の無い PR では動かないので、必須チェックにしない。
+name: Visual evidence
+
+on:
+  pull_request:
+    paths:
+      - Sources/**
+      - Resources/**
+      - Package.resolved
+      - site/**
+      - scripts/build-app.sh
+      - scripts/shots/**
+      - .github/workflows/visual-evidence.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-evidence-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # PR のコードと依存を動かすので、トークンを渡さない。画像だけを次のジョブへ渡す
+  capture:
+    # fork と dependabot にはシークレットが渡らず、画像を上げられない
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      # いまの main に、この PR を入れたもの
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: after
+          fetch-depth: 2
+          persist-credentials: false
+      # 分岐した時点の main と比べると、後から main に入った変更まで混ざる
+      - id: base
+        run: echo "sha=$(git -C after rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.base.outputs.sha }}
+          path: before
+          persist-credentials: false
+      - name: 撮るものを決める
+        id: scope
+        run: |
+          files="$(git -C after diff --name-only HEAD^1 HEAD)"
+          echo "$files"
+          common='^(scripts/shots/|\.github/workflows/visual-evidence\.yml)'
+          if grep -qE "$common|^(Sources|Resources)/|^Package\.resolved|^scripts/build-app\.sh" <<<"$files"; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -qE "$common|^site/" <<<"$files"; then echo "site=true" >> "$GITHUB_OUTPUT"; fi
+      # 撮るスクリプトは、前も後もこの PR のものを使う。足した画面にも、変更前が並ぶ
+      - name: 案内のページを撮る
+        if: steps.scope.outputs.site == 'true'
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+          SHOTS_BROWSER: chrome
+        run: |
+          npm install --no-save --ignore-scripts --prefix "$RUNNER_TEMP/playwright" playwright@1.66.1
+          export NODE_PATH="$RUNNER_TEMP/playwright/node_modules"
+          node after/scripts/shots/site.cjs before/site shots/site/before
+          node after/scripts/shots/site.cjs after/site shots/site/after
+      - name: 変更後のアプリを撮る
+        if: ${{ !cancelled() && steps.scope.outputs.app == 'true' }}
+        run: |
+          after/scripts/build-app.sh
+          python3 after/scripts/shots/app.py after/build/BudgetBridge.app shots/app/after
+      # 足したばかりの画面は、変更前には無くて撮れないことがある
+      - name: 変更前のアプリを撮る
+        if: ${{ !cancelled() && steps.scope.outputs.app == 'true' }}
+        continue-on-error: true
+        run: |
+          before/scripts/build-app.sh
+          python3 after/scripts/shots/app.py before/build/BudgetBridge.app shots/app/before
+      - name: 変わった画面を探す
+        if: ${{ !cancelled() }}
+        run: |
+          for side in before after; do
+            mkdir -p "evidence/$side"
+            find shots -path "*/$side/*.png" -exec cp {} "evidence/$side/" \;
+            find shots -path "*/$side/manifest.json" -exec cat {} + | jq -s 'add // []' > "evidence/$side/manifest.json"
+          done
+          swift after/scripts/shots/compare.swift evidence/before evidence/after
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: visual-evidence
+          path: evidence/
+          retention-days: 7
+
+  publish:
+    needs: capture
+    # 撮れない画面があっても、撮れたものは載せる
+    if: ${{ !cancelled() && needs.capture.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/shots
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: visual-evidence
+          path: evidence
+      - name: Gyazo に上げてコメントする
+        env:
+          GYAZO_ACCESS_TOKEN: ${{ secrets.GYAZO_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/shots/publish.mjs evidence

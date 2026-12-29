@@ -6,7 +6,7 @@
 2. `main` から `<type>/<短い説明>` のブランチを切る
 3. `./scripts/check.sh` を通す (整形の検査・リリースのスクリプトのテスト・ビルド・テスト)
 4. 変更をコミットする (署名が必要です)
-5. PR を作る。タイトルは Conventional Commits 形式、本文には目的・変更点・確認方法と `Closes #N` を書く
+5. PR を作る。タイトルは Conventional Commits 形式、本文には目的・変更点・確認方法と `Closes #N` を書く。見た目を変えたら、CI がコメントに並べる変更前と変更後の画面を見て、「見た目の変化」も書く
 6. `repo-core / check` と `swift` が通ったら squash merge する
 
 整形の指摘は `swift format --in-place --recursive Package.swift Sources Tests` で直せます。
@@ -35,6 +35,7 @@ open build/BudgetBridge.app
 | [gmail-import/](gmail-import/) | Gmail の添付を取り込む Apps Script (試作)。アプリとは別に動く |
 | [Resources/AppIcon.icon](Resources/AppIcon.icon) | アプリのアイコン。Xcode に付属する Icon Composer で開いて直す |
 | [site/](site/) | 案内のページ。`main` に入ると GitHub Pages に出る。`python3 -m http.server --directory site` で見られる |
+| [scripts/shots/](scripts/shots/) | PR に載せる画面を撮り、Gyazo に上げるスクリプト |
 | [docs/usage.md](docs/usage.md) | 使い方 |
 | [docs/folder-format.md](docs/folder-format.md) | 置き方・名前・メモの規則の正本 |
 | [docs/releasing.md](docs/releasing.md) | リリースの手順と、鍵の登録 |

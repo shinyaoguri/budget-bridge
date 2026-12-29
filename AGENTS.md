@@ -48,7 +48,8 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 不具合の報告は、人が診断情報を確かめてから GitHub Issue のフォームを開く。中身は `ProblemReport` (`BudgetBridgeCore`) だけで作り、名前・金額・パス・メモ・エラーの文を入れない。フォルダの変更・読み取りとメモの失敗は、`LedgerStore.recentFailures` に種類と番号だけを残す ([ADR 0138](docs/decisions/0138-problem-reports.md))
 - 手で入れる人には dmg (`scripts/make-dmg.sh`)、アプリの更新には zip を使う。dmg の絵 (`scripts/dmg/background.swift`) とアイコンの位置 (`scripts/dmg/settings.py`) は揃える。変えたら、ライトとダークの両方で開いて確かめる ([ADR 0223](docs/decisions/0223-install-from-dmg.md))
 - アプリは Sparkle で自分を更新する ([ADR 0034](docs/decisions/0034-in-app-update.md))。Sparkle に触れるのは `Updater` だけで、画面とテストは `AppUpdate` を使う。版が `0.0.0` のアプリ (手元の組み立て) では動かない
-- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト・リリースのスクリプトのテスト・リリースした見本の検査・Gmail の取り込みのテスト。node が要る)。CI の `swift` は、これと `./scripts/build-app.sh`、`./scripts/check-launch.sh` (起動するか)、`./scripts/make-dmg.sh` を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
+- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト・リリースのスクリプトのテスト・リリースした見本の検査・Gmail の取り込みと、画面を PR に載せるスクリプトのテスト。node が要る)。CI の `swift` は、これと `./scripts/build-app.sh`、`./scripts/check-launch.sh` (起動するか)、`./scripts/make-dmg.sh` を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
+- 見た目を変える PR には、変更前と変更後の画面を載せる。CI の `visual-evidence.yml` が前後を撮り、変わったものを Gyazo に上げてコメントに並べる。PR 本文の「見た目の変化」には、どの画面 (`app-board` など) の何がどう変わったかを書く。変えた所が撮る画面に写らなければ、同じ PR で `scripts/shots/app.py` の `SCREENS` に足す (変更前もその操作で撮られる)。コメントが付いたら、変えた所が写っているかを画像で確かめる ([ADR 0234](docs/decisions/0234-before-and-after-screenshots.md))
 - 機能を足す・変える PR には、その振る舞いのテストを含める。失敗する場合か境界の値を 1 つ以上入れ、実装を一時的に壊してテストが落ちることを確かめる。画面の部品 (View) は自動ではほとんどテストしていないので、処理は `LedgerStore` か `BudgetBridgeCore` に置いてテストし、画面で確かめたことと確かめていないことを PR の「確認方法」に書く
 
 ## 非自明な注意
@@ -66,6 +67,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 書類は、案件に写しを置き終えてから元をゴミ箱へ移す。逆にしない。リンクの先や、ほかのアプリが管理しているファイルは片付けない ([ADR 0089](docs/decisions/0089-move-documents-into-cases.md))
 - 名前の読み方を変えて、前の版のアプリが残額を違って出すか、書き込んで壊すようになるときは、`LedgerFormat.current` を上げる。メモの項目を足すだけなら上げない。上げても、前の番号のフォルダはその番号の規則のまま読み書きできるようにし、黙って移行しない ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md) の「互換性」)
 - テストで使う設定は `TemporaryDefaults` で作る。`UserDefaults(suiteName:)` に名前を渡すと、実行するたびに `~/Library/Preferences` にファイルが残る
+- `scripts/shots/` の見本の予算は、公開の PR に画像で載る。実在の名前や金額を足さない。押す所は画面の文字を読んで探すので、画面の言葉やメニューの名前を変えたら `app.py` の操作も直す
 - `Tests/Samples/` は前の版のフォルダと設定の見本。`CompatibilityTests` が落ちたら、見本ではなくアプリを直す。読み方を足したら、見本も新しいファイルで足す。リリースに入った見本を変えると `./scripts/check-samples.sh` が落とす ([ADR 0098](docs/decisions/0098-frozen-samples.md))
 - フォルダを変える操作は `FolderChange` の `case` で表し、行うのと取り消すのに要る値だけを持たせる。足すと、逆向き・実行・画面の文・報告の名前の書き忘れはコンパイルで止まる。文の一覧は `Tests/BudgetBridgeTests/FailureMessages.txt` にあり、変えたら一緒に直す ([#182](https://github.com/shinyaoguri/budget-bridge/issues/182))
 - ウィンドウに重ねて出すもの (シート・ファイルの選択画面・確認) は `SheetPresenter` から開き、同時に 1 つだけにする。重ねると、後のものは出ないまま出したことになり、開き直すまで二度と出なくなる ([#185](https://github.com/shinyaoguri/budget-bridge/issues/185))
