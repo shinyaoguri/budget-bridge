@@ -164,7 +164,8 @@ private struct KindSpendingView: View {
     let spending: KindSpending
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        // 折り返した表の基準の線は最後の行にあるので、印は上端で揃える
+        HStack(alignment: .top, spacing: 8) {
             Image(systemName: "tag").foregroundStyle(.secondary).accessibilityHidden(true)
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .leading)],

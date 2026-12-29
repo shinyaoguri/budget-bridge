@@ -147,14 +147,25 @@ def several(screen):
 
 def picker(screen):
     detail(screen)
-    screen.click("種別")
-    screen.click("設備")
+    run(screen.pointer, "at", "990", "267")
+    time.sleep(2)
 
 
-SCREENS = [
-    ("board", "", board), ("detail", "", detail), ("several", "", several),
-    ("own", "", lambda s: s.click("共同研究B")), ("new", "", new_case),
-]
+def chosen(screen):
+    picker(screen)
+    run("osascript", "-e", 'tell application "System Events" to key code 125')
+    time.sleep(1)
+    run("osascript", "-e", 'tell application "System Events" to key code 36')
+    time.sleep(2)
+
+
+def saved(screen):
+    chosen(screen)
+    screen.click("保存")
+    time.sleep(3)
+
+
+SCREENS = [("board", "", board), ("picker", "", picker), ("chosen", "", chosen), ("saved", "", saved)]
 
 
 def main():

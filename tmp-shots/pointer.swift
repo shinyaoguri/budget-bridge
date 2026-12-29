@@ -20,6 +20,9 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 switch arguments.first {
 case "park":
     post(.mouseMoved, at: CGPoint(x: 600, y: 10))
+case "at":
+    let point = CGPoint(x: Double(arguments[1])!, y: Double(arguments[2])!)
+    for type: CGEventType in [.mouseMoved, .leftMouseDown, .leftMouseUp] { post(type, at: point) }
 case "click" where arguments.count == 2:
     let file = FileManager.default.temporaryDirectory.appending(path: "pointer-\(getpid()).png")
     defer { try? FileManager.default.removeItem(at: file) }
