@@ -11,16 +11,26 @@ final class Model: ObservableObject {
 let model = Model()
 
 final class DayPicker: NSDatePicker {
+    override var acceptsFirstResponder: Bool { false }
+    func picture() -> Data? {
+        guard let r = bitmapImageRepForCachingDisplay(in: bounds) else { return nil }
+        cacheDisplay(in: bounds, to: r)
+        return r.tiffRepresentation
+    }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
         let before = dateValue
+        let pic = picture()
+        let sp = window!.convertPoint(toScreen: event.locationInWindow)
+        if let h = accessibilityHitTest(sp) as? NSObject { print("   AX hit", h.className, (h as? NSAccessibilityProtocol)?.accessibilityLabel() ?? "-", (h as? NSAccessibilityProtocol)?.accessibilityValue() ?? "-", (h as? NSAccessibilityProtocol)?.accessibilityRole()?.rawValue ?? "-") }
         print("   mouseDown at", convert(event.locationInWindow, from: nil), "bounds", bounds)
         super.mouseDown(with: event)
-        print("   mouseDown returned; changed:", before != dateValue)
+        print("   mouseDown returned; changed:", before != dateValue, "same picture:", pic == picture())
     }
     override func mouseUp(with event: NSEvent) { print("   mouseUp reached view"); super.mouseUp(with: event) }
 }
-final class Target: NSObject {
+final class Target: NSObject, NSDatePickerCellDelegate {
+    func datePickerCell(_ c: NSDatePickerCell, validateProposedDateValue v: AutoreleasingUnsafeMutablePointer<NSDate>, timeInterval: UnsafeMutablePointer<TimeInterval>?) { print("   VALIDATE", v.pointee) }
     @objc func fire(_ p: NSDatePicker) {
         print("   ACTION", p.dateValue, "event", NSApp.currentEvent.map { "\($0.type.rawValue)" } ?? "nil")
     }
@@ -64,9 +74,12 @@ picker.isBezeled = false
 picker.drawsBackground = false
 picker.dateValue = .now
 picker.target = target
+picker.delegate = target
+picker.focusRingType = .none
 picker.action = #selector(Target.fire)
 let today = NSButton(title: "今日", target: target, action: #selector(Target.press))
 let clear = NSButton(title: "日付を消す", target: target, action: #selector(Target.press))
+today.refusesFirstResponder = true; clear.refusesFirstResponder = true
 let row = NSStackView(views: [today, clear])
 let stack = NSStackView(views: [picker, row])
 stack.orientation = .vertical
@@ -119,43 +132,33 @@ Task { @MainActor in
     await pause(2)
     let fields = all(window.contentView!).compactMap { $0 as? NSTextField }.filter(\.isEditable).sorted { center($0).y > center($1).y }
     print("fields", fields.count)
-    print("== A: SwiftUI")
-    await click(center(fields[1]), "field A")
-    await key(25, "9")
-    shot("a-open")
-    if let w = NSApp.windows.first(where: { $0.className.contains("Popover") && $0.isVisible }), let v = all(w.contentView!).first(where: { $0 is NSDatePicker }) {
-        print("picker bounds", v.bounds, "flipped", v.isFlipped)
-        for (l, p) in pickerPoints(v) { await click(p, l); if !model.openA { print("closed"); break } }
-        shot("a-after")
-    } else { print("no SwiftUI picker", NSApp.windows.map(\.className)) }
-    model.openA = false
-    await pause(1)
-    print("== B: AppKit")
+    for size: NSControl.ControlSize in [.small, .regular, .large, .extraLarge] { picker.controlSize = size; print("size", size.rawValue, picker.intrinsicContentSize, picker.fittingSize) }
+    picker.controlSize = .regular
     await click(center(fields[2]), "field B")
     popover.show(relativeTo: fields[2].bounds, of: fields[2], preferredEdge: .maxY)
     await pause(1); state()
-    await key(25, "9 (as shown)")
-    window.makeKey(); print("made main key"); state()
-    await key(28, "8 (after makeKey)")
-    shot("b-open")
-    print("picker bounds", picker.bounds, "subviews", all(picker).map { "\($0.className) \($0.frame)" })
-    // 選んである日(今日)そのものを、上から下・左から右に調べる
-    for (l, p) in pickerPoints(picker) { await click(p, l) }
-    shot("b-after")
-    picker.dateValue = .now
-    await pause(0.3)
-    print("== 選んである日を、もう一度押す")
-    for dy in [0.70, 0.58, 0.46, 0.34, 0.22, 0.10] {
-        for dx in [0.07, 0.5, 0.93] {
-            await click(center(picker, dx: dx, dy: dy), "grid \(dx) \(dy)")
-            if dx == 0.5 { await click(center(picker, dx: dx, dy: dy), "SAME AGAIN") }
-        }
-    }
-    window.makeKey(); state()
-    await click(center(today), "today button while popover not key")
-    window.makeKey()
-    await key(53, "escape")
-    popover.close()
+    await key(25, "9 while open")
+    shot("focus")
+    print("AX children", (picker.accessibilityChildren() ?? []).count)
+    await click(center(picker, dx: 0.35, dy: 0.17), "SELECTED (29 Tue row5) unchanged")
+    await click(center(picker, dx: 0.5, dy: 0.79), "weekday header")
+    await click(center(picker, dx: 0.3, dy: 0.92), "month title")
+    await click(center(picker, dx: 0.07, dy: 0.66), "out of month (Nov 29)")
+    await click(center(picker, dx: 0.93, dy: 0.92), "arrow next")
+    await click(center(picker, dx: 0.93, dy: 0.92), "arrow next (Jan)")
+    await click(center(picker, dx: 0.35, dy: 0.29), "Jan row4 Tue")
+    await key(28, "8 after calendar clicks")
+    picker.dateValue = .now; await pause(0.3); shot("reset")
+    await click(center(today), "today button")
+    await click(center(picker, dx: 0.93, dy: 0.92), "arrow next again")
+    picker.dateValue = Date.now.addingTimeInterval(1); await pause(0.3); shot("nav-then-set")
+    await click(center(fields[2]), "click the field itself while open")
+    await key(26, "7"); await key(53, "escape")
+    if !popover.isShown { popover.show(relativeTo: fields[2].bounds, of: fields[2], preferredEdge: .maxY); await pause(1); state() }
+    await click(center(fields[1]), "other field while open")
+    if !popover.isShown { popover.show(relativeTo: fields[2].bounds, of: fields[2], preferredEdge: .maxY); await pause(1); state() }
+    window.makeFirstResponder(fields[2]); await key(48, "tab"); state()
+    await key(53, "escape 2")
     exit(0)
 }
 app.run()
