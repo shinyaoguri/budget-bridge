@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BudgetBridge — 研究費をフォルダで管理する Mac アプリ</title>
-<meta name="description" content="研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する無料の Mac アプリです。残額とカンバンが見え、請求書を落とすと案件になります。">
+<meta name="description" content="研究費の会計手続きを、フォルダの移動で管理する無料の Mac アプリです。データベースを使わず、フォルダの名前と場所から残額とカンバンを作ります。">
 <link rel="canonical" href="https://shinyaoguri.github.io/budget-bridge/">
 <link rel="icon" href="images/icon.png" type="image/png">
 <link rel="apple-touch-icon" href="images/icon.png">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ja_JP">
 <meta property="og:title" content="BudgetBridge — 研究費をフォルダで管理する Mac アプリ">
-<meta property="og:description" content="残額も手続きの進み具合も、フォルダの名前から。無料で使えます。">
+<meta property="og:description" content="手続きが進んだら、フォルダを移す。データベースは使いません。無料です。">
 <meta property="og:url" content="https://shinyaoguri.github.io/budget-bridge/">
 <meta property="og:image" content="https://shinyaoguri.github.io/budget-bridge/images/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -23,6 +23,7 @@
   <nav aria-label="ページの案内">
     <a class="brand" href="#top"><img src="images/icon.png" alt="" width="36" height="36">BudgetBridge</a>
     <ul>
+      <li><a href="#idea">考え方</a></li>
       <li><a href="#features">できること</a></li>
       <li><a href="#start">始め方</a></li>
       <li><a href="#faq">質問</a></li>
@@ -30,8 +31,8 @@
   </nav>
 
   <div class="lead" id="top">
-    <h1>研究費の残額と手続きを、<wbr>フォルダで管理する。</h1>
-    <p>金額をフォルダの名前に書き、手続きが進んだら次のフォルダへ移す。BudgetBridge は、それを残額とカンバンにして見せる Mac アプリです。</p>
+    <h1>研究費の手続きを、<wbr>フォルダの移動で管理する。</h1>
+    <p>書類の入ったフォルダを、「検討中」から「発注済」へ、「発注済」から「受取済」へ移していく。BudgetBridge は、そのフォルダをカンバンと残額にして見せる Mac アプリです。データベースは使いません。</p>
     <p class="get">
       <a class="button" href="https://github.com/shinyaoguri/budget-bridge/releases/latest/download/BudgetBridge.dmg">ダウンロード</a>
       <span>無料。macOS 26 以上の Apple シリコンの Mac で動きます。</span>
@@ -49,73 +50,58 @@
 
 <main>
 
-<section class="front">
+<section class="front" id="idea">
   <div class="wrap">
-    <h2>フォルダの名前が、<wbr>そのまま記録になる</h2>
-    <p>請求書や領収書 1 枚につき、フォルダを 1 つ。日付・件名・金額は、そのフォルダの名前に書きます。残額も進み具合も、フォルダの名前と場所だけから計算するので、専用のデータベースはありません。</p>
+    <h2>手続きが進んだら、<wbr>フォルダを移す</h2>
+    <p>請求書や領収書を入れるフォルダは、どのみち作ります。それなら、手続きの進み具合もフォルダで表せば、別の表へ書き写さずに済みます。買い物 1 件をフォルダ 1 つにし、進んだら次の段階のフォルダへ移します。</p>
 
-    <h3>書類から、名前を作る</h3>
-    <p>PDF を入れると、アプリが中の文字を取り出し、名前の案を作ります。スキャンした PDF なら、先に macOS の文字認識にかけます。</p>
-    <div class="how">
-      <div>
-        <p class="paper"><mark>請求日: 2026年12月22日</mark><br>お支払期限: 2027年1月31日</p>
-        <h4>日付は、すぐ前の言葉で選ぶ</h4>
-        <p>「請求日」や「支払日」が付いた日付を選び、「期限」や「納期」は避けます。1 つに決まらなければ、空けておきます。</p>
-      </div>
-      <div>
-        <p class="paper"><mark>Acme フィラメント 白 1kg</mark><br>送料</p>
-        <h4>件名は、言語モデルが考える</h4>
-        <p>書き方が書類ごとに違う品名は、Apple Intelligence の言語モデル (LLM) に読ませ、買った物だけを挙げさせます。</p>
-      </div>
-      <div>
-        <p class="paper">小計 11,636円 / 消費税 1,164円<br><mark>ご請求金額 12,800円</mark></p>
-        <h4>金額は、言葉で順位を付ける</h4>
-        <p>「請求金額」や「合計」が付いた額を上に、「小計」や「消費税」を下に並べ、いちばん上を選びます。</p>
-      </div>
-    </div>
-    <p>LLM を使うのは件名だけです。日付と金額は、書類にある値から決まった規則で選びます。どちらも Mac の中で動き、書類は外へ送りません。案を確かめて「作る」を押すと、アプリがこの名前のフォルダを作ります。</p>
-
-    <div class="name" role="img" aria-label="フォルダの名前 2026-12-22_Acme フィラメント 白 1kg_12800円 は、日付、件名、金額の 3 つに分けて読まれる">
-      <span class="part"><b>2026-12-22</b><i>日付</i></span><span class="bar">_</span><span class="part"><b>Acme フィラメント 白 1kg</b><i>件名</i></span><span class="bar">_</span><span class="part money"><b>12800円</b><i>金額</i></span>
-    </div>
-
-    <h3>名前から、残額を計算する</h3>
-    <p>できた名前を「_」で区切って読み、どの段階のフォルダに入っているかと合わせます。発注済へ移せば、その額が残額から引かれます。「(検討中)」のようにかっこで囲んだ段階の額は、まだ引きません。</p>
-
-    <div class="reads">
+    <div class="move">
+      <fieldset>
+        <legend>押して、フォルダを移してみてください</legend>
+        <label><input type="radio" name="at" id="at-1">検討中</label>
+        <label><input type="radio" name="at" id="at-2" checked>発注済</label>
+        <label><input type="radio" name="at" id="at-3">受取済</label>
+      </fieldset>
       <figure>
-        <figcaption>Finder では</figcaption>
+        <figcaption>Finder で見ると</figcaption>
         <ul class="tree">
-          <li>科研費 基盤C_120万円
+          <li><i></i>科研費 基盤C_120万円
             <ul>
-              <li class="paren">10_(検討中)</li>
-              <li>30_発注済
-                <ul><li class="this">2026-12-22_Acme フィラメント 白 1kg_12800円</li></ul>
-              </li>
-              <li>40_受取済</li>
-              <li>80_完了</li>
+              <li><i></i>10_(検討中)<ul><li class="at-1"><span><i></i>2026-12-22_Acme フィラメント 白 1kg_12800円</span></li></ul></li>
+              <li><i></i>30_発注済<ul><li class="at-2"><span><i></i>2026-12-22_Acme フィラメント 白 1kg_12800円</span></li></ul></li>
+              <li><i></i>40_受取済<ul><li class="at-3"><span><i></i>2026-12-22_Acme フィラメント 白 1kg_12800円</span></li></ul></li>
             </ul>
           </li>
         </ul>
       </figure>
       <figure>
-        <figcaption>BudgetBridge では</figcaption>
-        <div class="stage">
-          <p class="col">発注済</p>
-          <div class="card"><p>Acme フィラメント 白 1kg</p><p><b>12,800円</b><time datetime="2026-12-22">2026-12-22</time></p></div>
+        <figcaption>BudgetBridge で見ると</figcaption>
+        <div class="board">
+          <p class="left at-1">残り <b>402,990円</b> <span>検討中の額は、まだ引きません</span></p>
+          <p class="left at-2">残り <b>390,190円</b> <span>発注したので、12,800円を引きました</span></p>
+          <p class="left at-3">残り <b>390,190円</b> <span>受け取っても、残額は変わりません</span></p>
+          <div><p class="col">検討中</p><div class="card at-1"><div><p>Acme フィラメント 白 1kg</p><p><b>12,800円</b></p></div></div></div>
+          <div><p class="col">発注済</p><div class="card at-2"><div><p>Acme フィラメント 白 1kg</p><p><b>12,800円</b></p></div></div></div>
+          <div><p class="col">受取済</p><div class="card at-3"><div><p>Acme フィラメント 白 1kg</p><p><b>12,800円</b></p></div></div></div>
         </div>
       </figure>
-      <figure>
-        <figcaption>残額は</figcaption>
-        <dl class="sum">
-          <div><dt>予算</dt><dd>1,200,000円</dd></div>
-          <div><dt>発注済から先の案件</dt><dd>−809,810円</dd></div>
-          <div class="left"><dt>残り</dt><dd>390,190円</dd></div>
-        </dl>
-      </figure>
+    </div>
+    <p>2 つは同じフォルダを見ています。アプリでカードをドラッグすればフォルダが移り、Finder でフォルダを移せばカードが動きます。</p>
+
+    <h3>データベースの代わりに、フォルダがある</h3>
+    <p>管理のアプリの多くは、入力した内容を自分のデータベースにしまいます。BudgetBridge は、フォルダそのものを記録にします。</p>
+    <dl class="map">
+      <div><dt>買い物 1 件</dt><dd>フォルダ 1 つ。書類はその中に入れます。</dd></div>
+      <div><dt>手続きの進み具合</dt><dd>どの段階のフォルダに入っているか。</dd></div>
+      <div><dt>日付・件名・金額</dt><dd>フォルダの名前。書き方は、アプリが揃えます。</dd></div>
+      <div><dt>残額</dt><dd>どこにも保存しません。名前の金額から、そのつど計算します。</dd></div>
+    </dl>
+
+    <div class="name" role="img" aria-label="フォルダの名前 2026-12-22_Acme フィラメント 白 1kg_12800円 は、日付、件名、金額の 3 つに分けて読まれる">
+      <span class="part"><b>2026-12-22</b><i>日付</i></span><span class="bar">_</span><span class="part"><b>Acme フィラメント 白 1kg</b><i>件名</i></span><span class="bar">_</span><span class="part money"><b>12800円</b><i>金額</i></span>
     </div>
 
-    <p class="note">記録はフォルダなので、アプリを開かない日も、使うのをやめた後も、Finder だけで同じ管理を続けられます。</p>
+    <p class="note">だから、アプリを消しても記録は 1 つも減りません。開かない日も、使うのをやめた後も、Finder だけで同じ管理を続けられます。</p>
   </div>
 </section>
 
@@ -124,13 +110,35 @@
     <div class="feature">
       <div>
         <h2>請求書を落とすと、<wbr>案件になる</h2>
-        <p>PDF から金額・日付・件名・請求書番号を読み取り、書類と並べて見せます。違っていれば、書類にあるほかの値から選び直せます。</p>
+        <p>PDF から金額・日付・件名・請求書番号を読み取り、フォルダの名前の案を作ります。違っていれば、書類にあるほかの値から選び直せます。</p>
         <p>確かめて「作る」を押すまで、フォルダは変わりません。押すと、名前の付いたフォルダができ、書類がその中へ移ります。</p>
       </div>
       <picture>
         <source srcset="images/import-dark.webp" media="(prefers-color-scheme: dark)">
         <img src="images/import-light.webp" width="1600" height="1097" loading="lazy" alt="左に見本の請求書、右に読み取った件名・日付・金額・請求書番号の入力欄が並び、下にできあがるフォルダ名が出ている画面。">
       </picture>
+    </div>
+
+    <div class="inside">
+      <h3>読み取りの仕組み</h3>
+      <p>LLM (言語モデル) を使うのは件名だけです。日付と金額は、書類にある値から決まった規則で選びます。スキャンした PDF は、先に macOS の文字認識にかけます。どれも Mac の中で動き、書類は外へ送りません。</p>
+      <div class="how">
+        <div>
+          <p class="paper"><mark>請求日: 2026年12月22日</mark><br>お支払期限: 2027年1月31日</p>
+          <h4>日付は、すぐ前の言葉で選ぶ</h4>
+          <p>「請求日」や「支払日」が付いた日付を選び、「期限」や「納期」は避けます。1 つに決まらなければ、空けておきます。</p>
+        </div>
+        <div>
+          <p class="paper"><mark>Acme フィラメント 白 1kg</mark><br>送料</p>
+          <h4>件名は、言語モデルが考える</h4>
+          <p>書き方が書類ごとに違う品名は、Mac に内蔵の Apple Intelligence に読ませ、買った物だけを挙げさせます。</p>
+        </div>
+        <div>
+          <p class="paper">小計 11,636円 / 消費税 1,164円<br><mark>ご請求金額 12,800円</mark></p>
+          <h4>金額は、言葉で順位を付ける</h4>
+          <p>「請求金額」や「合計」が付いた額を上に、「小計」や「消費税」を下に並べ、いちばん上を選びます。</p>
+        </div>
+      </div>
     </div>
 
     <div class="feature flip">
