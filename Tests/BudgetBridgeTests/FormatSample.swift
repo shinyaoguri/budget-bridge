@@ -109,6 +109,8 @@ struct FolderMeaning: Decodable, Equatable {
     var reviews: Int?
     /// 読めていないフォルダの数。無ければ `nil`
     var unread: Int?
+    /// ルートのメモで種別に選んだ色。どの予算の一覧にも無い種別は入れない。無ければ `nil`
+    var kindColors: [String: String]?
 
     /// 画面に並べる順は変わってよいので、そろえてから比べる。段階の順は意味なので変えない
     var sorted: FolderMeaning {
@@ -215,5 +217,8 @@ extension FolderMeaning {
         excluded = ledger.excluded.map { $0.components.joined(separator: "/") }
         reviews = ledger.reviews.isEmpty ? nil : ledger.reviews.count
         unread = ledger.unread.isEmpty ? nil : ledger.unread.count
+        let kinds = Set(ledger.budgets.flatMap { ledger.expenseKinds(of: $0.path)?.names ?? [] })
+        let colors = kinds.reduce(into: [:]) { $0[$1] = ledger.kindColors[$1]?.code }
+        kindColors = colors.isEmpty ? nil : colors
     }
 }

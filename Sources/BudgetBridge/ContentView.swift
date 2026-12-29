@@ -78,6 +78,7 @@ struct ContentView: View {
         }
         // シートの中でも使うので、シートより外側に付ける
         .environment(\.budgetColors, store.ledger?.budgetColors ?? [:])
+        .environment(\.kindColors, store.ledger?.kindColors ?? KindColors())
         .onChange(of: undoManager, initial: true) { store.undoManager = undoManager }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
             _ in
@@ -223,6 +224,7 @@ struct ContentView: View {
         case .folderEdit(.budget(let edit)): EditBudgetView(edit: edit)
         case .folderEdit(.period(let period)): RenamePeriodView(period: period)
         case .budgetColor(let edit): BudgetColorView(edit: edit)
+        case .kindColors(let edit): KindColorsView(edit: edit)
         case .problemReport(let report): ProblemReportView(report: report)
         }
     }

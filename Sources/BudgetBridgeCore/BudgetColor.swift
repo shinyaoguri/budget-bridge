@@ -1,4 +1,4 @@
-/// 予算を見分けるための色。RGB の値だけを持つ
+/// 予算か支出の種別を見分けるための色。RGB の値だけを持つ
 public struct BudgetColor: Hashable, Sendable {
     public let red: UInt8
     public let green: UInt8
@@ -65,8 +65,7 @@ extension BudgetColor {
     ///
     /// 2 つ以上あれば、初めの 1 つを使う
     public init?(memo: BudgetMemo?) {
-        guard case .text(let text) = memo,
-            let color = Memo(text: text).lines.lazy.compactMap(Self.color).first
+        guard case .text(let text) = memo, let color = Self.written(in: Memo(text: text), as: Self.itemName)
         else { return nil }
         self = color
     }
@@ -78,17 +77,22 @@ extension BudgetColor {
     /// - Parameters:
     ///   - color: `nil` なら、色を外す
     ///   - text: 今のメモ。ファイルが無ければ `nil`
-    public static func newMemo(_ color: BudgetColor?, in text: String?) -> String? {
-        guard BudgetColor(memo: text.map(BudgetMemo.text)) != color else { return nil }
+    ///   - name: 色を書く項目。項目名として書けるものだけを渡す
+    public static func newMemo(
+        _ color: BudgetColor?, in text: String?, as name: String = itemName
+    ) -> String? {
         var memo = Memo(text: text ?? "")
-        var unwanted = memo.lines.indices.filter { Self.color(memo.lines[$0]) != nil }
+        guard written(in: memo, as: name) != color else { return nil }
+        var unwanted = memo.lines.indices.filter { Self.color(memo.lines[$0], as: name) != nil }
         if let color {
             if !unwanted.isEmpty {
                 memo.setValue(color.code, at: unwanted.removeFirst())
-            } else if let empty = memo.lines.firstIndex(where: { isItem($0) && $0.value.isEmpty }) {
+            } else if let empty = memo.lines.firstIndex(where: {
+                isItem($0, named: name) && $0.value.isEmpty
+            }) {
                 memo.setValue(color.code, at: empty)
             } else {
-                memo.addItem(named: itemName)
+                guard memo.addItem(named: name) else { return nil }
                 memo.setValue(color.code, at: memo.lines.count - 1)
             }
         }
@@ -105,12 +109,16 @@ extension BudgetColor {
         return memo.text
     }
 
-    private static func color(_ line: Memo.Line) -> BudgetColor? {
-        isItem(line) ? BudgetColor(code: NameText.canonical(line.value)) : nil
+    private static func written(in memo: Memo, as name: String) -> BudgetColor? {
+        memo.lines.lazy.compactMap { color($0, as: name) }.first
     }
 
-    private static func isItem(_ line: Memo.Line) -> Bool {
-        line.name.map(NameText.canonical) == itemName
+    private static func color(_ line: Memo.Line, as name: String) -> BudgetColor? {
+        isItem(line, named: name) ? BudgetColor(code: NameText.canonical(line.value)) : nil
+    }
+
+    private static func isItem(_ line: Memo.Line, named name: String) -> Bool {
+        line.name.map(NameText.canonical) == NameText.canonical(name)
     }
 }
 
@@ -121,8 +129,23 @@ extension Ledger {
     }
 }
 
-/// 予算の色を決める途中の入力。3 つとも空なら、色を付けない
+/// 予算の色を選ぶ途中の入力
 public struct BudgetColorEdit: Hashable, Sendable, Identifiable {
+    public let budget: FolderPath
+    public let budgetName: String
+    public var input: ColorInput
+
+    public init(_ budget: Budget, color: BudgetColor?) {
+        self.budget = budget.path
+        budgetName = budget.name
+        input = ColorInput(color)
+    }
+
+    public var id: FolderPath { budget }
+}
+
+/// 色を 1 つ決める途中の入力。3 つとも空なら、色を付けない
+public struct ColorInput: Hashable, Sendable {
     public enum Channel: CaseIterable, Hashable, Sendable {
         case red, green, blue
 
@@ -148,17 +171,9 @@ public struct BudgetColorEdit: Hashable, Sendable, Identifiable {
         }
     }
 
-    public let budget: FolderPath
-    public let budgetName: String
     private var texts: [Channel: String] = [:]
 
-    public init(_ budget: Budget, color: BudgetColor?) {
-        self.budget = budget.path
-        budgetName = budget.name
-        choose(color)
-    }
-
-    public var id: FolderPath { budget }
+    public init(_ color: BudgetColor?) { choose(color) }
 
     /// 打った文字
     public subscript(channel: Channel) -> String {

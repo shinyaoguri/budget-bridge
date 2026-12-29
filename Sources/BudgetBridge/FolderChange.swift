@@ -47,6 +47,8 @@ enum FolderChange: Sendable {
     case separate(CaseUnion, MergedCase)
     /// 予算の名前・金額・段階と、メモを変える
     case editBudget(BudgetRevision)
+    /// 支出の種別の色を、ルートのメモに書く
+    case colorKinds(MemoRevision)
     /// まとまりの名前を変える
     case renamePeriod(Relocation)
     /// 予算のフォルダを、中身ごとゴミ箱へ移す。取り消せない
@@ -93,6 +95,15 @@ enum FolderChange: Sendable {
         var merged: MergedCase?
     }
 
+    /// フォルダ 1 つの `メモ.txt` の書き換え。`nil` は、ファイルが無いこと
+    struct MemoRevision: Sendable {
+        let folder: Place
+        let old: String?
+        let new: String?
+
+        var reversed: MemoRevision { MemoRevision(folder: folder, old: new, new: old) }
+    }
+
     struct BudgetRevision: Sendable {
         /// 変える前の予算の位置
         let budget: FolderPath
@@ -115,7 +126,7 @@ extension FolderChange {
     /// 操作の種類だけ。画面の文と報告は、値を見ずにこれだけで決める
     enum Operation: CaseIterable {
         case move, rename, create, uncreate, createBudget, discardBudget, exclude, include
-        case addDocument, editBudget, renamePeriod, deleteBudget, discardDocument, merge, separate
+        case addDocument, editBudget, colorKinds, renamePeriod, deleteBudget, discardDocument, merge, separate
 
         /// 「取り消す」と「やり直す」のメニューに出す名前
         var undoName: String {
@@ -128,6 +139,7 @@ extension FolderChange {
             case .addDocument, .discardDocument: "書類の追加"
             case .merge, .separate: "案件のまとめ"
             case .editBudget: "予算の変更"
+            case .colorKinds: "支出の種別の色の変更"
             case .renamePeriod: "まとまりの名前の変更"
             case .deleteBudget: "予算の削除"
             }
@@ -149,6 +161,7 @@ extension FolderChange {
         case .merge: .merge
         case .separate: .separate
         case .editBudget: .editBudget
+        case .colorKinds: .colorKinds
         case .renamePeriod: .renamePeriod
         case .deleteBudget: .deleteBudget
         }
@@ -170,6 +183,7 @@ extension FolderChange {
         case .merge(let union): union.merged.map { .separate(union, $0) }
         case .separate(let union, _): .merge(union)
         case .editBudget(let revision): .editBudget(revision.reversed)
+        case .colorKinds(let revision): .colorKinds(revision.reversed)
         case .renamePeriod(let relocation): .renamePeriod(relocation.reversed)
         case .deleteBudget: nil
         }
@@ -183,7 +197,7 @@ extension FolderChange {
             [FolderRename(from: relocation.source.path, to: relocation.destination.path)]
         case .editBudget(let revision): revision.renames
         case .create, .uncreate, .createBudget, .discardBudget, .addDocument, .discardDocument, .merge,
-            .separate, .deleteBudget:
+            .separate, .colorKinds, .deleteBudget:
             []
         }
     }
@@ -194,7 +208,7 @@ extension FolderChange {
         case .create(let creation): creation.documents
         case .addDocument(let addition): [addition.document]
         case .move, .rename, .uncreate, .createBudget, .discardBudget, .exclude, .include, .discardDocument,
-            .merge, .separate, .editBudget, .renamePeriod, .deleteBudget:
+            .merge, .separate, .editBudget, .colorKinds, .renamePeriod, .deleteBudget:
             []
         }
     }
@@ -210,7 +224,8 @@ extension FolderChange {
         case .merge(let union), .separate(let union, _): union.source.path
         case .editBudget(let revision): revision.budget
         case .deleteBudget(let budget): budget.path
-        case .addDocument, .discardDocument: nil
+        // ルートの名前を添えても、何のことか伝わらない
+        case .addDocument, .discardDocument, .colorKinds: nil
         }
     }
 
@@ -226,6 +241,10 @@ extension FolderChange {
             try move(relocation.source.url, relocation.destination.url)
         case .editBudget(let revision):
             try FolderWriter.perform(revision.steps, move: move, trash: trash)
+        case .colorKinds(let revision):
+            try FolderWriter.perform(
+                [.writeMemo(in: revision.folder.url, from: revision.old, to: revision.new)], move: move,
+                trash: trash)
         case .create(var creation):
             creation.documents = try FolderWriter.create(
                 creation.folder.url, memo: creation.memo, documents: creation.documents, trash: trash)

@@ -231,5 +231,6 @@ extension Ledger {
             let path = path.relocated(by: renames)
             if budgetMemos[path] == .unread { budgetMemos[path] = memo }
         }
+        if rootMemo == .unread, let memo = old?.rootMemo { rootMemo = memo }
     }
 }

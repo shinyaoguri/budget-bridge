@@ -104,12 +104,10 @@ import Testing
         #expect(BudgetColor.newMemo(nil, in: nil) == nil)
     }
 
-    private static func edit(_ texts: [String], from color: BudgetColor? = nil) throws -> BudgetColorEdit {
-        let ledger = Ledger.read(
-            root: .folder("研究費", [.folder("科研費A_10万円", [.folder("20_発注済"), .folder("80_完了")])]))
-        var edit = BudgetColorEdit(try #require(ledger.budgets.first), color: color)
-        for (channel, text) in zip(BudgetColorEdit.Channel.allCases, texts) { edit[channel] = text }
-        return edit
+    private static func input(_ texts: [String]) -> ColorInput {
+        var input = ColorInput(nil)
+        for (channel, text) in zip(ColorInput.Channel.allCases, texts) { input[channel] = text }
+        return input
     }
 
     @Test(
@@ -117,34 +115,34 @@ import Testing
         arguments: [(["0", "0", "0"], "#000000"), (["255", " 1 ", "０１６"], "#FF0110"), (["", "", ""], nil)]
             as [([String], String?)])
     func readsInput(texts: [String], code: String?) throws {
-        #expect(try Self.edit(texts).color()?.code == code)
+        #expect(try Self.input(texts).color()?.code == code)
     }
 
     @Test("範囲の外か、数でないか、足りなければ、理由を出す")
     func refusesInput() throws {
         for text in ["256", "-1", "+1", "1.5", "一", "a", "99999999999999999999"] {
-            #expect(throws: BudgetColorEdit.Problem.outOfRange(.green)) {
-                try Self.edit(["1", text, "3"]).color()
+            #expect(throws: ColorInput.Problem.outOfRange(.green)) {
+                try Self.input(["1", text, "3"]).color()
             }
         }
-        #expect(throws: BudgetColorEdit.Problem.unfilled) { try Self.edit(["1", "2", " "]).color() }
+        #expect(throws: ColorInput.Problem.unfilled) { try Self.input(["1", "2", " "]).color() }
         // 足りないことより、間違いを先に知らせる
-        #expect(throws: BudgetColorEdit.Problem.outOfRange(.blue)) {
-            try Self.edit(["", "2", "300"]).color()
+        #expect(throws: ColorInput.Problem.outOfRange(.blue)) {
+            try Self.input(["", "2", "300"]).color()
         }
     }
 
     @Test("今の色から始め、用意した色を選ぶか、つまみを動かすと、値の欄も変わる")
     func edits() throws {
-        var edit = try Self.edit([], from: Self.blue)
-        #expect(BudgetColorEdit.Channel.allCases.map { edit[$0] } == ["44", "142", "254"])
-        #expect(edit.level(of: .green) == 142)
-        edit.setLevel(9, of: .green)
-        #expect(try edit.color() == BudgetColor(red: 44, green: 9, blue: 254))
-        edit.choose(nil)
-        #expect(try edit.color() == nil)
+        var input = ColorInput(Self.blue)
+        #expect(ColorInput.Channel.allCases.map { input[$0] } == ["44", "142", "254"])
+        #expect(input.level(of: .green) == 142)
+        input.setLevel(9, of: .green)
+        #expect(try input.color() == BudgetColor(red: 44, green: 9, blue: 254))
+        input.choose(nil)
+        #expect(try input.color() == nil)
         // 色の無いところから 1 つだけ動かしても、そのまま決められる
-        edit.setLevel(200, of: .red)
-        #expect(try edit.color() == BudgetColor(red: 200, green: 0, blue: 0))
+        input.setLevel(200, of: .red)
+        #expect(try input.color() == BudgetColor(red: 200, green: 0, blue: 0))
     }
 }

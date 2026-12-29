@@ -244,6 +244,7 @@ final class LedgerStore {
                 let ledger = withKnownFormat(found.ledger)
                 hasUnread =
                     hasUnread || !ledger.unread.isEmpty || ledger.budgetMemos.values.contains(.unread)
+                    || ledger.rootMemo == .unread
                 // 前に見えていた場所が一瞬「未取得」に戻らないよう、取得を待てるときは待つ
                 let known = Set(self.ledger?.unread ?? [])
                 if self.ledger == nil || isFetching || !unshownChanges.isEmpty
@@ -712,17 +713,9 @@ extension LedgerStore {
     func save(_ edit: BudgetColorEdit) async throws(ChangeRefusal) {
         let ledger = try readLedger()
         let color: BudgetColor?
-        do { color = try edit.color() } catch { throw ChangeRefusal(message: error.message) }
+        do { color = try edit.input.color() } catch { throw ChangeRefusal(message: error.message) }
         // シートを開いた後にほかで書き足されたものを失わないよう、今のメモの色だけを変える
-        let old: String?
-        switch ledger.budgetMemos[edit.budget] {
-        case nil: old = nil
-        case .text(let text): old = text
-        case .unread:
-            throw ChangeRefusal(message: "「\(Memo.fileName)」をまだ読めていないので、色を変えられません")
-        case .unsupported:
-            throw ChangeRefusal(message: "「\(Memo.fileName)」が UTF-8 のテキストではないので、色を変えられません")
-        }
+        let old = try Self.textToRecolor(ledger.budgetMemos[edit.budget])
         guard let new = BudgetColor.newMemo(color, in: old) else { return }
         guard let folder = urls[edit.budget] else { throw refusal(.sourceMissing, .editBudget) }
         _ = try await runOrRefuse(
@@ -730,6 +723,30 @@ extension LedgerStore {
                 .init(
                     budget: edit.budget, result: edit.budget,
                     steps: [.writeMemo(in: folder, from: old, to: new)], renames: [])))
+    }
+
+    /// 変えた種別の色を、ルートのメモに書く。変えていなければ、何もしない
+    func save(_ edit: KindColorEdit) async throws(ChangeRefusal) {
+        let ledger = try readLedger()
+        let changes: [KindColorEdit.Change]
+        do { changes = try edit.changes() } catch { throw ChangeRefusal(message: error.message) }
+        guard !changes.isEmpty else { return }
+        let old = try Self.textToRecolor(ledger.rootMemo)
+        guard let new = KindColors.newMemo(changes, in: old) else { return }
+        guard let root = place(FolderPath()) else { throw refusal(.sourceMissing, .colorKinds) }
+        _ = try await runOrRefuse(.colorKinds(.init(folder: root, old: old, new: new)))
+    }
+
+    /// 色を書き足せる、今のメモ。ファイルが無ければ `nil`
+    private static func textToRecolor(_ memo: BudgetMemo?) throws(ChangeRefusal) -> String? {
+        switch memo {
+        case nil: return nil
+        case .text(let text): return text
+        case .unread:
+            throw ChangeRefusal(message: "「\(Memo.fileName)」をまだ読めていないので、色を変えられません")
+        case .unsupported:
+            throw ChangeRefusal(message: "「\(Memo.fileName)」が UTF-8 のテキストではないので、色を変えられません")
+        }
     }
 
     /// まとまりの名前を変える。変えるところが無ければ、何もしない

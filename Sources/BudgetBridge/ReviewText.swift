@@ -330,6 +330,7 @@ extension FolderChange.Operation {
         case .discardDocument, .separate: "取り消しませんでした"
         case .merge: "まとめませんでした"
         case .editBudget: "予算を変えませんでした"
+        case .colorKinds: "種別の色を変えませんでした"
         case .renamePeriod: "まとまりの名前を変えませんでした"
         case .deleteBudget: "予算を削除しませんでした"
         }
@@ -347,7 +348,7 @@ extension FolderChange.Operation {
         case .rename, .create, .uncreate: .caseFolder
         case .exclude, .include: .exclusionMark
         case .createBudget, .discardBudget: .newBudget
-        case .editBudget, .renamePeriod: .budgetFolders
+        case .editBudget, .colorKinds, .renamePeriod: .budgetFolders
         case .deleteBudget: .deletedBudget
         case .addDocument: .newDocument
         case .discardDocument: .addedDocument
@@ -428,6 +429,8 @@ extension FolderWriteError {
                 : "「\(Self.shown(name))」と同じ中身の書類が「\(Self.shown(existing))」としてすでに入っているので、足しませんでした"
         case .memoChanged where target == .mergedCases:
             "「\(Memo.fileName)」がほかで書き換えられたので、\(kept)"
+        case .memoChanged where operation == .colorKinds:
+            "管理するフォルダの「\(Memo.fileName)」がほかで書き換えられたので、\(kept)。閉じて、開き直してください"
         case .memoChanged: "予算の「\(Memo.fileName)」がほかで書き換えられたので、\(kept)。閉じて、開き直してください"
         case .leftHalfway where target == .mergedCases:
             "途中でできなくなり、元に戻せませんでした。2 つの案件の中を確かめてください"

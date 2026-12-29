@@ -248,6 +248,7 @@ struct BudgetBar: View {
         }
     }
 
+    @Environment(\.kindColors) private var kindColors
     let balance: Balance
     /// あれば、引いた額をこの割合で塗り分ける
     var kinds: KindSpending?
@@ -262,7 +263,8 @@ struct BudgetBar: View {
                 if let kinds, kinds.isDivisible {
                     ForEach(kinds.rows, id: \.group) { row in
                         segment(
-                            lengths.used * (kinds.share(of: row) ?? 0), ChartStyle.kind(row.group, in: kinds),
+                            lengths.used * (kinds.share(of: row) ?? 0),
+                            ChartStyle.kind(row.group, in: kinds, colors: kindColors),
                             in: space.size.width
                         )
                         .help(kinds.text(of: row))

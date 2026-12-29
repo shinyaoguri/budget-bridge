@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-29、[#236](https://github.com/shinyaoguri/budget-bridge/issues/236))
+採用 (2026-12-29、[#236](https://github.com/shinyaoguri/budget-bridge/issues/236))。種別の色を人が選べるようにすることは、[0241](0241-colors-of-expense-kinds.md) で加えた
 
 ## 文脈
 
