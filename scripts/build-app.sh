@@ -25,6 +25,8 @@ sparkle="$app/Contents/Frameworks/Sparkle.framework"
 ditto .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework "$sparkle"
 # サンドボックスのアプリだけが使う部品
 rm -rf "$sparkle/XPCServices" "$sparkle/Versions/B/XPCServices"
+# 同梱したものの著作権の表示。「オープンソースライセンス」の画面で見せる
+install -m 644 .build/checkouts/Sparkle/LICENSE "$app/Contents/Resources/Sparkle-LICENSE.txt"
 # 使うのは Assets.car と AppIcon.icns だけ。Info.plist に足す値は Resources/Info.plist に書いてある。
 # パスは絶対で渡す。実際に働く常駐のプロセスが、相対パスを前に呼ばれた場所から探すことがある
 xcrun actool "$PWD/Resources/AppIcon.icon" --compile "$PWD/$app/Contents/Resources" --app-icon AppIcon \
