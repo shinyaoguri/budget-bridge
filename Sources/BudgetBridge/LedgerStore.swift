@@ -73,6 +73,7 @@ final class LedgerStore {
     @ObservationIgnored private var changedWhileReading = false
     /// 取得を待っている間に、手元の分を読み直した回数
     @ObservationIgnored private var localReads = 0
+    @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let queue: FolderChangeQueue
     @ObservationIgnored private let undoHistory = UndoHistory()
     /// 変更した後、まだ画面に出していないもの
@@ -115,6 +116,7 @@ final class LedgerStore {
     ) {
         self.root = root
         preferences = RootPreferences(root: root, defaults: defaults)
+        self.defaults = defaults
         self.queue = queue
         self.scan = scan
         self.moveFolder = moveFolder
@@ -133,6 +135,9 @@ final class LedgerStore {
         undoHistory.removeAll()
         undoHistory.manager = nil
     }
+
+    /// 案件に入れた書類の元を残すか。読み始めるときの設定に従い、途中では変えない
+    var keepsOriginals: Bool { defaults.bool(forKey: AppSetting.keepsOriginals) }
 
     /// フォルダの変更が、まだ終わっていないか
     var isChangingFolders: Bool { queue.pending > 0 }

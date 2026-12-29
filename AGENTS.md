@@ -62,6 +62,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 左の一覧の予算の操作は `BudgetCommand` に足す。「…」と右クリックは、同じ `BudgetMenu` を出す
 - 段階のフォルダ名は `Stage.folderNames` と `Stage.folderName` だけで作る。`Stage.name` にはかっこと枝の英字が含まれないので、名前から組み立てると印が落ちる
 - 落とした案件と書類は、`dropTarget` の 1 か所で受ける。落とす先を重ねると、内側だけが受け、外側には何も届かない。カードのように重ねるときは、内側も案件と書類の両方を受け、自分で扱わないものを外側の処理へ渡す。Finder は PDF と画像をファイルの場所 (`fileURL`) では渡さないので、`loadInPlaceFileRepresentation` で元の場所を得る
+- 書類の元を残すかは、書類を読み始めるときの設定 (`LedgerStore.keepsOriginals`) で決め、`SourceDocument.isMovable` に持たせる。後の処理で設定を読み直さない。途中で変えられると、画面で伝えたことと違う動きになる ([ADR 0240](docs/decisions/0240-keep-or-move-originals.md))
 - `メモ.txt` などの保存に `Data` の `.atomic` を使わない。Google Drive で別のファイルとして扱われるおそれがある ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
 - 書類は、案件に写しを置き終えてから元をゴミ箱へ移す。逆にしない。リンクの先や、ほかのアプリが管理しているファイルは片付けない ([ADR 0089](docs/decisions/0089-move-documents-into-cases.md))
 - 名前の読み方を変えて、前の版のアプリが残額を違って出すか、書き込んで壊すようになるときは、`LedgerFormat.current` を上げる。メモの項目を足すだけなら上げない。上げても、前の番号のフォルダはその番号の規則のまま読み書きできるようにし、黙って移行しない ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md) の「互換性」)

@@ -19,7 +19,7 @@ extension LedgerStore {
         }
     }
 
-    /// 書類を案件へ移して詳細を開き、読めた値を編集の欄に出す
+    /// 書類を案件へ入れて詳細を開き、読めた値を編集の欄に出す。元を残すかは設定に従う
     ///
     /// ほかの案件に入力の途中なら、その詳細は開いたままにして、書類だけを足す。
     func addDocuments(_ sources: [URL], to item: FolderPath) async {
@@ -88,7 +88,10 @@ extension LedgerStore {
         _ sources: [URL]
     ) async -> (found: [(document: SourceDocument, data: Data)], failures: [ChangeFailure]) {
         let sources = sources.uniqueFiles
-        let tasks = sources.map { url in Task { await onOwnThread { try ReceivedFiles.read(url) } } }
+        let keepsOriginal = keepsOriginals
+        let tasks = sources.map { url in
+            Task { await onOwnThread { try ReceivedFiles.read(url, keepsOriginal: keepsOriginal) } }
+        }
         var found: [(document: SourceDocument, data: Data)] = []
         var failures: [ChangeFailure] = []
         for (url, task) in zip(sources, tasks) {

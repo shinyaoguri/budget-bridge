@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-24、[#89](https://github.com/shinyaoguri/budget-bridge/issues/89))。[0036](0036-import-by-copy-after-review.md) のうち、元の書類を動かさない決定を置き換える
+採用 (2026-12-24、[#89](https://github.com/shinyaoguri/budget-bridge/issues/89))。[0036](0036-import-by-copy-after-review.md) のうち、元の書類を動かさない決定を置き換える。元を残すことも選べるようにした ([0240](0240-keep-or-move-originals.md))
 
 ## 文脈
 

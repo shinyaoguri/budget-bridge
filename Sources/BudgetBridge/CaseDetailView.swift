@@ -103,13 +103,15 @@ struct CaseDetailView: View {
 /// 落としたものは、これを囲む「中の書類」全体が受ける。ここにも落とす先を重ねると、外側に届かなくなる。
 private struct AddDocumentsButton: View {
     let choose: () -> Void
+    @AppStorage(AppSetting.keepsOriginals) private var keepsOriginals = false
     @State private var isHovering = false
 
     var body: some View {
         Button(action: choose) {
             VStack(spacing: 4) {
                 Label("書類を追加…", systemImage: "plus").foregroundStyle(.tint)
-                Text("クリックして選ぶか、ここにドロップすると、この案件へ移します").font(.caption).foregroundStyle(.secondary)
+                Text("クリックして選ぶか、ここにドロップすると、この案件\(keepsOriginals ? "に写しを入れます" : "へ移します")")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
@@ -122,6 +124,9 @@ private struct AddDocumentsButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
-        .help("選んだ書類を、この案件へ移します。元の場所からは無くなり、⌘Z で戻せます")
+        .help(
+            keepsOriginals
+                ? "選んだ書類の写しを、この案件に入れます。元の書類は変わりません"
+                : "選んだ書類を、この案件へ移します。元の場所からは無くなり、⌘Z で戻せます")
     }
 }
