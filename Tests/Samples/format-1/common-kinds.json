@@ -22,10 +22,6 @@
           "notDeducted": 0,
           "remaining": 99900
         },
-        "kinds": [
-          "旅費",
-          "会議費"
-        ],
         "stages": [
           {
             "name": "発注済",
@@ -94,6 +90,10 @@
     "excluded": [],
     "kindColors": {
       "会議費": "#2C8EFE"
-    }
+    },
+    "commonKinds": [
+      "旅費",
+      "会議費"
+    ]
   }
 }
