@@ -1,8 +1,8 @@
-import BudgetBridgeCore
 import SwiftUI
 import Testing
 
 @testable import BudgetBridge
+@testable import BudgetBridgeCore
 
 /// 金額を隠すかどうかと、隠したときに画面へ出す文
 @MainActor @Suite struct AmountPrivacyTests {
@@ -77,7 +77,7 @@ import Testing
         texts += ledger.periodGroups.compactMap { $0.totalText(.hidden) }
         texts += spending.rows.map { spending.text(of: $0, .hidden) }
         texts += Board(budget: budget).columns.map { $0.subtotal.spoken(.hidden) }
-        texts += CaseSearch(ledger).results(for: try #require(CaseQuery("科研費"))).map {
+        texts += CaseSearchIndex(ledger).results(for: try #require(CaseQuery("科研費"))).map {
             $0.amountText(.hidden)
         }
         texts += Notices(ledger: ledger, scope: FolderPath()).uncounted.flatMap {
