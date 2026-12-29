@@ -102,6 +102,9 @@ public struct CaseDraft: Hashable, Sendable {
     /// 金額に `約` が付いているか
     public var isApproximate: Bool { (try? readAmount())?.isApproximate == true }
 
+    /// 欄にある日付。空か、日付として読めなければ `nil`
+    public var day: CalendarDate? { try? readDate() }
+
     private func readDate() throws(CaseDraftProblem) -> CalendarDate? {
         guard !Self.isBlank(date) else { return nil }
         // 日付の欄なので、ほかの意味に取り違えるおそれは無い
