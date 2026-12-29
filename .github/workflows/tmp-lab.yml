@@ -12,4 +12,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
           defaults write com.apple.dock autohide -bool true; killall Dock
-          swiftc -swift-version 5 -o lab.bin lab/lab.swift && ./lab.bin
+          ./scripts/build-app.sh > /tmp/build.log 2>&1 || { grep -A6 "error:" /tmp/build.log; tail -5 /tmp/build.log; exit 1; }
+          python3 lab/try.py

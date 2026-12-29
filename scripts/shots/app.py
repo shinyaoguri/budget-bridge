@@ -137,6 +137,12 @@ def new_case(screen):
     screen.menu("ファイル", "新しい案件…")
 
 
+def calendar(screen):
+    new_case(screen)
+    # 日付の欄の、打つ前の例
+    screen.click("2026-12-22")
+
+
 def kinds(screen):
     board(screen)
     screen.menu("ファイル", "支出の種別を変える…")
@@ -153,6 +159,7 @@ SCREENS = [
     ("app-board", "予算のカンバン", board),
     ("app-detail", "案件の詳細", detail),
     ("app-new-case", "新しい案件", new_case),
+    ("app-calendar", "日付のカレンダー", calendar),
     ("app-new-budget", "新しい予算", lambda screen: screen.menu("ファイル", "新しい予算…")),
     ("app-kinds", "支出の種別", kinds),
     ("app-settings", "設定", settings),
