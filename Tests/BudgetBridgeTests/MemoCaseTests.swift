@@ -220,6 +220,8 @@ import Testing
         var asked: [String] = []
         let delegate = AppDelegate()
         delegate.store = { store }
+        // 金額を隠している間は、名前に入った金額も出さない
+        delegate.amounts = { discards ? .shown : .hidden }
         delegate.confirm = {
             asked.append($0)
             return discards
@@ -233,7 +235,7 @@ import Testing
         #expect(
             delegate.applicationShouldTerminate(NSApplication.shared)
                 == (discards ? .terminateNow : .terminateCancel))
-        #expect(asked == ["電球_500円"])
+        #expect(asked == [discards ? "電球_500円" : "電球_****円"])
         #expect(draft(store) == "種別: 消耗品\n\n自分の文")
 
         // ウィンドウを閉じるときに捨てた後は、続く終了で聞かない
