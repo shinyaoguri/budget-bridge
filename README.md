@@ -47,6 +47,10 @@ macOS 26 以上の Apple Silicon の Mac で動きます。
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 組み立て方と、変更の出し方 |
 | [docs/decisions/](docs/decisions/) | 設計判断の記録 (ADR) |
 
+## 応援
+
+無料で、すべての機能を使えます。開発を応援したい方は、[GitHub Sponsors](https://github.com/sponsors/shinyaoguri) から支援できます。支援は任意で、使える機能は変わりません。[感想や要望](https://github.com/shinyaoguri/budget-bridge/issues)も助けになります。
+
 ## ライセンス
 
 [MIT](LICENSE)
