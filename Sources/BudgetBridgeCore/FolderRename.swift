@@ -53,7 +53,7 @@ extension Ledger {
         let root = node(rootName, at: 0, holding: budgets.flatMap { $0.stages.map(\.path.components) })
         let reading = read(root: root)
         let found = Dictionary(reading.budgets.map { ($0.path, $0) }) { first, _ in first }
-        return reading.reviews.isEmpty && reading.budgets.count == budgets.count
+        return reading.misreadings.isEmpty && reading.budgets.count == budgets.count
             && budgets.allSatisfy { budget in
                 guard let found = found[budget.path] else { return false }
                 return found.name == budget.name && found.amount == budget.amount

@@ -57,7 +57,7 @@ public struct BudgetEdit: Identifiable, Sendable {
         let holdsCase = ledger.budgets.contains { budget in
             path.isInside(budget.path) && budget.cases.contains { $0.path.isInside(path) }
         }
-        return !holdsCase && !ledger.reviews.contains { $0.path.isInside(path) }
+        return !holdsCase && !ledger.misreadings.contains { $0.path.isInside(path) }
             && !(ledger.excluded + ledger.unread).contains { $0.isInside(path) }
     }
 

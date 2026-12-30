@@ -65,7 +65,7 @@ public struct NewBudget: Identifiable, Sendable {
         var node = FolderNode.folder(folderName, plan.stages)
         if !period.isEmpty { node = .folder(period, [node]) }
         let reading = Ledger.read(root: .folder(rootName, [node]))
-        guard reading.reviews.isEmpty, reading.budgets.count == 1, let budget = reading.budgets.first,
+        guard reading.misreadings.isEmpty, reading.budgets.count == 1, let budget = reading.budgets.first,
             budget.name == name.precomposedStringWithCanonicalMapping,
             budget.amount == amount, budget.stages.count == stages.count
         else { throw .misread }

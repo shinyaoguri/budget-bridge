@@ -75,8 +75,10 @@ extension Review.Reason {
     /// 数えられていない案件があるか、引く段階を決めきれないかもしれない
     var affectsBalance: Bool {
         switch self {
-        case .caseOutsideStage, .stageWithoutNumber, .singleStage, .looseDocument, .unclosedStageMark: true
-        case .name, .duplicateName: false
+        case .caseOutsideStage, .stageWithoutNumber, .singleStage, .looseDocument, .unclosedStageMark,
+            .caseInsideCase, .caseReadAsStage:
+            true
+        case .name, .duplicateName, .similarStage: false
         }
     }
 }

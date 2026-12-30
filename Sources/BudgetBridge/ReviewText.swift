@@ -13,6 +13,11 @@ extension Review.Reason {
         case .looseDocument: "書類が、案件のフォルダに入っていません"
         case .unclosedStageMark:
             "かっこの片方が欠けています。残額に入れないなら名前の全体を囲み、入れるなら外してください。今は残額から引いています"
+        case .caseInsideCase: "案件の中に、別の案件らしいフォルダがあります。中の案件は、一覧にも残額にも入っていません"
+        case .caseReadAsStage(let name):
+            "案件だった「\(name)」が、段階として読まれています。案件に戻すなら、フォルダの名前を元に戻して、段階の中へ移してください"
+        case .similarStage(let name):
+            "隣の段階「\(name)」と、よく似た名前です。書き間違いなら、中の案件を移して 1 つにしてください"
         }
     }
 }
@@ -52,8 +57,8 @@ extension Review.Reason {
     /// 管理の対象にしないことで片付くか。書類や予算そのものについての知らせでは出さない
     var allowsExclusion: Bool {
         switch self {
-        case .name, .caseOutsideStage, .stageWithoutNumber, .singleStage: true
-        case .duplicateName, .looseDocument, .unclosedStageMark: false
+        case .name, .caseOutsideStage, .stageWithoutNumber, .singleStage, .caseInsideCase: true
+        case .duplicateName, .looseDocument, .unclosedStageMark, .caseReadAsStage, .similarStage: false
         }
     }
 }

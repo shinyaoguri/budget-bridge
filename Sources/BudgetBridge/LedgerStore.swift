@@ -70,6 +70,7 @@ final class LedgerStore {
     }
 
     @ObservationIgnored private var identifiers: [FolderPath: UInt64] = [:]
+    @ObservationIgnored private var formerCases = FormerCases()
     @ObservationIgnored private var isReadingLocal = false
     /// 手元の分を読んでいる間に、フォルダが変わったと知らされたか
     @ObservationIgnored private var changedWhileReading = false
@@ -308,6 +309,7 @@ final class LedgerStore {
         let renames = unshownChanges.flatMap(\.renames)
         var ledger = ledger
         ledger.keepMemos(from: self.ledger, renames: renames)
+        formerCases.review(&ledger, identifiers: scan.identifiers)
         // 作ったものが隠れたままだと、作れなかったように見える
         if let created = ledger.cards.first(where: { $0.id == createdCase }) {
             endSearch()
