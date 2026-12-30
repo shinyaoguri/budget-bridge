@@ -17,6 +17,7 @@ struct UsageRing: View {
         }
     }
 
+    @Environment(\.amounts) private var amounts
     /// 金額が無ければ `nil`
     let balance: Balance?
     /// 色の見え方を試すときの割合。残額の代わりに使う
@@ -40,7 +41,7 @@ struct UsageRing: View {
         }
         .padding(Self.lineWidth / 2)
         .frame(width: 28, height: 28)
-        .help(balance?.breakdown ?? "")
+        .help(balance?.breakdown(amounts) ?? "")
         // 割合は隣に文字で出している
         .accessibilityHidden(true)
     }

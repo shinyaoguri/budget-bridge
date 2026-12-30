@@ -84,12 +84,14 @@ import Testing
                 Budget.Deduction(yen: 1_000, labels: []),
             ], by: .standard)
         #expect(
-            spending.rows.map(spending.text) == ["設備 1円 (1% 未満)", "旅費 2,000円 (67%)", "種別なし 1,000円 (33%)"])
+            spending.rows.map { spending.text(of: $0, .shown) } == [
+                "設備 1円 (1% 未満)", "旅費 2,000円 (67%)", "種別なし 1,000円 (33%)",
+            ])
         let refunded = KindSpending(
             of: [Budget.Deduction(yen: -5, labels: ["設備"]), Budget.Deduction(yen: 9, labels: ["旅費"])],
             by: .standard)
         #expect(!refunded.isDivisible)
-        #expect(refunded.rows.map(refunded.text) == ["設備 -5円", "旅費 9円"])
+        #expect(refunded.rows.map { refunded.text(of: $0, .shown) } == ["設備 -5円", "旅費 9円"])
     }
 
     @Test("予算の画面の上は、狭くてもその幅に収まる。はみ出すと、左の一覧が画面の外へ押し出される", arguments: [1000, 600, 280, 200])
@@ -113,8 +115,8 @@ import Testing
 
     @Test("予算の行には、金額と引いた割合を書く。0 円の予算では、割合を書かない")
     func usageText() {
-        #expect(Self.balance(1_200_000, 513_500).usageText == "1,200,000円 の 42% を引いた")
-        #expect(Self.balance(0, 100).usageText == "0円")
+        #expect(Self.balance(1_200_000, 513_500).usageText(.shown) == "1,200,000円 の 42% を引いた")
+        #expect(Self.balance(0, 100).usageText(.shown) == "0円")
     }
 
     @Test("まとまりの見出しには合計だと書き、金額のある予算が無ければ何も書かない")
@@ -130,7 +132,7 @@ import Testing
                     ])
         ).periodGroups
         #expect(groups.map(\.displayName) == ["2025年度", "2026年度"])
-        #expect(groups.map(\.totalText) == [nil, "合計の残り 500円"])
+        #expect(groups.map { $0.totalText(.shown) } == [nil, "合計の残り 500円"])
     }
 
     @Test("検討中の額に足していない案件があれば、件数を断る")

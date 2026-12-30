@@ -82,7 +82,8 @@ import Testing
         #expect(balance.isIncomplete == (balance.incompleteNote != nil))
         #expect(group.needsAttention == balance.isIncomplete)
         return [
-            balance.incompleteNote, group.totalNotes.first, balance.breakdown.contains("不完全") ? "説明" : nil,
+            balance.incompleteNote, group.totalNotes.first,
+            balance.breakdown(.shown).contains("不完全") ? "説明" : nil,
         ]
     }
 

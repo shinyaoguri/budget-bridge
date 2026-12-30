@@ -132,6 +132,27 @@ def detail(screen):
     screen.click("見本のノート")
 
 
+def hidden(screen):
+    """金額を隠す。ここで撮った画面に、見本の金額が 1 つも写っていないこと。"""
+    screen.menu("表示", "金額を隠す")
+
+
+def hidden_detail(screen):
+    detail(screen)
+    hidden(screen)
+
+
+def hidden_edit(screen):
+    hidden_detail(screen)
+    screen.click("金額", 180)
+
+
+def hidden_budget(screen):
+    board(screen)
+    hidden(screen)
+    screen.menu("ファイル", "予算の名前・金額・段階を変える…")
+
+
 def edited_items(screen):
     """項目の名前を打ち直してから、別の項目を消す。"""
     detail(screen)
@@ -169,6 +190,10 @@ SCREENS = [
     ("app-summary", "すべての予算", lambda screen: None),
     ("app-board", "予算のカンバン", board),
     ("app-detail", "案件の詳細", detail),
+    ("app-hidden-summary", "金額を隠した、すべての予算", hidden),
+    ("app-hidden-detail", "金額を隠した、案件の詳細", hidden_detail),
+    ("app-hidden-edit", "金額を隠したまま、金額の欄を押した", hidden_edit),
+    ("app-hidden-budget", "金額を隠した、予算の編集", hidden_budget),
     ("app-edited-items", "案件のメモの項目を直して消した後", edited_items),
     ("app-new-case", "新しい案件", new_case),
     ("app-calendar", "日付のカレンダー", calendar),

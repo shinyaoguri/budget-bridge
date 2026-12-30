@@ -151,6 +151,7 @@ struct BudgetHeader: View {
 }
 
 private struct FigureView: View {
+    @Environment(\.amounts) private var amounts
     let figure: BudgetHeader.Figure
     /// 引いた額が 1 つの色で塗られていないので、色の印を付けない
     let hidesUsedMark: Bool
@@ -161,7 +162,7 @@ private struct FigureView: View {
                 Circle().fill(style).frame(width: 8, height: 8)
             }
             Text(figure.name).foregroundStyle(.secondary)
-            Text(figure.yen.yenText).monospacedDigit()
+            Text(amounts.text(figure.yen)).monospacedDigit()
         }
         .font(.callout).lineLimit(1)
         .accessibilityElement(children: .combine)
@@ -170,6 +171,7 @@ private struct FigureView: View {
 
 /// 引いた額を、種別ごとに並べる。幅に合わせて折り返す
 private struct KindSpendingView: View {
+    @Environment(\.amounts) private var amounts
     @Environment(\.kindColors) private var colors
     let spending: KindSpending
 
@@ -188,7 +190,7 @@ private struct KindSpendingView: View {
                                 .frame(width: 8, height: 8)
                         }
                         Text(row.group.name).foregroundStyle(.secondary)
-                        Text(row.yen.yenText).monospacedDigit()
+                        Text(amounts.text(row.yen)).monospacedDigit()
                         if let share = spending.shareText(of: row) {
                             Text(share).foregroundStyle(.secondary).monospacedDigit()
                         }

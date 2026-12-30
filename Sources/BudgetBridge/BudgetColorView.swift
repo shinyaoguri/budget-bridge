@@ -47,6 +47,7 @@ extension ColorInput.Problem: InputProblem {
 struct BudgetColorView: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.amounts) private var amounts
     @State var edit: BudgetColorEdit
     @State private var submission = SheetSubmission()
 
@@ -58,7 +59,7 @@ struct BudgetColorView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    Text("「\(edit.budgetName)」の色").font(.headline).lineLimit(2)
+                    Text("「\(amounts.hiding(in: edit.budgetName))」の色").font(.headline).lineLimit(2)
                     Spacer()
                     Button("色を付けない") { edit.input.choose(nil) }
                 }
