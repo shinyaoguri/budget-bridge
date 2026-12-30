@@ -7,6 +7,7 @@ struct BudgetBridgeApp: App {
     @State private var opened: OpenedRoot
     @State private var updater: Updater
     @State private var sheets: SheetPresenter
+    @State private var privacy: AmountPrivacy
     @State private var searchRequests = 0
 
     init() {
@@ -15,7 +16,10 @@ struct BudgetBridgeApp: App {
         _sheets = State(initialValue: SheetPresenter { opened.store })
         let updater = Updater()
         _updater = State(initialValue: updater)
+        let privacy = AmountPrivacy()
+        _privacy = State(initialValue: privacy)
         delegate.store = { opened.store }
+        delegate.amounts = { privacy.amounts }
         updater.start()
     }
 
@@ -26,6 +30,7 @@ struct BudgetBridgeApp: App {
                 .environment(opened.store)
                 .environment(sheets)
                 .environment(updater.update)
+                .environment(privacy)
                 .frame(minWidth: 900, minHeight: 500)
         }
         .defaultSize(width: 1280, height: 760)
@@ -64,6 +69,8 @@ struct BudgetBridgeApp: App {
                 Button("読み直す") { Task { await opened.store.refresh() } }
                     .keyboardShortcut("r")
                     .disabled(opened.store.root == nil)
+                Button(privacy.toggleTitle) { privacy.toggle() }
+                    .keyboardShortcut("h", modifiers: [.command, .shift])
             }
             CommandGroup(after: .help) {
                 Button("不具合を報告…") { sheets.reportProblem() }
@@ -72,7 +79,7 @@ struct BudgetBridgeApp: App {
         }
 
         Settings {
-            SettingsView().environment(opened.store)
+            SettingsView().environment(opened.store).environment(\.amounts, privacy.amounts)
         }
 
         Window("BudgetBridge について", id: AboutView.windowID) { AboutView(info: .current) }

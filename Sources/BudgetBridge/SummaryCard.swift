@@ -75,19 +75,21 @@ struct SummaryCard<Content: View>: View {
 
 /// 大きな数字に、小さな灰色の単位を添えた金額
 struct YenFigure: View {
+    @Environment(\.amounts) private var amounts
     let yen: Int
     var size: Font.TextStyle = .title3
     var isApproximate = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
-            Text((isApproximate ? "約" : "") + yen.formatted(.number.grouping(.automatic)))
+            Text((isApproximate && amounts == .shown ? "約" : "") + amounts.number(yen))
                 .font(.system(size, design: .rounded).weight(.semibold)).monospacedDigit()
                 .foregroundStyle(yen < 0 ? .red : .primary)
             Text("円").font(.caption.weight(.medium)).foregroundStyle(.secondary)
         }
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((isApproximate ? "約" : "") + yen.yenText)
+        .accessibilityLabel(
+            amounts == .hidden ? "隠している金額" : amounts.text(yen, isApproximate: isApproximate))
     }
 }

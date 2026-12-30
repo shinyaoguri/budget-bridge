@@ -6,6 +6,7 @@ import SwiftUI
 struct NewCaseView: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.amounts) private var amounts
     @State var new: NewCase
     var documents: DocumentImport?
     /// 作った先の予算を受け取る
@@ -89,7 +90,7 @@ struct NewCaseView: View {
                     Picker("予算", selection: budget) {
                         if new.budget == nil { Text("選んでください").tag(FolderPath?.none) }
                         ForEach(ledger.budgets, id: \.path) { budget in
-                            Text(budget.title).tag(Optional(budget.path))
+                            Text(amounts.hiding(in: budget.title)).tag(Optional(budget.path))
                         }
                     }
                     Picker("段階", selection: stage) {
@@ -113,9 +114,11 @@ struct NewCaseView: View {
                 cancelHelp: documents?.position == nil ? "" : "ここまでに作った案件は残る",
                 confirmLabel: "作る", canConfirm: canCreate, confirm: create
             ) {
-                InputOutcome(outcome: destination) { Text($0.name ?? "").textSelection(.enabled) }
+                InputOutcome(outcome: destination) {
+                    Text(amounts.hiding(in: $0.name ?? "")).textSelection(.enabled)
+                }
                 if let title = new.suggestedTitle(in: ledger) {
-                    Button("件名を「\(title)」にする") { new.draft.title = title }
+                    Button("件名を「\(amounts.hiding(in: title))」にする") { new.draft.title = title }
                 }
             } notes: {
                 templateNote

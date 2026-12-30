@@ -148,15 +148,15 @@ import Testing
     @Test("重ねたとき、失う金額があるときだけ、金額が違うと知らせる")
     func overlapText() throws {
         let other = try overlap("2026-12-20_領収書_300円_#展示", "電球_500円")
-        #expect(other.title == "金額が違います。「領収書」を「電球」にまとめますか？")
-        #expect(other.message.contains("まとめる案件: 300円\nまとめる先: 500円"))
-        #expect(other.message.contains("日付 2026-12-20、ラベル #展示は引き継ぎません"))
+        #expect(other.title(.shown) == "金額が違います。「領収書」を「電球」にまとめますか？")
+        #expect(other.message(.shown).contains("まとめる案件: 300円\nまとめる先: 500円"))
+        #expect(other.message(.shown).contains("日付 2026-12-20、ラベル #展示は引き継ぎません"))
         #expect(other.otherStage?.name == "発注済")
 
         for (source, target) in [("領収書_500円", "電球_500円"), ("領収書", "電球_500円")] {
             let same = try overlap(source, target)
-            #expect(same.title == "「領収書」を「電球」にまとめますか？")
-            #expect(!same.message.contains("引き継ぎません"))
+            #expect(same.title(.shown) == "「領収書」を「電球」にまとめますか？")
+            #expect(!same.message(.shown).contains("引き継ぎません"))
         }
         #expect(try overlap("領収書_300円", "電球").hasOtherAmount)
     }

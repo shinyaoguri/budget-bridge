@@ -5,6 +5,7 @@ import SwiftUI
 /// 確かめてほしいことの件数。押すと一覧が開く
 struct NoticeBar: View {
     @Environment(LedgerStore.self) private var store
+    @Environment(\.amounts) private var amounts
     let ledger: Ledger
     /// この中にあるものだけを出す
     let scope: FolderPath
@@ -16,20 +17,21 @@ struct NoticeBar: View {
                 if let gathering = store.gathering, gathering.isSlow {
                     HStack {
                         ProgressView().controlSize(.small)
-                        Text("印刷する PDF を「\(gathering.name)」から集めています…")
+                        Text("印刷する PDF を「\(amounts.hiding(in: gathering.name))」から集めています…")
                         Button("やめる") { store.stopGathering() }
                     }
                 }
                 if let problem = store.problem {
                     HStack {
-                        Label(problem, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                        Label(amounts.hiding(in: problem), systemImage: "xmark.octagon.fill").foregroundStyle(
+                            .red)
                         Button("閉じる", systemImage: "xmark") { store.problem = nil }
                             .labelStyle(.iconOnly).buttonStyle(.borderless)
                     }
                 }
                 if let notice = store.notice {
                     HStack {
-                        Label(notice, systemImage: "checkmark.circle")
+                        Label(amounts.hiding(in: notice), systemImage: "checkmark.circle")
                         Button("閉じる", systemImage: "xmark") { store.notice = nil }
                             .labelStyle(.iconOnly).buttonStyle(.borderless)
                     }
@@ -67,7 +69,7 @@ struct NoticeBar: View {
             NoticeButton("対象外", systemImage: "eye.slash", color: .secondary, rows: notices.excluded)
             if let failure = store.failure {
                 Label("読み直せません。前の結果を表示しています", systemImage: "wifi.exclamationmark")
-                    .foregroundStyle(.red).help(failure)
+                    .foregroundStyle(.red).help(amounts.hiding(in: failure))
             }
         }
     }
@@ -119,6 +121,7 @@ struct Notices {
 
 private struct NoticeButton: View {
     @Environment(LedgerStore.self) private var store
+    @Environment(\.amounts) private var amounts
     let title: String
     let systemImage: String
     let color: Color
@@ -149,12 +152,13 @@ private struct NoticeButton: View {
                 ForEach(rows) { row in
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(row.path.name ?? "選んだフォルダ")
+                            Text(amounts.hiding(in: row.path.name ?? "選んだフォルダ"))
                             if let message = row.message {
-                                Text(message).font(.callout).foregroundStyle(color)
+                                Text(amounts.hiding(in: message)).font(.callout).foregroundStyle(color)
                             }
                             if !row.path.parent.components.isEmpty {
-                                Text(row.path.parent.description).font(.caption).foregroundStyle(.secondary)
+                                Text(amounts.hiding(in: row.path.parent.description))
+                                    .font(.caption).foregroundStyle(.secondary)
                             }
                         }
                         Spacer(minLength: 16)

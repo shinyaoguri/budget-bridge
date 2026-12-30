@@ -148,7 +148,7 @@ enum OpenSheet: Identifiable {
     ///   - confirm: 残りだけを印刷してよいか
     ///   - show: 印刷画面を出し、閉じるまで待つ。出せなければ `false`
     func printPDFs(
-        of item: FolderPath, confirm: (GatheredPDFs) async -> Bool = PrintPanel.confirm,
+        of item: FolderPath, confirm: (GatheredPDFs) async -> Bool,
         show: (GatheredPDFs) async -> Bool = PrintPanel.show
     ) async {
         let store = store

@@ -1,10 +1,12 @@
 import AppKit
+import BudgetBridgeCore
 import BudgetBridgeFiles
 @preconcurrency import QuickLookUI
 import SwiftUI
 
 /// 開いている案件の中の書類。Finder のように、選んでスペースキーを押すと中身を見られる
 struct CaseFileList: View {
+    @Environment(\.amounts) private var amounts
     let files: [CaseFile]
     @State private var browser = FileBrowser()
     @State private var panel = PreviewPanel()
@@ -22,7 +24,7 @@ struct CaseFileList: View {
                     })
             }
             if let problem = browser.problem {
-                Text(problem).font(.caption).foregroundStyle(.red).padding(.horizontal, 6)
+                Text(amounts.hiding(in: problem)).font(.caption).foregroundStyle(.red).padding(.horizontal, 6)
             }
         }
         .background { PreviewKeys(panel: panel, preview: browser.preview, isFocused: $isFocused) }
@@ -39,6 +41,7 @@ struct CaseFileList: View {
 }
 
 private struct FileRow: View {
+    @Environment(\.amounts) private var amounts
     let file: CaseFile
     let isSelected: Bool
     /// 一覧がキー入力を受けているか
@@ -48,7 +51,7 @@ private struct FileRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Label(file.name, systemImage: file.isFolder ? "folder" : "doc")
+            Label(name, systemImage: file.isFolder ? "folder" : "doc")
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
@@ -59,7 +62,7 @@ private struct FileRow: View {
                 .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction(.default, preview)
                 .accessibilityAction(named: "開く", open)
-            Button("「\(file.name)」をクイックルックで見る", systemImage: "eye", action: preview)
+            Button("「\(name)」をクイックルックで見る", systemImage: "eye", action: preview)
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
                 .foregroundStyle(isEmphasized ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
@@ -77,6 +80,8 @@ private struct FileRow: View {
             }
         }
     }
+
+    private var name: String { amounts.hiding(in: file.name) }
 
     private var isEmphasized: Bool { isSelected && isFocused }
 

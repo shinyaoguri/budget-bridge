@@ -17,6 +17,7 @@ enum FolderEdit: Identifiable {
 /// すでにある予算の名前・金額・日付を変えるシート。保存するまで、フォルダは変えない。段階は `StageSettingsView` で変える
 struct EditBudgetView: View {
     @Environment(LedgerStore.self) private var store
+    @Environment(\.amounts) private var amounts
     @State var edit: BudgetEdit
 
     private var plan: Result<BudgetEdit.Plan, BudgetProblem> {
@@ -32,7 +33,10 @@ struct EditBudgetView: View {
             Section {
                 Group {
                     TextField("予算の名前", text: $edit.name, prompt: Text("例: 科研費A")).onSubmit(save)
-                    TextField("金額", text: $edit.amount, prompt: Text("無ければ、残額は計算しません")).onSubmit(save)
+                    ConcealedField("金額", shown: amounts.field(edit.amount), of: edit.amount) {
+                        TextField("金額", text: $edit.amount, prompt: Text("無ければ、残額は計算しません"))
+                            .onSubmit(save)
+                    }
                 }
                 .disabled(!edit.canRename)
             } header: {
@@ -109,6 +113,7 @@ struct RenamePeriodView: View {
 private struct FolderEditSheet<Fields: View>: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.amounts) private var amounts
     /// 変わるもの。1 行に 1 つ
     let changes: Result<[String], BudgetProblem>
     /// 入力した内容。変わったら、前にできなかった理由を消す
@@ -163,7 +168,7 @@ struct ChangeLines: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(lines, id: \.self) { Text($0) }
+                    ForEach(lines, id: \.self) { Text(amounts.hiding(in: $0)) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)

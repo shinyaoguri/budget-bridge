@@ -23,7 +23,7 @@ extension NameIssue {
         case .missingTitle: "件名がありません"
         case .impossibleDate(let text): "「\(text)」は暦に無い日付です"
         case .multipleAmounts(let amounts):
-            "円の金額が 2 つ以上あります (\(amounts.map(\.display).joined(separator: "、")))"
+            "円の金額が 2 つ以上あります (\(amounts.map { AmountDisplay.shown.text($0) }.joined(separator: "、")))"
         case .multipleForeignAmounts(let amounts):
             "外貨の金額が 2 つ以上あります (\(amounts.map(\.text).joined(separator: "、")))"
         case .unclearAmount(let text): "「\(text)」が金額か決められません。金額なら「円」を付けてください"
@@ -88,8 +88,8 @@ extension KindSpending {
         }
     }
 
-    func text(of row: Row) -> String {
-        "\(row.group.name) \(row.yen.yenText)" + (shareText(of: row).map { " (\($0))" } ?? "")
+    func text(of row: Row, _ amounts: AmountDisplay) -> String {
+        "\(row.group.name) \(amounts.text(row.yen))" + (shareText(of: row).map { " (\($0))" } ?? "")
     }
 }
 
@@ -98,21 +98,16 @@ extension DocumentFacts.DatedLabel {
     var display: String { [date.text, label].compactMap(\.self).joined(separator: " ") }
 }
 
-extension Amount {
-    /// 画面に出す形。カンマを付ける
-    var display: String {
-        (isApproximate ? "約" : "") + parts.map(\.yenText).joined(separator: " + ")
-    }
-}
-
 extension CaseTotal {
-    var display: String { (isApproximate ? "約" : "") + yen.yenText }
+    func text(_ amounts: AmountDisplay) -> String { amounts.text(yen, isApproximate: isApproximate) }
 
     /// 足していない案件があることの断り。黙って除くと、合計が正しいように見える
     var uncountedNote: String? { uncounted == 0 ? nil : "ほか \(uncounted) 件は含まない" }
 
     /// 読み上げ用
-    var spoken: String { ["小計 " + display, uncountedNote].compactMap(\.self).joined(separator: "、") }
+    func spoken(_ amounts: AmountDisplay) -> String {
+        ["小計 " + text(amounts), uncountedNote].compactMap(\.self).joined(separator: "、")
+    }
 }
 
 extension PeriodGroup {
@@ -130,7 +125,9 @@ extension PeriodGroup {
     }
 
     /// 左の一覧の見出しに添える合計。1 つの予算の残りと読まれないように、合計だと書く
-    var totalText: String? { total.map { "合計の残り \($0.remaining.yenText)" } }
+    func totalText(_ amounts: AmountDisplay) -> String? {
+        total.map { "合計の残り \(amounts.text($0.remaining))" }
+    }
 }
 
 extension PeriodGroup {
@@ -147,7 +144,9 @@ extension Balance {
     var usedText: String? { usedPercent.map { "\($0) を引いた" } }
 
     /// 予算の金額と、そのうち引いた割合
-    var usageText: String { [budget.yenText, usedText].compactMap(\.self).joined(separator: " の ") }
+    func usageText(_ amounts: AmountDisplay) -> String {
+        [amounts.text(budget), usedText].compactMap(\.self).joined(separator: " の ")
+    }
 
     /// 検討中の額に足していない案件があることの断り
     var consideringNote: String? {
@@ -163,10 +162,13 @@ extension Balance {
         return reasons.isEmpty ? nil : "不完全: " + reasons.joined(separator: "、")
     }
 
-    var breakdown: String {
-        var lines = ["予算 \(budget.yenText)", "引いた額 \(deducted.yenText)", "残り \(remaining.yenText)"]
-        if notDeducted > 0 { lines.append("引いていない額 \(notDeducted.yenText)") }
-        if considering > 0 { lines.append("そのうち検討中 \(considering.yenText)") }
+    func breakdown(_ amounts: AmountDisplay) -> String {
+        var lines = [
+            "予算 \(amounts.text(budget))", "引いた額 \(amounts.text(deducted))",
+            "残り \(amounts.text(remaining))",
+        ]
+        if notDeducted > 0 { lines.append("引いていない額 \(amounts.text(notDeducted))") }
+        if considering > 0 { lines.append("そのうち検討中 \(amounts.text(considering))") }
         if let incompleteNote { lines.append(incompleteNote) }
         return lines.joined(separator: "\n")
     }
@@ -197,9 +199,9 @@ extension FoundCase {
         [card.item.flow, card.item.stage.name].compactMap(\.self).joined(separator: "・")
     }
 
-    var amountText: String {
-        guard let amount = name.amount else { return name.foreignAmount?.text ?? "金額なし" }
-        return (amount.isApproximate ? "約" : "") + amount.yen.yenText
+    func amountText(_ amounts: AmountDisplay) -> String {
+        guard let amount = name.amount else { return name.foreignAmount.map { amounts.text($0) } ?? "金額なし" }
+        return amounts.text(amount.yen, isApproximate: amount.isApproximate)
     }
 }
 
@@ -277,10 +279,6 @@ extension CalendarDate {
     func shortText(on today: CalendarDate) -> String {
         abs(days(since: today)) < 365 ? "\(month)/\(day)" : "\(year)/\(month)/\(day)"
     }
-}
-
-extension Int {
-    var yenText: String { formatted(.number.grouping(.automatic)) + "円" }
 }
 
 extension MoveProblem {
@@ -504,6 +502,10 @@ extension NewCaseProblem: InputProblem {
     /// 間違いではなく、まだ入れていないだけか
     var isUnfilled: Bool { [.noBudget, .noStage, .draft(.name(.missingTitle))].contains(self) }
 
+    var showsExample: Bool {
+        if case .draft(let problem) = self { problem.showsExample } else { false }
+    }
+
     /// 何をすれば作れるか
     var message: String {
         switch self {
@@ -523,6 +525,8 @@ extension BudgetProblem: InputProblem {
         default: false
         }
     }
+
+    var showsExample: Bool { self == .unreadableAmount }
 
     /// 何をすれば作れるか
     var message: String {
@@ -575,25 +579,26 @@ struct CaseOverlap: Equatable {
         source.item.name.amount != nil && source.item.name.amount != target.item.name.amount
     }
 
-    var title: String {
-        let question = "「\(source.shownTitle)」を「\(target.shownTitle)」にまとめますか？"
+    func title(_ amounts: AmountDisplay) -> String {
+        let (source, target) = (amounts.hiding(in: source.shownTitle), amounts.hiding(in: target.shownTitle))
+        let question = "「\(source)」を「\(target)」にまとめますか？"
         return hasOtherAmount ? "金額が違います。" + question : question
     }
 
-    var message: String {
+    func message(_ amounts: AmountDisplay) -> String {
         let (old, new) = (source.item.name, target.item.name)
         var lines: [String] = []
         if hasOtherAmount {
-            let amounts = [old, new].map(CaseName.MergedField.amount.text)
+            let values = [old, new].map { CaseName.MergedField.amount.text(of: $0, amounts) }
             lines.append(
-                "まとめる案件: \(amounts[0])\nまとめる先: \(amounts[1])\nまとめる先の金額のまま変わりません。違っていれば、まとめた後に直してください。")
+                "まとめる案件: \(values[0])\nまとめる先: \(values[1])\nまとめる先の金額のまま変わりません。違っていれば、まとめた後に直してください。")
         }
         let differing = new.fieldsDiffering(from: old)
         let lost = CaseName.MergedField.allCases.filter {
-            $0 != .amount && differing.contains($0) && $0.hasValue(in: old)
+            $0 != .amount && differing.contains($0) && $0.value(of: old, amounts) != nil
         }
         if !lost.isEmpty {
-            let values = lost.map { "\($0.title) \($0.text(of: old))" }.joined(separator: "、")
+            let values = lost.map { "\($0.title) \($0.text(of: old, amounts))" }.joined(separator: "、")
             lines.append("まとめる案件の\(values)は引き継ぎません。")
         }
         lines.append("書類とメモを移し、元の案件をゴミ箱へ移します。⌘Z で戻せます。")
@@ -626,22 +631,23 @@ extension CaseName.MergedField {
         }
     }
 
-    fileprivate func hasValue(in name: CaseName) -> Bool { value(of: name) != nil }
-
     /// 案件の、この項目の値
-    func text(of name: CaseName) -> String { value(of: name) ?? "なし" }
+    func text(of name: CaseName, _ amounts: AmountDisplay) -> String { value(of: name, amounts) ?? "なし" }
 
-    private func value(of name: CaseName) -> String? {
+    fileprivate func value(of name: CaseName, _ amounts: AmountDisplay) -> String? {
         switch self {
         case .date: name.date?.text
-        case .foreignAmount: name.foreignAmount?.text
-        case .amount: name.amount?.display
+        case .foreignAmount: name.foreignAmount.map { amounts.text($0) }
+        case .amount: name.amount.map { amounts.text($0) }
         case .labels: name.labels.isEmpty ? nil : name.labels.map { "#\($0)" }.joined(separator: " ")
         }
     }
 }
 
 extension CaseDraftProblem {
+    /// 文の中の金額が、書き方の例か
+    var showsExample: Bool { [.unreadableAmount, .unreadableForeignAmount].contains(self) }
+
     /// 何を直せば保存できるか
     var message: String {
         switch self {
@@ -683,7 +689,7 @@ extension CaseName {
         if let date { parts.append("日付 \(date.text)") }
         if !title.isEmpty { parts.append("件名「\(title)」") }
         if let foreignAmount { parts.append("外貨 \(foreignAmount.text)") }
-        if let amount { parts.append("金額 \(amount.display)") }
+        if let amount { parts.append("金額 \(AmountDisplay.shown.text(amount))") }
         if !labels.isEmpty { parts.append(labels.map { "#\($0)" }.joined(separator: " ")) }
         return parts.joined(separator: "、")
     }

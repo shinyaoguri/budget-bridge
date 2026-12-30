@@ -102,6 +102,7 @@ struct EmptyBoardView: View {
 }
 
 private struct FoldedColumn: View {
+    @Environment(\.amounts) private var amounts
     let column: Board.Column
     let open: () -> Void
 
@@ -117,18 +118,19 @@ private struct FoldedColumn: View {
             .background(Look.well, in: .rect(cornerRadius: Look.panelRadius))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(column.name) \(column.cards.count) 件を開く。\(column.subtotal.spoken)")
+        .accessibilityLabel("\(column.name) \(column.cards.count) 件を開く。\(column.subtotal.spoken(amounts))")
     }
 }
 
 /// 列の案件の合計と、足していない件数
 private struct SubtotalView: View {
+    @Environment(\.amounts) private var amounts
     let subtotal: CaseTotal
 
     var body: some View {
         // 隣の列とカードの上端が揃うように、断りを次の行へ送らない
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(subtotal.display).font(.callout).monospacedDigit().foregroundStyle(.secondary)
+            Text(subtotal.text(amounts)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
             if let note = subtotal.uncountedNote {
                 Text(note).font(.caption).foregroundStyle(.orange)
                     .help("金額が無いか、確認が必要な案件は、小計に足していません")
@@ -136,12 +138,13 @@ private struct SubtotalView: View {
         }
         .lineLimit(1).minimumScaleFactor(0.8)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(subtotal.spoken)
+        .accessibilityLabel(subtotal.spoken(amounts))
     }
 }
 
 private struct ColumnView: View {
     @Environment(LedgerStore.self) private var store
+    @Environment(\.amounts) private var amounts
     let column: Board.Column
     @Binding var selectedCase: FolderPath?
     /// 詳細を開いていて、カードも見えている案件
@@ -202,6 +205,8 @@ private struct ColumnView: View {
         .draggable(CaseReference(dragged(with: card))) {
             // 表示のたびに作られるので、すべての案件から数え直さない
             DragPreview(card: card, count: isPicked(card) ? store.selection.items.count : 1)
+                // ドラッグ中の絵は別の所で描かれるので、今の設定を渡す
+                .environment(\.amounts, amounts)
         }
         .contextMenu { menu(for: card) }
         // いくつか選んで運ぶときは、列へ移すことになる
@@ -271,6 +276,7 @@ private struct DragPreview: View {
 }
 
 private struct CardView: View {
+    @Environment(\.amounts) private var amounts
     let card: LocatedCase
     let isSelected: Bool
 
@@ -278,11 +284,11 @@ private struct CardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(name.title.isEmpty ? "件名なし" : name.title).lineLimit(3)
+            Text(name.title.isEmpty ? "件名なし" : amounts.hiding(in: name.title)).lineLimit(3)
             HStack {
                 if let amount = name.amount {
-                    Text((amount.isApproximate ? "約" : "") + amount.yen.yenText).fontWeight(.medium)
-                        .monospacedDigit()
+                    Text(amounts.text(amount.yen, isApproximate: amount.isApproximate))
+                        .fontWeight(.medium).monospacedDigit()
                 } else {
                     Text("金額なし").foregroundStyle(.secondary)
                 }

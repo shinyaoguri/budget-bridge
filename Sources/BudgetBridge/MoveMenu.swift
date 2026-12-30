@@ -4,6 +4,7 @@ import SwiftUI
 /// カードの右クリックで、段階と予算を変えるメニュー
 struct MoveMenu: View {
     @Environment(LedgerStore.self) private var store
+    @Environment(\.amounts) private var amounts
     let card: LocatedCase
 
     var body: some View {
@@ -26,7 +27,7 @@ struct MoveMenu: View {
         }
         Menu("予算を変える") {
             ForEach(budgets, id: \.path) { budget in
-                Button(budget.title) {
+                Button(amounts.hiding(in: budget.title)) {
                     Task {
                         await store.move(card.id, to: StageName(card.item.stage), inBudget: budget.path)
                     }
@@ -48,11 +49,12 @@ struct MoveMenu: View {
 /// 詳細で、案件のある予算と段階を見せる欄。選ぶとすぐに移す
 struct PlacementPickers: View {
     @Environment(LedgerStore.self) private var store
+    @Environment(\.amounts) private var amounts
     let card: LocatedCase
 
     var body: some View {
         Picker("予算", selection: budget) {
-            ForEach(budgets, id: \.path) { Text($0.title).tag($0.path) }
+            ForEach(budgets, id: \.path) { Text(amounts.hiding(in: $0.title)).tag($0.path) }
         }
         if let flow = card.item.flow { LabeledContent("流れ", value: flow) }
         Picker("段階", selection: stage) {
@@ -87,6 +89,7 @@ struct PlacementPickers: View {
 /// 選んだ案件の、段階と予算をまとめて変えるメニュー。選べるのは、カンバンに出ている予算の案件だけ
 struct MoveManyMenu: View {
     @Environment(LedgerStore.self) private var store
+    @Environment(\.amounts) private var amounts
     let items: Set<FolderPath>
 
     var body: some View {
@@ -102,7 +105,7 @@ struct MoveManyMenu: View {
         }
         Menu("予算を変える") {
             ForEach(store.ledger?.budgets ?? [], id: \.path) { budget in
-                Button(budget.title) { move(to: nil, inBudget: budget.path) }
+                Button(amounts.hiding(in: budget.title)) { move(to: nil, inBudget: budget.path) }
                     .disabled(budget.path == store.selectedBudget?.path)
             }
         }

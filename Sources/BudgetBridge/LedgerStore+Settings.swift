@@ -3,7 +3,7 @@ import BudgetBridgeCore
 /// 設定のウィンドウで見ている所と、保存していない入力。
 /// ウィンドウを閉じても失わないよう、画面ではなく `LedgerStore` が持つ
 struct SettingsState {
-    enum Pane: Hashable { case documents, stages, kinds }
+    enum Pane: Hashable { case documents, amounts, stages, kinds }
 
     var pane = Pane.documents
     var stages = SettingsDraft<StageEdit>()

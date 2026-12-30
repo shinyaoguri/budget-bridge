@@ -132,6 +132,27 @@ def detail(screen):
     screen.click("見本のノート")
 
 
+def hidden(screen):
+    """金額を隠す。ここで撮った画面に、見本の金額が 1 つも写っていないこと。"""
+    screen.menu("表示", "金額を隠す")
+
+
+def hidden_detail(screen):
+    detail(screen)
+    hidden(screen)
+
+
+def hidden_edit(screen):
+    hidden_detail(screen)
+    screen.click("金額", 180)
+
+
+def hidden_budget(screen):
+    board(screen)
+    hidden(screen)
+    screen.menu("ファイル", "予算の名前・金額・期間を変える…")
+
+
 def edited_items(screen):
     """項目の名前を打ち直してから、別の項目を消す。"""
     detail(screen)
@@ -182,20 +203,31 @@ def budget_stages(screen):
     time.sleep(2)
 
 
+def hidden_settings(screen):
+    hidden(screen)
+    budget_stages(screen)
+
+
 # (ファイル名, 説明, 起動した後の操作)。画面を足すときは、ここに 1 行足す
 SCREENS = [
     ("app-summary", "すべての予算", lambda screen: None),
     ("app-board", "予算のカンバン", board),
     ("app-detail", "案件の詳細", detail),
+    ("app-hidden-summary", "金額を隠した、すべての予算", hidden),
+    ("app-hidden-detail", "金額を隠した、案件の詳細", hidden_detail),
+    ("app-hidden-edit", "金額を隠したまま、金額の欄を押した", hidden_edit),
+    ("app-hidden-budget", "金額を隠した、予算の編集", hidden_budget),
     ("app-edited-items", "案件のメモの項目を直して消した後", edited_items),
     ("app-new-case", "新しい案件", new_case),
     ("app-calendar", "日付のカレンダー", calendar),
     ("app-new-budget", "新しい予算", lambda screen: screen.menu("ファイル", "新しい予算…")),
     ("app-edit-budget", "予算の名前・金額・期間", edit_budget),
     ("app-settings", "設定の書類", settings()),
+    ("app-settings-amounts", "設定の金額の表示", settings("金額の表示")),
     ("app-settings-stages", "設定の段階 (これから作る予算)", settings("段階")),
     ("app-settings-budget-stages", "設定の段階 (1 つの予算)", budget_stages),
     ("app-settings-kinds", "設定の支出の種別", settings("支出の種別")),
+    ("app-hidden-settings", "金額を隠した、設定の段階", hidden_settings),
 ]
 
 

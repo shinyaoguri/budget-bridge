@@ -159,16 +159,18 @@ private struct RemainingCard: View {
 
 /// 検討中のものもすべて買ったときの残り
 struct AfterConsidering: View {
+    @Environment(\.amounts) private var amounts
     let balance: Balance
 
     var body: some View {
         let yen = balance.remainingAfterConsidering
-        Text("検討中も買うと \(yen.yenText)").font(.callout).monospacedDigit().lineLimit(1)
+        Text("検討中も買うと \(amounts.text(yen))").font(.callout).monospacedDigit().lineLimit(1)
             .foregroundStyle(yen < 0 ? .red : .secondary)
     }
 }
 
 private struct BudgetSummaryRow: View {
+    @Environment(\.amounts) private var amounts
     let name: String
     /// 金額が無ければ `nil`
     let balance: Balance?
@@ -179,7 +181,7 @@ private struct BudgetSummaryRow: View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(name).fontWeight(.medium).lineLimit(2)
+                    Text(amounts.hiding(in: name)).fontWeight(.medium).lineLimit(2)
                     Spacer()
                     if let balance {
                         if balance.remaining < 0 || balance.isIncomplete {
@@ -195,7 +197,7 @@ private struct BudgetSummaryRow: View {
                     BudgetBar(balance: balance, schedule: schedule, today: today)
                         .frame(height: Look.barHeight)
                     HStack {
-                        Text(balance.usageText)
+                        Text(balance.usageText(amounts))
                             .font(.callout).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
                         Spacer()
                         if balance.considering > 0 { AfterConsidering(balance: balance) }
@@ -213,7 +215,7 @@ private struct BudgetSummaryRow: View {
                 .foregroundStyle(.tertiary).accessibilityHidden(true)
         }
         .padding(.vertical, 11).contentShape(.rect)
-        .help(balance?.breakdown ?? "")
+        .help(balance?.breakdown(amounts) ?? "")
         .accessibilityElement(children: .combine)
     }
 }
@@ -248,6 +250,7 @@ struct BudgetBar: View {
         }
     }
 
+    @Environment(\.amounts) private var amounts
     @Environment(\.kindColors) private var kindColors
     let balance: Balance
     /// あれば、引いた額をこの割合で塗り分ける
@@ -267,7 +270,7 @@ struct BudgetBar: View {
                             ChartStyle.kind(row.group, in: kinds, colors: kindColors),
                             in: space.size.width
                         )
-                        .help(kinds.text(of: row))
+                        .help(kinds.text(of: row, amounts))
                     }
                 } else {
                     segment(lengths.used, ChartStyle.used, in: space.size.width)
@@ -360,6 +363,7 @@ private struct BudgetBarLegend: View {
 
 /// 引いた額を、ラベルごとに比べる
 private struct LabelSpendingCard: View {
+    @Environment(\.amounts) private var amounts
     let spending: LabelSpending
     /// 引いた額の合計
     let deducted: Int
@@ -368,7 +372,7 @@ private struct LabelSpendingCard: View {
         let longest = max(spending.rows.map(\.yen).max() ?? 0, 1)
         SummaryCard(
             title: "何に使ったか", symbol: "tag.fill", color: AnyShapeStyle(.purple),
-            detail: "引いた額 \(deducted.yenText)"
+            detail: "引いた額 \(amounts.text(deducted))"
         ) {
             ForEach(spending.rows, id: \.label) { row in
                 VStack(alignment: .leading, spacing: 5) {

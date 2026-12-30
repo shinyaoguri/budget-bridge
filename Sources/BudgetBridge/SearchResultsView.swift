@@ -84,6 +84,7 @@ private struct SearchStatusBar: View {
 }
 
 private struct FoundCaseRow: View {
+    @Environment(\.amounts) private var amounts
     let found: FoundCase
     let showOnBoard: () -> Void
 
@@ -92,13 +93,16 @@ private struct FoundCaseRow: View {
             Text(found.name.date?.text ?? "日付なし").font(.callout).monospacedDigit()
                 .foregroundStyle(.secondary).frame(width: 84, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
-                Text(found.name.title.isEmpty ? "件名なし" : found.name.title).lineLimit(2)
+                Text(found.name.title.isEmpty ? "件名なし" : amounts.hiding(in: found.name.title)).lineLimit(2)
                 HStack(spacing: 4) {
                     BudgetDot(budget: found.card.budgetPath)
-                    Text(([found.card.place] + found.name.labels.map { "#\($0)" }).joined(separator: "  "))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(
+                        ([amounts.hiding(in: found.card.place)] + found.name.labels.map { "#\($0)" }).joined(
+                            separator: "  ")
+                    )
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
-                ForEach(found.memoLines, id: \.self) { line in
+                ForEach(found.memoLines.map { amounts.hiding(in: $0) }, id: \.self) { line in
                     Label(line, systemImage: "note.text").font(.caption).foregroundStyle(.secondary)
                         .lineLimit(1).accessibilityLabel("メモ: \(line)")
                 }
@@ -106,7 +110,7 @@ private struct FoundCaseRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(found.stageText).font(.callout).foregroundStyle(.secondary).lineLimit(2)
                 .frame(maxWidth: 160, alignment: .leading)
-            Text(found.amountText).monospacedDigit()
+            Text(found.amountText(amounts)).monospacedDigit()
                 .foregroundStyle(found.name.amount == nil ? .secondary : .primary)
                 .frame(width: 100, alignment: .trailing)
             Button("カンバンで表示", systemImage: "arrow.right.circle", action: showOnBoard)

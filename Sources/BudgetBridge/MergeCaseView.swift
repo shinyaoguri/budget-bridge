@@ -16,6 +16,7 @@ struct MergeCaseButton: View {
 struct MergeCaseView: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.amounts) private var amounts
     @State var merge: CaseMerge
     @State private var submission = SheetSubmission()
 
@@ -26,7 +27,7 @@ struct MergeCaseView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("「\(merge.source.folderName)」をまとめる先").font(.headline)
+                Text("「\(amounts.hiding(in: merge.source.folderName))」をまとめる先").font(.headline)
                 TextField("まとめる先を探す", text: $merge.query, prompt: Text("件名・金額・日付などで探す"))
                     .textFieldStyle(.roundedBorder).labelsHidden()
                 candidates
@@ -45,7 +46,7 @@ struct MergeCaseView: View {
                 } else {
                     InputOutcome(outcome: destination) { target in
                         Text(
-                            "書類とメモを「\(target.folderName)」へ移し、元の案件をゴミ箱へ移します。まとめる先の名前は変わりません。⌘Z で戻せます"
+                            "書類とメモを「\(amounts.hiding(in: target.folderName))」へ移し、元の案件をゴミ箱へ移します。まとめる先の名前は変わりません。⌘Z で戻せます"
                         )
                         .fixedSize(horizontal: false, vertical: true)
                     }
@@ -87,21 +88,22 @@ struct MergeCaseView: View {
 }
 
 private struct CandidateRow: View {
+    @Environment(\.amounts) private var amounts
     let found: FoundCase
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(found.name.title.isEmpty ? "件名なし" : found.name.title).lineLimit(2)
+                Text(found.name.title.isEmpty ? "件名なし" : amounts.hiding(in: found.name.title)).lineLimit(2)
                 HStack(spacing: 4) {
                     BudgetDot(budget: found.card.budgetPath)
-                    Text("\(found.card.place)  \(found.stageText)").font(.caption)
+                    Text("\(amounts.hiding(in: found.card.place))  \(found.stageText)").font(.caption)
                         .foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(found.amountText)
+                Text(found.amountText(amounts))
                 Text(found.name.date?.text ?? "日付なし").font(.caption).foregroundStyle(.secondary)
             }
             .monospacedDigit()
@@ -112,6 +114,7 @@ private struct CandidateRow: View {
 
 /// 2 つの案件の、名前に書いてある値の違い
 private struct MergeComparison: View {
+    @Environment(\.amounts) private var amounts
     let source: LocatedCase
     let target: LocatedCase
 
@@ -128,9 +131,9 @@ private struct MergeComparison: View {
                 ForEach(CaseName.MergedField.allCases, id: \.self) { field in
                     GridRow {
                         Text(field.title).foregroundStyle(.secondary)
-                        Text(field.text(of: source.item.name))
+                        Text(field.text(of: source.item.name, amounts))
                         HStack(spacing: 6) {
-                            Text(field.text(of: target.item.name))
+                            Text(field.text(of: target.item.name, amounts))
                             if differing.contains(field) {
                                 Text("違います").font(.caption).foregroundStyle(.orange)
                             }
@@ -154,10 +157,11 @@ private struct MergeComparison: View {
 struct OverlapAlert: ViewModifier {
     @Environment(LedgerStore.self) private var store
     @Environment(SheetPresenter.self) private var sheets
+    @Environment(\.amounts) private var amounts
 
     func body(content: Content) -> some View {
         content.alert(
-            sheets.overlap?.title ?? "",
+            sheets.overlap?.title(amounts) ?? "",
             isPresented: Binding(get: { sheets.overlap != nil }, set: { if !$0 { sheets.closeOverlap() } }),
             presenting: sheets.overlap
         ) { overlap in
@@ -170,7 +174,7 @@ struct OverlapAlert: ViewModifier {
             }
             Button("キャンセル", role: .cancel) {}
         } message: { overlap in
-            Text(overlap.message)
+            Text(overlap.message(amounts))
         }
     }
 }

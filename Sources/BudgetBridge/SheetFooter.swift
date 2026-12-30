@@ -1,3 +1,4 @@
+import BudgetBridgeCore
 import SwiftUI
 
 /// シートから頼まれた変更ができなかった理由。画面に出す文を持つ
@@ -52,11 +53,20 @@ struct ChangeRefusal: Error, Equatable {
 protocol InputProblem: Error {
     /// 間違いではなく、まだ入れていないだけか
     var isUnfilled: Bool { get }
+    /// 文の中の金額が、書き方の例か。例は隠さない
+    var showsExample: Bool { get }
     var message: String { get }
+}
+
+extension InputProblem {
+    var showsExample: Bool { false }
+
+    func message(_ amounts: AmountDisplay) -> String { showsExample ? message : amounts.hiding(in: message) }
 }
 
 /// 入力した内容で行えるか。行えるなら何ができるかを、行えないなら理由を出す
 struct InputOutcome<Value, Problem: InputProblem, Ready: View>: View {
+    @Environment(\.amounts) private var amounts
     let outcome: Result<Value, Problem>
     @ViewBuilder let ready: (Value) -> Ready
 
@@ -65,15 +75,16 @@ struct InputOutcome<Value, Problem: InputProblem, Ready: View>: View {
         case .success(let value): ready(value)
         case .failure(let problem) where problem.isUnfilled:
             // まだ入れていないだけなので、間違いのようには見せない
-            Text(problem.message).foregroundStyle(.secondary)
+            Text(problem.message(amounts)).foregroundStyle(.secondary)
         case .failure(let problem):
-            Label(problem.message, systemImage: "pencil.slash").foregroundStyle(.red)
+            Label(problem.message(amounts), systemImage: "pencil.slash").foregroundStyle(.red)
         }
     }
 }
 
 /// シートの下半分。結果とボタンは、入力欄を送っても隠れないように、ここに置く
 struct SheetFooter<Outcome: View, Notes: View, Extra: View>: View {
+    @Environment(\.amounts) private var amounts
     @Environment(\.dismiss) private var dismiss
     let title: String
     let submission: SheetSubmission
@@ -98,7 +109,8 @@ struct SheetFooter<Outcome: View, Notes: View, Extra: View>: View {
                 Text(title).font(.headline)
                 outcome
                 if let refusal = submission.refusal {
-                    Label(refusal, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                    Label(amounts.hiding(in: refusal), systemImage: "xmark.octagon.fill").foregroundStyle(
+                        .red)
                 }
                 notes.font(.callout)
             }
