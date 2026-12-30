@@ -113,7 +113,6 @@ struct RenamePeriodView: View {
 private struct FolderEditSheet<Fields: View>: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.amounts) private var amounts
     /// 変わるもの。1 行に 1 つ
     let changes: Result<[String], BudgetProblem>
     /// 入力した内容。変わったら、前にできなかった理由を消す
@@ -160,6 +159,7 @@ private struct FolderEditSheet<Fields: View>: View {
 
 /// 保存すると変わるもの。1 行に 1 つ
 struct ChangeLines: View {
+    @Environment(\.amounts) private var amounts
     let lines: [String]
 
     var body: some View {
