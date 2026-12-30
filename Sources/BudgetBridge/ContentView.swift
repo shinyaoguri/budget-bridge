@@ -147,7 +147,9 @@ struct ContentView: View {
                         )
                         .modifier(OverlapAlert())
                     } else if ledger.budgets.isEmpty {
-                        EmptyBoardView(hasUnread: !ledger.unread.isEmpty, createBudget: sheets.createBudget)
+                        EmptyBoardView(
+                            hasUnread: !ledger.unread.isEmpty, stages: ledger.startingStages,
+                            createBudget: sheets.createBudget)
                     } else {
                         SummaryView(
                             ledger: ledger, today: .today,
@@ -234,7 +236,6 @@ struct ContentView: View {
         case .folderEdit(.budget(let edit)): EditBudgetView(edit: edit)
         case .folderEdit(.period(let period)): RenamePeriodView(period: period)
         case .budgetColor(let edit): BudgetColorView(edit: edit)
-        case .kinds(let edit): KindsView(edit: edit)
         case .problemReport(let report): ProblemReportView(report: report)
         }
     }

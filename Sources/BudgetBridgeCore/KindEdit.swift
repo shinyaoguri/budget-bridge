@@ -1,5 +1,5 @@
 /// 支出の種別の一覧と、その色を変える途中の入力 (docs/decisions/0241)
-public struct KindEdit: Hashable, Sendable, Identifiable {
+public struct KindEdit: Hashable, SettingsEdit {
     public enum Problem: Error, Hashable {
         /// 打った名前を、まだ足していない
         case notAdded(String)
@@ -32,11 +32,8 @@ public struct KindEdit: Hashable, Sendable, Identifiable {
         let labels: [[String]]
     }
 
-    public let budget: FolderPath
-    public let budgetName: String
-    /// 予算だけの一覧を持てるか。ルート自身が予算なら、メモが 1 つしか無いので分けられない
-    public let canSeparate: Bool
-    /// この予算だけの一覧を変えているか。`false` なら、どの予算でも使う一覧を変えている
+    public let target: SettingsTarget
+    /// 予算を選んでいるとき、その予算だけの一覧を使うか
     public private(set) var isSeparate: Bool
     /// 色を変えている種別
     public var selected: String
@@ -45,54 +42,75 @@ public struct KindEdit: Hashable, Sendable, Identifiable {
 
     private let originalCommon: ExpenseKinds
     private let originalOwn: ExpenseKinds?
+    /// どの予算でも使う一覧。予算を選んでいる間は変わらない
     private var common: [String]
+    /// 選んでいる予算だけの一覧
     private var own: [String]
     private let originalColors: KindColors
     private var inputs: [String: ColorInput] = [:]
     private let affected: [Affected]
 
-    /// メモを読めていなければ `nil`
-    public init?(_ budget: Budget, in ledger: Ledger) {
-        guard ledger.expenseKinds(of: budget.path) != nil,
-            let common = ExpenseKinds(memos: [ledger.rootMemo])
-        else { return nil }
-        self.budget = budget.path
-        budgetName = budget.name
-        canSeparate = !budget.path.components.isEmpty
+    /// メモを読めていなければ `nil`。
+    /// ルート自身が予算なら、メモが 1 つしか無く、一覧を分けられないので、予算としては選べない
+    public init?(_ target: SettingsTarget, in ledger: Ledger) {
+        guard let common = ExpenseKinds(memos: [ledger.rootMemo]) else { return nil }
+        var own: ExpenseKinds?
+        if case .budget(let path) = target {
+            guard !path.components.isEmpty, ledger.budgets.contains(where: { $0.path == path }),
+                ledger.expenseKinds(of: path) != nil
+            else { return nil }
+            own = ledger.ownKinds(of: path)
+        }
+        self.target = target
         originalCommon = common
-        originalOwn = canSeparate ? ledger.ownKinds(of: budget.path) : nil
-        isSeparate = originalOwn != nil
+        originalOwn = own
+        isSeparate = own != nil
         self.common = common.names
-        own = originalOwn?.names ?? common.names
+        // 初めて分けるときは、どの予算でも使う一覧から始める
+        self.own = (own ?? common).names
         originalColors = ledger.kindColors
-        selected = (originalOwn ?? common).names[0]
-        affected = ledger.budgets.compactMap { other in
-            ledger.expenseKinds(of: other.path).map { kinds in
+        selected = (own ?? common).names[0]
+        affected = ledger.budgets.compactMap { budget in
+            ledger.expenseKinds(of: budget.path).map { kinds in
                 Affected(
-                    kinds: kinds, hasOwnKinds: ledger.ownKinds(of: other.path) != nil,
-                    isEdited: other.path == budget.path, labels: other.cases.map(\.name.labels))
+                    kinds: kinds, hasOwnKinds: ledger.ownKinds(of: budget.path) != nil,
+                    isEdited: target == .budget(budget.path), labels: budget.cases.map(\.name.labels))
             }
         }
     }
 
-    public var id: FolderPath { budget }
+    public var isChanged: Bool {
+        !NameText.canonical(newName).isEmpty || isSeparate != (originalOwn != nil)
+            || kinds != (originalOwn ?? originalCommon).names
+            || inputs.contains { $0.value != ColorInput(originalColors[$0.key]) }
+    }
+
+    public func isCurrent(in ledger: Ledger) -> Bool {
+        guard let new = KindEdit(target, in: ledger) else { return false }
+        return new.originalCommon == originalCommon && new.originalOwn == originalOwn
+            && new.originalColors == originalColors && new.affected == affected
+    }
+
+    public mutating func resume(_ old: KindEdit) {
+        if kinds.contains(old.selected) { selected = old.selected }
+    }
+
+    /// 一覧と色を変えられるか。予算だけの一覧にするまでは、どの予算でも使う一覧を見せるだけにする。
+    /// 1 つの予算を選んだまま、ほかの予算まで変えることの無いように
+    public var isEditable: Bool { target == .common || isSeparate }
 
     /// 変えている一覧。空にはできない
     public var kinds: [String] {
         get { isSeparate ? own : common }
         set {
-            guard !newValue.isEmpty else { return }
+            guard isEditable, !newValue.isEmpty else { return }
             if isSeparate { own = newValue } else { common = newValue }
         }
     }
 
-    /// この予算だけの一覧と、どの予算でも使う一覧を切り替える
+    /// この予算だけの一覧を使うかを切り替える。やめても、並べたものは戻すまで覚えておく
     public mutating func setSeparate(_ isOn: Bool) {
-        guard canSeparate, isOn != isSeparate else { return }
-        if originalOwn == nil {
-            // 初めて分けるときは、いま並べているものから始める。やめたら、そのまま元へ戻す
-            if isOn { (own, common) = (common, originalCommon.names) } else { common = own }
-        }
+        guard target != .common else { return }
         isSeparate = isOn
         if !kinds.contains(selected) { selected = kinds[0] }
     }
@@ -108,13 +126,13 @@ public struct KindEdit: Hashable, Sendable, Identifiable {
 
     /// 打った名前を最後に足して選ぶ
     public mutating func add() {
-        guard case .notAdded(let name) = nameProblem else { return }
+        guard isEditable, case .notAdded(let name) = nameProblem else { return }
         kinds.append(name)
         selected = name
         newName = ""
     }
 
-    public var canRemove: Bool { kinds.count > 1 }
+    public var canRemove: Bool { isEditable && kinds.count > 1 }
 
     /// 一覧から消す。案件の名前と、選んだ色は残す
     public mutating func remove(_ kind: String) {
@@ -141,7 +159,7 @@ public struct KindEdit: Hashable, Sendable, Identifiable {
         let new = ExpenseKinds(names: kinds)
         var order: [String] = []
         var counts: [String: Int] = [:]
-        for budget in affected where budget.isEdited || (!isSeparate && !budget.hasOwnKinds) {
+        for budget in affected where target == .common ? !budget.hasOwnKinds : budget.isEdited {
             for kind in budget.kinds.names where !order.contains(kind) { order.append(kind) }
             for labels in budget.labels where new.found(in: labels).isEmpty {
                 if let lost = budget.kinds.found(in: labels).first { counts[lost, default: 0] += 1 }
@@ -167,8 +185,8 @@ public struct KindEdit: Hashable, Sendable, Identifiable {
 
     /// 開いた後に、変えようとしている一覧がほかで変えられたか。そのまま書くと、足されたものが消える
     public func isOutdated(in ledger: Ledger) -> Bool {
-        if canSeparate, ledger.ownKinds(of: budget) != originalOwn { return true }
-        return !isSeparate && common != originalCommon.names
+        if case .budget(let path) = target { return ledger.ownKinds(of: path) != originalOwn }
+        return common != originalCommon.names
             && ExpenseKinds(memos: [ledger.rootMemo]) != originalCommon
     }
 
@@ -176,17 +194,17 @@ public struct KindEdit: Hashable, Sendable, Identifiable {
     ///
     /// - Parameters:
     ///   - root: 今のルートのメモ。ファイルが無ければ `nil`
-    ///   - budget: 今の予算のメモ
+    ///   - budget: 選んでいる予算の、今のメモ
     public func newMemos(
         root: String?, budget: String?
     ) throws(Problem) -> (root: String?, budget: String?) {
         let colors = try colorChanges()
         var newRoot: String?
-        if !isSeparate, common != originalCommon.names {
+        if common != originalCommon.names {
             newRoot = ExpenseKinds.newMemo(ExpenseKinds(names: common), in: root)
         }
         newRoot = KindColors.newMemo(colors, in: newRoot ?? root) ?? newRoot
-        guard canSeparate else { return (newRoot, nil) }
+        guard target != .common else { return (newRoot, nil) }
         return (newRoot, ExpenseKinds.newMemo(isSeparate ? ExpenseKinds(names: own) : nil, in: budget))
     }
 }

@@ -5,13 +5,13 @@ import SwiftUI
 ///
 /// 足すときは、ここの `case` と `groups(for:)` に加える。動きは `SidebarView.perform` に書く。
 enum BudgetCommand: Hashable {
-    case edit, color, kinds, moveUp, moveDown, delete
+    case edit, settings, color, moveUp, moveDown, delete
 
     var title: String {
         switch self {
-        case .edit: "名前・金額・段階を変える…"
+        case .edit: "名前・金額・期間を変える…"
+        case .settings: "段階と種別の設定…"
         case .color: "色を変える…"
-        case .kinds: "支出の種別を変える…"
         case .moveUp: "上へ"
         case .moveDown: "下へ"
         case .delete: "削除…"
@@ -21,8 +21,8 @@ enum BudgetCommand: Hashable {
     var systemImage: String {
         switch self {
         case .edit: "pencil"
+        case .settings: "slider.horizontal.3"
         case .color: "paintpalette"
-        case .kinds: "tag"
         case .moveUp: "arrow.up"
         case .moveDown: "arrow.down"
         case .delete: "trash"
@@ -47,7 +47,7 @@ enum BudgetCommand: Hashable {
         var moves: [BudgetCommand] = []
         if let first = siblings.first, first.path != budget.path { moves.append(.moveUp) }
         if let last = siblings.last, last.path != budget.path { moves.append(.moveDown) }
-        return [[.edit, .color, .kinds], moves, isRoot ? [] : [.delete]].filter { !$0.isEmpty }
+        return [[.edit, .settings, .color], moves, isRoot ? [] : [.delete]].filter { !$0.isEmpty }
     }
 }
 

@@ -5,6 +5,7 @@ import SwiftUI
 struct SidebarView: View {
     @Environment(LedgerStore.self) private var store
     @Environment(SheetPresenter.self) private var sheets
+    @Environment(\.openSettings) private var openSettings
     @Environment(\.amounts) private var amounts
     @Binding var selection: BudgetSelection?
 
@@ -76,7 +77,9 @@ struct SidebarView: View {
         switch command {
         case .edit: sheets.edit(budget)
         case .color: sheets.chooseColor(of: budget)
-        case .kinds: sheets.editKinds(of: budget)
+        case .settings:
+            store.chooseInSettings(budget.path)
+            openSettings()
         case .moveUp: store.shift(budget.path, by: -1)
         case .moveDown: store.shift(budget.path, by: 1)
         case .delete: sheets.confirmDeletion(of: budget)

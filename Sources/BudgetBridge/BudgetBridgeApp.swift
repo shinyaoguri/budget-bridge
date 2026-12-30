@@ -56,8 +56,6 @@ struct BudgetBridgeApp: App {
                     .disabled(!sheets.canEditSelectedBudget)
                 Button("予算の" + BudgetCommand.color.title) { sheets.chooseColorOfSelectedBudget() }
                     .disabled(!sheets.canEditSelectedBudget)
-                Button(BudgetCommand.kinds.title) { sheets.editKindsOfSelectedBudget() }
-                    .disabled(!sheets.canEditSelectedBudget)
                 Button("管理するフォルダを選ぶ…") { sheets.open(.root) }
                     .keyboardShortcut("o")
                     .disabled(!sheets.canOpen)
@@ -80,7 +78,9 @@ struct BudgetBridgeApp: App {
             }
         }
 
-        Settings { SettingsView() }
+        Settings {
+            SettingsView().environment(opened.store).environment(\.amounts, privacy.amounts)
+        }
 
         Window("BudgetBridge について", id: AboutView.windowID) { AboutView(info: .current) }
             .windowStyle(.hiddenTitleBar)

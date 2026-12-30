@@ -329,6 +329,7 @@ extension FolderChange.Operation {
         case .merge: "まとめませんでした"
         case .editBudget: "予算を変えませんでした"
         case .editKinds: "支出の種別を変えませんでした"
+        case .editStartingStages: "新しい予算の段階を変えませんでした"
         case .renamePeriod: "まとまりの名前を変えませんでした"
         case .deleteBudget: "予算を削除しませんでした"
         }
@@ -346,7 +347,7 @@ extension FolderChange.Operation {
         case .rename, .create, .uncreate: .caseFolder
         case .exclude, .include: .exclusionMark
         case .createBudget, .discardBudget: .newBudget
-        case .editBudget, .editKinds, .renamePeriod: .budgetFolders
+        case .editBudget, .editKinds, .editStartingStages, .renamePeriod: .budgetFolders
         case .deleteBudget: .deletedBudget
         case .addDocument: .newDocument
         case .discardDocument: .addedDocument
@@ -428,7 +429,9 @@ extension FolderWriteError {
         case .memoChanged where target == .mergedCases:
             "「\(Memo.fileName)」がほかで書き換えられたので、\(kept)"
         case .memoChanged where operation == .editKinds:
-            "管理するフォルダか予算の「\(Memo.fileName)」がほかで書き換えられたので、\(kept)。閉じて、開き直してください"
+            "管理するフォルダか予算の「\(Memo.fileName)」がほかで書き換えられたので、\(kept)。「元に戻す」を押して、やり直してください"
+        case .memoChanged where operation == .editStartingStages:
+            "管理するフォルダの「\(Memo.fileName)」がほかで書き換えられたので、\(kept)。「元に戻す」を押して、やり直してください"
         case .memoChanged: "予算の「\(Memo.fileName)」がほかで書き換えられたので、\(kept)。閉じて、開き直してください"
         case .leftHalfway where target == .mergedCases:
             "途中でできなくなり、元に戻せませんでした。2 つの案件の中を確かめてください"
@@ -541,10 +544,12 @@ extension BudgetProblem: InputProblem {
         case .missingStageName: "段階の名前を入力してください"
         case .missingPeriodName: "まとまりの名前を入力してください"
         case .stageNotEmpty(let name): "段階「\(name)」には案件などが入っているので、消せません"
-        case .changedElsewhere: "この画面を開いた後に、フォルダがほかで変わりました。閉じて、開き直してください"
+        case .changedElsewhere: "入力を始めた後に、フォルダがほかで変わりました。入力を取り消して、やり直してください"
         case .tangledNames: "段階の名前を互いに入れ替えることはできません。1 つずつ別の名前に変えてください"
         case .markedStageName(let name):
             "段階「\(name)」のかっこは、残額に入れない印と読まれます。名前からかっこを外し、「残額から引く」のチェックで選んでください"
+        case .separatorInStageName(let name):
+            "段階「\(name)」には、「、」と「,」を使えません。メモに並べて書くときの区切りと読まれます"
         case .unreadableDate(let name): "「\(name)」の日付は「2027-01-31」のように入力してください"
         case .missingDate(let name): "「\(name)」の日付を入力してください"
         case .missingDateLabel: "日付のラベルを入力してください"

@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-29、[#241](https://github.com/shinyaoguri/budget-bridge/issues/241))。[0236](0236-expense-kinds.md) のうち、一覧をアプリから変えられないことと、色を順番だけで決めることを置き換える
+採用 (2026-12-29、[#241](https://github.com/shinyaoguri/budget-bridge/issues/241))。[0236](0236-expense-kinds.md) のうち、一覧をアプリから変えられないことと、色を順番だけで決めることを置き換える。画面は、[0248](0248-one-settings-window.md) で設定のウィンドウに移した
 
 ## 文脈
 

@@ -14,7 +14,7 @@ enum FolderEdit: Identifiable {
     }
 }
 
-/// すでにある予算の名前・金額・日付と段階を変えるシート。保存するまで、フォルダは変えない
+/// すでにある予算の名前・金額・日付を変えるシート。保存するまで、フォルダは変えない。段階は `StageSettingsView` で変える
 struct EditBudgetView: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.amounts) private var amounts
@@ -27,9 +27,9 @@ struct EditBudgetView: View {
     var body: some View {
         FolderEditSheet(
             changes: plan.map { $0.lines + dateLines },
-            input: [edit.name, edit.amount, edit.flows.map(\.stages), edit.schedule],
+            input: [edit.name, edit.amount, edit.schedule],
             save: { () async throws(ChangeRefusal) in try await store.save(edit) }
-        ) { save, scroller in
+        ) { save in
             Section {
                 Group {
                     TextField("予算の名前", text: $edit.name, prompt: Text("例: 科研費A")).onSubmit(save)
@@ -55,26 +55,8 @@ struct EditBudgetView: View {
                     Text(unavailable).foregroundStyle(.secondary)
                 }
             }
-            ForEach($edit.flows) { $flow in
-                Section {
-                    StageList(
-                        stages: $flow.stages,
-                        candidates: StageCandidates(
-                            in: store.ledger ?? Ledger(), like: edit.original.path),
-                        scroller: scroller, isFilled: isFilled
-                    )
-                    .onSubmit(save)
-                } header: {
-                    StageListHeader(title: flow.name.map { "段階 (\($0))" } ?? "段階")
-                } footer: {
-                    if flow.stages.contains(where: isFilled) {
-                        Text("案件などが入っている段階は消せません。先に案件を移してください")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            }
         }
-        .frame(width: 480, height: 640)
+        .frame(width: 480, height: 520)
     }
 
     private var dateLines: [String] {
@@ -86,15 +68,11 @@ struct EditBudgetView: View {
             ? "「\(Memo.fileName)」が UTF-8 のテキストではないので、変えられません"
             : "「\(Memo.fileName)」をまだ読めていないので、変えられません"
     }
-
-    private func isFilled(_ stage: NewStage) -> Bool {
-        !edit.canRemove(stage, in: store.ledger ?? Ledger())
-    }
 }
 
 extension BudgetEdit.Plan {
     /// 何が変わるか。1 行に 1 つ
-    fileprivate var lines: [String] {
+    var lines: [String] {
         let stages = renames.filter { $0.to.parent == $0.from.parent && $0.to != budget }
             .sorted { $0.to.description.localizedStandardCompare($1.to.description) == .orderedAscending }
         return renames.filter { $0.to == budget }.map(\.line) + stages.map(\.line)
@@ -122,7 +100,7 @@ struct RenamePeriodView: View {
         FolderEditSheet(
             changes: plan.map { $0.map(\.line) }, input: [period.name],
             save: { () async throws(ChangeRefusal) in try await store.save(period) }
-        ) { save, _ in
+        ) { save in
             Section("まとまり") {
                 TextField("まとまりの名前", text: $period.name, prompt: Text("例: 2026年度")).onSubmit(save)
             }
@@ -135,24 +113,21 @@ struct RenamePeriodView: View {
 private struct FolderEditSheet<Fields: View>: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.amounts) private var amounts
     /// 変わるもの。1 行に 1 つ
     let changes: Result<[String], BudgetProblem>
     /// 入力した内容。変わったら、前にできなかった理由を消す
     let input: [AnyHashable]
     let save: () async throws(ChangeRefusal) -> Void
-    @ViewBuilder let fields: (_ save: @escaping () -> Void, _ scroller: ScrollViewProxy) -> Fields
+    @ViewBuilder let fields: (_ save: @escaping () -> Void) -> Fields
     @State private var submission = SheetSubmission()
 
     private var canSave: Bool { (try? changes.get())?.isEmpty == false }
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollViewReader { scroller in
-                Form { fields(submit, scroller) }
-                    .formStyle(.grouped)
-                    .disabled(submission.isRunning)
-            }
+            Form { fields(submit) }
+                .formStyle(.grouped)
+                .disabled(submission.isRunning)
             SheetFooter(
                 title: "変わるもの", submission: submission, confirmLabel: "保存", canConfirm: canSave,
                 confirm: submit
@@ -161,7 +136,7 @@ private struct FolderEditSheet<Fields: View>: View {
                 if submission.isRunning {
                     Text("保存しています…").foregroundStyle(.secondary)
                 } else {
-                    InputOutcome(outcome: changes, ready: list)
+                    InputOutcome(outcome: changes) { ChangeLines(lines: $0) }
                 }
             } notes: {
             } extraButtons: {
@@ -170,7 +145,24 @@ private struct FolderEditSheet<Fields: View>: View {
         .onChange(of: input) { submission.forgetRefusal() }
     }
 
-    @ViewBuilder private func list(_ lines: [String]) -> some View {
+    private func submit() {
+        guard canSave else { return }
+        Task {
+            let isDone = await submission.run(on: store) { () async throws(ChangeRefusal) in
+                try await save()
+                return []
+            }
+            if isDone { dismiss() }
+        }
+    }
+}
+
+/// 保存すると変わるもの。1 行に 1 つ
+struct ChangeLines: View {
+    @Environment(\.amounts) private var amounts
+    let lines: [String]
+
+    var body: some View {
         if lines.isEmpty {
             Text("変わるものはありません").foregroundStyle(.secondary)
         } else {
@@ -183,17 +175,6 @@ private struct FolderEditSheet<Fields: View>: View {
             }
             .frame(maxHeight: 110)
             .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func submit() {
-        guard canSave else { return }
-        Task {
-            let isDone = await submission.run(on: store) { () async throws(ChangeRefusal) in
-                try await save()
-                return []
-            }
-            if isDone { dismiss() }
         }
     }
 }
