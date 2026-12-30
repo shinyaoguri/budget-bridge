@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2026-12-24、[#74](https://github.com/shinyaoguri/budget-bridge/issues/74))。残額の設定は [0093](0093-keep-meaning-in-names.md) で段階自身の名前に書くようになった。残額の設定を変える道は、2026-12-25 にこの画面だけにした ([#187](https://github.com/shinyaoguri/budget-bridge/issues/187))
+採用 (2026-12-24、[#74](https://github.com/shinyaoguri/budget-bridge/issues/74))。残額の設定は [0093](0093-keep-meaning-in-names.md) で段階自身の名前に書くようになった。残額の設定を変える道は、2026-12-25 にこの画面だけにした ([#187](https://github.com/shinyaoguri/budget-bridge/issues/187))。段階を変える画面は、[0248](0248-one-settings-window.md) で設定のウィンドウに移した
 
 ## 文脈
 

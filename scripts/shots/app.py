@@ -150,7 +150,7 @@ def hidden_edit(screen):
 def hidden_budget(screen):
     board(screen)
     hidden(screen)
-    screen.menu("ファイル", "予算の名前・金額・段階を変える…")
+    screen.menu("ファイル", "予算の名前・金額・期間を変える…")
 
 
 def edited_items(screen):
@@ -188,14 +188,37 @@ def calendar(screen):
     screen.click("2026-12-22")
 
 
-def kinds(screen):
+def edit_budget(screen):
     board(screen)
-    screen.menu("ファイル", "支出の種別を変える…")
+    screen.menu("ファイル", "予算の名前・金額・期間を変える…")
 
 
-def settings(screen):
-    screen.tell('keystroke "," using command down')
+def settings(pane=None):
+    """設定を開き、上のボタンで `pane` に移る。"""
+
+    def open_settings(screen):
+        screen.tell('keystroke "," using command down')
+        time.sleep(2)
+        if pane:
+            screen.tell(f'click button "{pane}" of toolbar 1 of window 1')
+            time.sleep(2)
+
+    return open_settings
+
+
+def budget_stages(screen):
+    """段階の設定で、1 つ目の予算を選ぶ。"""
+    settings("段階")(screen)
+    screen.click("これから作る予算")
+    # 予算の名前は後ろのウィンドウにもあるので、文字では押せない
+    screen.tell("key code 125")
+    screen.tell("key code 36")
     time.sleep(2)
+
+
+def hidden_settings(screen):
+    hidden(screen)
+    budget_stages(screen)
 
 
 # (ファイル名, 説明, 起動した後の操作)。画面を足すときは、ここに 1 行足す
@@ -212,8 +235,13 @@ SCREENS = [
     ("app-new-case", "新しい案件", new_case),
     ("app-calendar", "日付のカレンダー", calendar),
     ("app-new-budget", "新しい予算", lambda screen: screen.menu("ファイル", "新しい予算…")),
-    ("app-kinds", "支出の種別", kinds),
-    ("app-settings", "設定", settings),
+    ("app-edit-budget", "予算の名前・金額・期間", edit_budget),
+    ("app-settings", "設定の書類", settings()),
+    ("app-settings-amounts", "設定の金額の表示", settings("金額の表示")),
+    ("app-settings-stages", "設定の段階 (これから作る予算)", settings("段階")),
+    ("app-settings-budget-stages", "設定の段階 (1 つの予算)", budget_stages),
+    ("app-settings-kinds", "設定の支出の種別", settings("支出の種別")),
+    ("app-hidden-settings", "金額を隠した、設定の段階", hidden_settings),
 ]
 
 

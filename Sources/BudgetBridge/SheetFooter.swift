@@ -90,6 +90,8 @@ struct SheetFooter<Outcome: View, Notes: View, Extra: View>: View {
     let submission: SheetSubmission
     var cancelLabel = "キャンセル"
     var cancelHelp = ""
+    /// ウィンドウの中で使うとき、閉じる代わりに入力を元に戻す。戻すものが無ければ `isEnabled` を `false` にする
+    var revert: (isEnabled: Bool, action: () -> Void)?
     /// 確定のボタンの名前
     let confirmLabel: String
     let canConfirm: Bool
@@ -117,11 +119,17 @@ struct SheetFooter<Outcome: View, Notes: View, Extra: View>: View {
             HStack {
                 if submission.isRunning { ProgressView().controlSize(.small) }
                 Spacer()
-                Button(cancelLabel, role: .cancel) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                    .help(cancelHelp)
-                    // 途中で閉じると、できなかった理由を見せられない
-                    .disabled(submission.isRunning)
+                if let revert {
+                    // Esc の押し間違いで入力を失わないよう、キーは割り当てない
+                    Button("元に戻す", action: revert.action)
+                        .disabled(submission.isRunning || !revert.isEnabled)
+                } else {
+                    Button(cancelLabel, role: .cancel) { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                        .help(cancelHelp)
+                        // 途中で閉じると、できなかった理由を見せられない
+                        .disabled(submission.isRunning)
+                }
                 extraButtons
                 Button(confirmLabel, action: confirm)
                     .keyboardShortcut(.defaultAction)

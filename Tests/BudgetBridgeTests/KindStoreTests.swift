@@ -5,7 +5,7 @@ import Testing
 @testable import BudgetBridge
 @testable import BudgetBridgeCore
 
-/// 一時的に作った本物のフォルダで、支出の種別と色を変える
+/// 一時的に作った本物のフォルダで、設定から支出の種別と色を変える
 @MainActor @Suite final class KindStoreTests {
     private let root: URL
     private let undoManager = UndoManager()
@@ -34,14 +34,10 @@ import Testing
     private var memo: String? { try? String(contentsOf: memoFile, encoding: .utf8) }
     private func write(_ text: String) throws { try Data(text.utf8).write(to: memoFile) }
 
-    /// 画面と同じく、メニューからシートを開いて、旅費の色を選ぶ
-    private func edit(_ store: LedgerStore) throws -> KindEdit {
-        store.budgetSelection = .budget(Self.budget)
-        let sheets = SheetPresenter { store }
-        sheets.editKindsOfSelectedBudget()
-        guard case .kinds(var edit) = sheets.sheet else {
-            throw ChangeRefusal(message: "種別のシートが開かない: \(store.problem ?? "")")
-        }
+    /// 設定で、旅費の色を選ぶ
+    private func edit(_ store: LedgerStore, _ target: SettingsTarget = .common) throws -> KindEdit {
+        store.settings.kinds.choose(target, in: try #require(store.ledger))
+        var edit = try #require(store.settings.kinds.edit)
         edit.selected = "旅費"
         edit.input.choose(Self.blue)
         return edit
@@ -95,8 +91,10 @@ import Testing
     @Test("予算だけの一覧と、どの予算でも使う色を一緒に書き、1 回で取り消せる")
     func writesBoth() async throws {
         let store = await store()
-        var edit = try edit(store)
+        var edit = try edit(store, .budget(Self.budget))
         edit.setSeparate(true)
+        edit.selected = "旅費"
+        edit.input.choose(Self.blue)
         edit.remove("設備")
         try await store.save(edit)
         let budgetMemo = root.appending(path: "2026年度/A_10万円/メモ.txt")
@@ -123,25 +121,25 @@ import Testing
         #expect(memo == "支出の種別: 図書\n")
     }
 
-    @Test("UTF-8 で読めないルートのメモでは、シートを開かず、書き換えない")
+    @Test("UTF-8 で読めないルートのメモでは、変え始められず、書き換えない")
     func unsupported() async throws {
         let data = Data([0x82, 0xA0, 0xFF])
         try data.write(to: memoFile)
         let store = await store()
-        #expect(throws: ChangeRefusal.self) { try edit(store) }
-        #expect(store.problem?.contains("支出の種別が分かりません") == true)
+        #expect(store.settings.kinds.edit == nil)
+        #expect(store.settings.stages.edit == nil)
+        try await store.saveKindSettings()
         #expect(try Data(contentsOf: memoFile) == data)
     }
 
-    @Test("予算のメモを読めないと種別が分からないので、シートを開かずに理由を出す")
+    @Test("予算のメモを読めないと、その予算の種別は変え始められないが、どの予算でも使う一覧は変えられる")
     func unreadableBudgetMemo() async throws {
         try Data([0xFF]).write(to: root.appending(path: "2026年度/A_10万円/メモ.txt"))
         let store = await store()
-        store.budgetSelection = .budget(Self.budget)
-        let sheets = SheetPresenter { store }
-        sheets.editKindsOfSelectedBudget()
-        #expect(sheets.sheet == nil)
-        #expect(store.problem?.contains("支出の種別が分かりません") == true)
+        store.chooseInSettings(Self.budget)
+        #expect(store.settings.kinds.edit == nil)
+        store.settings.kinds.choose(.common, in: try #require(store.ledger))
+        #expect(store.settings.kinds.edit != nil)
     }
 
     @Test("選んだ色を、標準の色より優先する。標準の色が足りない種別にも付けられる")

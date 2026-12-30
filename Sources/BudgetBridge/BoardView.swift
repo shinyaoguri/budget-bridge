@@ -71,6 +71,8 @@ struct BoardView: View {
 /// 予算が 1 つも無いときの案内
 struct EmptyBoardView: View {
     let hasUnread: Bool
+    /// 予算を作ると最初にできる段階
+    var stages = StartingStages.standard
     var createBudget: () -> Void = {}
 
     var title: String { hasUnread ? "まだ取得できていないフォルダがあります" : "段階のフォルダが見つかりません" }
@@ -78,16 +80,11 @@ struct EmptyBoardView: View {
     var explanation: String {
         hasUnread
             ? "取得が終わると、ここに段階が並びます。上の「未取得」を押すと、どのフォルダかが分かります。"
-            : "予算を作ると、\(Self.stageFolders)の段階のフォルダもでき、ここに並びます。Finder で作ったものも読めます。"
+            : "予算を作ると、\(stageFolders)の段階のフォルダもでき、ここに並びます。Finder で作ったものも読めます。"
     }
 
     /// 予算を作ると最初にできるフォルダ。`「10_(未整理)」「20_(検討中)」` の形
-    static var stageFolders: String {
-        let stages = NewBudget.standardStages.map {
-            (name: $0.name, branch: Character?.none, deducts: $0.deducts)
-        }
-        return (Stage.folderNames(for: stages) ?? []).map { "「\($0)」" }.joined()
-    }
+    var stageFolders: String { stages.folderNames.map { "「\($0)」" }.joined() }
 
     var body: some View {
         ContentUnavailableView {

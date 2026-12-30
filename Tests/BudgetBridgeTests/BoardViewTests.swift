@@ -23,8 +23,9 @@ import Testing
         new.name = "科研費A"
         let plan = try new.plan(in: Ledger(), rootName: "研究費")
         #expect(!plan.stages.isEmpty)
-        #expect(EmptyBoardView.stageFolders == plan.stages.map { "「\($0.name)」" }.joined())
-        #expect(EmptyBoardView(hasUnread: false).explanation.contains(EmptyBoardView.stageFolders))
+        #expect(EmptyBoardView(hasUnread: false).stageFolders == plan.stages.map { "「\($0.name)」" }.joined())
+        let view = EmptyBoardView(hasUnread: false)
+        #expect(view.explanation.contains(view.stageFolders))
     }
 
     @Test("予算が無くても与えられた広さを埋め、上の帯の位置を動かさない", arguments: [true, false])

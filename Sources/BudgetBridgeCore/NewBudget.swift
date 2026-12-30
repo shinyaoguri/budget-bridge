@@ -13,7 +13,8 @@ public struct NewBudget: Identifiable, Sendable {
     /// 期間とラベル付きの日付
     public var schedule = ScheduleDraft()
 
-    /// 基本の段階。ほかの段階は、使ったことのあるものを `StageCandidates` から選んで足す。
+    /// 基本の段階。人が変えていなければ、新しい予算はここから始まる (`StartingStages`)。
+    /// ほかの段階は、使ったことのあるものを `StageCandidates` から選んで足す。
     ///
     /// 先頭の「未整理」は、何でもとりあえず入れておく場所。段階を決めない案件と、Gmail の添付が入る
     public static let standardStages: [(name: String, deducts: Bool)] = [
@@ -24,7 +25,7 @@ public struct NewBudget: Identifiable, Sendable {
         let budgets = ledger.budgets
         let isWithoutPeriods = !budgets.isEmpty && budgets.allSatisfy { $0.period == nil }
         period = isWithoutPeriods ? "" : "\(today.month >= 4 ? today.year : today.year - 1)年度"
-        stages = Self.standardStages.map { NewStage(name: $0.name, deducts: $0.deducts) }
+        stages = ledger.startingStages.rows
     }
 
     /// 作るフォルダ
@@ -49,7 +50,7 @@ public struct NewBudget: Identifiable, Sendable {
         let amount = try Self.amount(from: amount)
         let folderName = Self.folderName(name, amount: amount)
         let named = stages.filter { !$0.trimmedName.isEmpty }
-        let stages = try folderNames(of: named)
+        let stages = try Self.folderNames(of: named)
         for text in [period, folderName] + stages { try Self.check(text) }
 
         let path = FolderPath((period.isEmpty ? [] : [period]) + [folderName])
@@ -89,13 +90,14 @@ public struct NewBudget: Identifiable, Sendable {
         guard !NameText.hasUnusableCharacter(folderName) else { throw .unusableCharacter }
     }
 
-    private func folderNames(of stages: [NewStage]) throws(BudgetProblem) -> [String] {
+    /// 番号を付けた、段階のフォルダ名
+    static func folderNames(of stages: [NewStage]) throws(BudgetProblem) -> [String] {
         let names = stages.map(\.trimmedName)
         var seen: Set<String> = []
         for name in names {
-            guard seen.insert(Self.key(of: name)).inserted else { throw .repeatedStage(name) }
+            guard seen.insert(key(of: name)).inserted else { throw .repeatedStage(name) }
         }
-        try Self.checkMarks(in: stages)
+        try checkMarks(in: stages)
         guard names.count >= 2 else { throw .tooFewStages }
         guard let folderNames = Stage.folderNames(for: stages.map { ($0.trimmedName, $0.branch, $0.deducts) })
         else {
@@ -150,6 +152,18 @@ public struct NewStage: Hashable, Sendable, Identifiable {
         self.folder = folder
     }
 
+    /// 行の内容。`id` が違っても、同じことを打っていれば同じになる
+    struct Content: Hashable {
+        let name: String
+        let branch: Character?
+        let deducts: Bool
+        let folder: StageFolder?
+    }
+
+    var content: Content {
+        Content(name: normalizedName, branch: branch, deducts: deducts, folder: folder)
+    }
+
     var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// フォルダから読み直したときの名前
@@ -184,6 +198,8 @@ public enum BudgetProblem: Error, Hashable, Sendable {
     case tangledNames
     /// 名前の全体を囲むか、片方が欠けたかっこがあり、残額に入れない印と読まれる
     case markedStageName(String)
+    /// 新しい予算の段階をメモに並べて書くときの、区切りの読点かコンマがある
+    case separatorInStageName(String)
     /// 日付として読めない。値は項目の名前
     case unreadableDate(String)
     case missingDate(String)

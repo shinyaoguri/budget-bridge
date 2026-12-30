@@ -25,9 +25,8 @@ import Testing
         return ledger
     }
 
-    private static func edit(_ ledger: Ledger, _ path: FolderPath = a) throws -> KindEdit {
-        let budget = try #require(ledger.budgets.first { $0.path == path })
-        return try #require(KindEdit(budget, in: ledger))
+    private static func edit(_ ledger: Ledger, _ target: SettingsTarget = .common) throws -> KindEdit {
+        try #require(KindEdit(target, in: ledger))
     }
 
     @Test("足して色を付けたものを、一覧と色として一緒に書く")
@@ -65,13 +64,16 @@ import Testing
 
     @Test("何も変えなければ、何も書かない")
     func unchanged() throws {
-        for ledger in [Self.ledger(), Self.ledger(root: .text("支出の種別: 旅費 図書"), a: .text("支出の種別: 本"))] {
-            var edit = try Self.edit(ledger)
+        let ledger = Self.ledger(root: .text("支出の種別: 旅費 図書"), a: .text("支出の種別: 本"))
+        for target in [SettingsTarget.common, .budget(Self.a)] {
+            var edit = try Self.edit(ledger, target)
             // 並べ替えて、戻した
-            edit.kinds = edit.kinds.reversed().reversed()
+            edit.kinds = edit.kinds.reversed()
+            edit.kinds = edit.kinds.reversed()
+            #expect(!edit.isChanged)
             let new = try edit.newMemos(root: "支出の種別: 旅費 図書", budget: "支出の種別: 本")
             #expect(new.root == nil)
-            if edit.isSeparate { #expect(new.budget == nil) }
+            #expect(new.budget == nil)
         }
     }
 
@@ -101,26 +103,41 @@ import Testing
         #expect(edit.kinds == ["図書"])
     }
 
-    @Test("この予算だけの一覧にすると、いま並べているものを予算のメモに書き、ほかの予算の一覧は変えない")
-    func separates() throws {
-        var edit = try Self.edit(Self.ledger())
+    @Test("予算を選んでも、別の一覧にするまでは、どの予算でも使う一覧を変えられない")
+    func readOnly() throws {
+        var edit = try Self.edit(Self.ledger(), .budget(Self.a))
+        #expect(!edit.isEditable)
         edit.remove("設備")
+        edit.newName = "図書"
+        edit.add()
+        edit.kinds = ["本"]
+        #expect(edit.kinds == ExpenseKinds.standard.names)
+    }
+
+    @Test("この予算だけの一覧にすると、共通の一覧から始めて予算のメモに書き、ほかの予算の一覧は変えない")
+    func separates() throws {
+        var edit = try Self.edit(Self.ledger(), .budget(Self.a))
         edit.setSeparate(true)
-        #expect(!edit.kinds.contains("設備"))
+        #expect(edit.kinds == ExpenseKinds.standard.names)
+        #expect(edit.isChanged)
+        edit.remove("設備")
         // B の棚は変わらない
         #expect(edit.losses == [.init(kind: "設備", count: 1)])
         let new = try edit.newMemos(root: nil, budget: "終了: 2027-01-31\r\n\r\n文\r\n")
         #expect(new.root == nil)
         #expect(new.budget == "終了: 2027-01-31\r\n支出の種別: 消耗品、旅費、謝金、その他\r\n\r\n文\r\n")
-        // やめると、並べたものを共通の一覧として続ける
+        // やめると、どちらにも書かない
         edit.setSeparate(false)
-        #expect(try edit.newMemos(root: nil, budget: nil).root == "支出の種別: 消耗品、旅費、謝金、その他\n")
+        #expect(edit.kinds == ExpenseKinds.standard.names)
+        #expect(!edit.isChanged)
+        let none = try edit.newMemos(root: nil, budget: nil)
+        #expect(none.root == nil && none.budget == nil)
     }
 
     @Test("この予算だけの一覧をやめると、予算の一覧だけを消し、共通の一覧に戻す")
     func joins() throws {
         let memo = "支出の種別: 図書\n終了: 2027-01-31\n"
-        var edit = try Self.edit(Self.ledger(root: .text("支出の種別: 旅費、設備\n"), a: .text(memo)))
+        var edit = try Self.edit(Self.ledger(root: .text("支出の種別: 旅費、設備\n"), a: .text(memo)), .budget(Self.a))
         #expect(edit.isSeparate)
         #expect(edit.kinds == ["図書"])
         edit.setSeparate(false)
@@ -149,7 +166,10 @@ import Testing
         edit.remove("設備")
         #expect(!edit.isOutdated(in: Self.ledger(root: .text("旅費の色: #000000"))))
         #expect(edit.isOutdated(in: changed))
-        #expect(edit.isOutdated(in: Self.ledger(a: .text("支出の種別: 図書"))))
+        // 予算の一覧は、共通の一覧に書くことと関わらない
+        let own = Self.ledger(a: .text("支出の種別: 図書"))
+        #expect(!edit.isOutdated(in: own))
+        #expect(try Self.edit(Self.ledger(), .budget(Self.a)).isOutdated(in: own))
     }
 
     @Test("色が決まっていなければ、選んでいない種別でも理由を出す。消した種別は問わない")
@@ -164,21 +184,23 @@ import Testing
         #expect(throws: Never.self) { try edit.check() }
     }
 
-    @Test("メモを読めていなければ開かない。ルート自身が予算なら、分けられない")
+    @Test("メモを読めていなければ開かない。ルート自身が予算なら、共通の一覧だけを変えられる")
     func opens() throws {
-        for ledger in [Self.ledger(root: .unread), Self.ledger(a: .unsupported)] {
-            #expect(KindEdit(ledger.budgets[0], in: ledger) == nil)
-        }
+        #expect(KindEdit(.common, in: Self.ledger(root: .unread)) == nil)
+        #expect(KindEdit(.budget(Self.a), in: Self.ledger(a: .unsupported)) == nil)
+        #expect(KindEdit(.common, in: Self.ledger(a: .unsupported)) != nil)
+        #expect(KindEdit(.budget(FolderPath(["無い"])), in: Self.ledger()) == nil)
         var ledger = Ledger.read(root: .folder("科研費_10万円", [.folder("20_発注済"), .folder("80_完了")]))
         let memo = "支出の種別: 図書\n"
         ledger.rootMemo = .text(memo)
         ledger.budgetMemos[FolderPath()] = .text(memo)
-        var edit = try Self.edit(ledger, FolderPath())
+        #expect(KindEdit(.budget(FolderPath()), in: ledger) == nil)
+        var edit = try Self.edit(ledger)
         edit.setSeparate(true)
         #expect(!edit.isSeparate)
         edit.newName = "本"
         edit.add()
-        let new = try edit.newMemos(root: memo, budget: memo)
+        let new = try edit.newMemos(root: memo, budget: nil)
         #expect(new.root == "支出の種別: 図書、本\n")
         #expect(new.budget == nil)
     }
