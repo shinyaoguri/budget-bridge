@@ -6,25 +6,9 @@ import Testing
 @Suite struct RootGuideTests {
     private let text = RootGuide.agents.text
 
-    /// 字下げした図を、フォルダの木として読む
-    private func diagram() -> [(depth: Int, name: String)] {
-        text.split(separator: "\n").filter { $0.hasPrefix("    ") }.compactMap { line in
-            let indent = line.prefix { $0 == " " }.count
-            guard let end = line.firstIndex(of: "/") else { return nil }
-            return ((indent - 4) / 2, String(line[..<end].dropFirst(indent)))
-        }
-    }
-
-    private func nodes(_ lines: ArraySlice<(depth: Int, name: String)>, depth: Int = 0) -> [FolderNode] {
-        let starts = lines.indices.filter { lines[$0].depth == depth }
-        return zip(starts, starts.dropFirst() + [lines.endIndex]).map { start, end in
-            .folder(lines[start].name, nodes(lines[(start + 1)..<end], depth: depth + 1))
-        }
-    }
-
     @Test("図のとおりに置くと、案内の式と同じ残額になる")
     func example() throws {
-        let ledger = Ledger.read(root: .folder("研究費", nodes(diagram()[...])))
+        let ledger = Ledger.read(root: .folder("研究費", FolderDiagram.folders(in: text)))
         #expect(ledger.reviews.isEmpty)
         #expect(ledger.others.isEmpty)
         let budget = try #require(ledger.budgets.first)

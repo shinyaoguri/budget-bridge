@@ -60,6 +60,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - シートから行う操作は `SheetSubmission` で行い、できなかった理由をシートに出す。帯はシートの後ろに隠れるので、できたときの知らせだけを渡す
 - フォルダの変更もメモの保存も、`FolderChangeQueue.add` に並べて行う。知らない形式のフォルダを変えないための確認が、ここにある
 - ルートに置く AI 向けの案内は `RootGuide.agents`。このリポジトリの `AGENTS.md` とは別のもの。文章を変えたら、規則を知らない AI に頼んで効くことを確かめる ([ADR 0149](docs/decisions/0149-guide-for-agents.md))
+- `docs/moving-in.md` は、ほかの方法から引っ越す人が AI に読ませる手順書。`main` に入るとすぐ使われる。文章を変えたら、規則を知らない AI に架空の表で引っ越させ、できたフォルダをアプリの読み方に通す ([ADR 0261](docs/decisions/0261-moving-in-with-agents.md))
 - 案件の名前は `CaseName.standardFolderName` だけで作る。別の意味に読まれる形や隠しフォルダになる形を、ここで断っている
 - フォルダの読み取りと変更は、Google Drive の取得を待って長く止まることがある。画面のスレッドからも、Swift の並行処理のスレッドからも直接呼ばない
 - `.github/ISSUE_TEMPLATE/bug.yml` の名前と、欄の id `diagnostics` を変えない。配ったアプリが、この 2 つを URL に入れて開く
