@@ -102,13 +102,53 @@ import Testing
         }
     }
 
-    @Test("案件の中は読まない")
-    func skipsCaseContents() throws {
-        try folder("科研費A_10万円/20_発注済/Acme 電球_500円/控え")
+    @Test("案件の中は、すぐ下のフォルダの名前だけを使う", arguments: [true, false])
+    func caseContents(fetching: Bool) throws {
+        try folder("科研費A_10万円/20_発注済/Acme 電球_500円/控え/2026-12-22_机_900円")
+        try file("科研費A_10万円/20_発注済/Acme 電球_500円/請求書_500円.pdf")
         try folder("科研費A_10万円/80_完了")
-        let scan = try FolderScanner.scan(root, fetching: false)
-        #expect(!scan.urls.keys.contains { $0.name == "控え" })
+        let scan = try FolderScanner.scan(root, fetching: fetching)
+        #expect(
+            !scan.urls.keys.contains { $0.name?.contains("机") == true || $0.name?.contains("請求書") == true })
         #expect(scan.ledger.unread.isEmpty)
+        #expect(scan.ledger.reviews.isEmpty)
+    }
+
+    @Test("同じ名前の案件がある所へ mv して、中に入った案件を知らせる", arguments: [true, false])
+    func caseInsideCase(fetching: Bool) throws {
+        let name = "A4:B5 用紙_500円"
+        let source = try folder("科研費A_10万円/20_発注済/\(name)")
+        let destination = try folder("科研費A_10万円/80_完了/\(name)")
+        let move = try Process.run(URL(filePath: "/bin/mv"), arguments: [source.path, destination.path])
+        move.waitUntilExit()
+        #expect(move.terminationStatus == 0)
+
+        let scan = try FolderScanner.scan(root, fetching: fetching)
+        let shown = "A4/B5 用紙_500円"
+        let path = FolderPath(["科研費A_10万円", "80_完了", shown, shown])
+        #expect(scan.ledger.reviews.map(\.path) == [path])
+        #expect(scan.ledger.reviews.map(\.reason) == [.caseInsideCase])
+        #expect(scan.ledger.balance(of: scan.ledger.budgets[0])?.isIncomplete == true)
+        // 「Finder で表示」と「対象外にする」が、その場所を使う
+        #expect(manager.fileExists(atPath: try #require(scan.urls[path]).path))
+    }
+
+    @Test("案件の中を読めないか、リンクなら、読めていないとは言わない")
+    func unreadableCase() throws {
+        let locked = try folder("科研費A_10万円/20_発注済/Acme 電球_500円")
+        try folder("科研費A_10万円/20_発注済/Acme 電球_500円/Acme 電球_500円")
+        try folder("科研費A_10万円/80_完了")
+        let elsewhere = try folder("_別の場所/Acme 机_900円").deletingLastPathComponent()
+        try manager.createSymbolicLink(
+            at: root.appending(path: "科研費A_10万円/20_発注済/Acme 机_300円"), withDestinationURL: elsewhere)
+        try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        defer { try? manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+
+        let ledger = try ledger()
+        #expect(ledger.budgets[0].cases.count == 2)
+        #expect(ledger.unread.isEmpty)
+        #expect(ledger.reviews.isEmpty)
+        #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == false)
     }
 
     @Test("番号を付け忘れた段階を、中の書類から見つける")

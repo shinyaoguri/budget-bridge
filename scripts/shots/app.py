@@ -69,7 +69,7 @@ class Screen:
 
     def __init__(self, app, pointer, work):
         self.pointer = pointer
-        root = work / "研究費"
+        self.root = root = work / "研究費"
         make(root, SAMPLE)
         subprocess.run(["defaults", "delete", BUNDLE_ID], capture_output=True)
         self.process = subprocess.Popen(
@@ -164,6 +164,19 @@ def edited_items(screen):
     screen.click("購入先", 256)
 
 
+def moved_outside(screen):
+    """アプリを開いたまま、ほかで間違えて動かす。1 つは無い段階へ、1 つは同じ名前の案件の中へ。"""
+    board(screen)
+    budget = screen.root / f"{YEAR}年度/科研費A_120万円"
+    parts = f"{YEAR}-05-02_見本の部品_86000円_#消耗品"
+    (budget / "80_完了" / parts).mkdir()
+    (budget / "20_発注済" / parts).rename(budget / "80_完了" / parts / parts)
+    (budget / f"20_発注済/{YEAR}-06-01_見本のノートPC_248000円_#設備").rename(budget / "25_受取済")
+    (budget / "30_発注済み").mkdir()
+    time.sleep(4)
+    screen.click("確認が必要")
+
+
 def new_case(screen):
     board(screen)
     screen.menu("ファイル", "新しい案件…")
@@ -195,6 +208,7 @@ SCREENS = [
     ("app-hidden-edit", "金額を隠したまま、金額の欄を押した", hidden_edit),
     ("app-hidden-budget", "金額を隠した、予算の編集", hidden_budget),
     ("app-edited-items", "案件のメモの項目を直して消した後", edited_items),
+    ("app-moved-outside", "ほかで間違えて動かした案件の知らせ", moved_outside),
     ("app-new-case", "新しい案件", new_case),
     ("app-calendar", "日付のカレンダー", calendar),
     ("app-new-budget", "新しい予算", lambda screen: screen.menu("ファイル", "新しい予算…")),

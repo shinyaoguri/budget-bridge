@@ -158,6 +158,86 @@ import Testing
         #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == true)
     }
 
+    @Test(
+        "案件の中の、別の案件らしいフォルダを知らせ、残額を不完全にする。日付だけのフォルダや対象外では知らせない",
+        arguments: [
+            ("電球_500円", true), ("机_900円", true), ("机_$120", true), ("机_900円_100円", true),
+            ("控え", false), ("2026-12-22 納品", false), ("10_見積", false), ("_机_900円", false), ("_控え", false),
+        ])
+    func caseInsideCase(name: String, isReported: Bool) throws {
+        let ledger = Ledger.read(
+            root: budget([
+                .folder("20_発注済", [.folder("電球_500円", [.folder(name), .file("控え_900円")])]), .folder("80_完了"),
+            ]))
+        let inner = path("2026年度", "科研費A_10万円", "20_発注済", "電球_500円", name)
+        #expect(ledger.reviews == (isReported ? [Review(path: inner, reason: .caseInsideCase)] : []))
+        // 対象外にしたものは、戻せるように残す。関係の無い `_控え` は並べない
+        #expect(ledger.excluded == (name == "_机_900円" ? [inner] : []))
+        let balance = try #require(ledger.balance(of: ledger.budgets[0]))
+        #expect(balance.deducted == 500)
+        #expect(balance.isIncomplete == isReported)
+    }
+
+    @Test("金額の無い案件も、大文字と小文字だけが違う同じ名前の案件に入れば知らせる")
+    func sameNameInsideCase() {
+        let ledger = Ledger.read(
+            root: budget([.folder("20_(検討中)", [.folder("Cable", [.folder("cable")])]), .folder("80_完了")]))
+        #expect(ledger.reviews.map(\.reason) == [.caseInsideCase])
+    }
+
+    @Test(
+        "送り仮名や空白だけが違う段階を知らせる。残額は変えない",
+        arguments: [
+            ("発注済", "発注済み", true), ("支払い済", "支払済み", true), ("見積中", "見積 もり中", true), ("ABC確認", "abc確認", true),
+            ("発注", "発注済", false), ("発注済", "発注中", false), ("確認した", "確認する", false), ("完了", "支払完了", false),
+            ("みつもり", "はっちゅう", false), ("発注済", "発注済", false),
+        ])
+    func similarStages(first: String, second: String, isReported: Bool) throws {
+        let ledger = Ledger.read(
+            root: budget([
+                .folder("20_\(first)", [.folder("電球_500円")]), .folder("25_\(second)"), .folder("80_完成"),
+            ]))
+        let name = try #require(Stage(folderName: "20_\(first)")).name
+        #expect(
+            ledger.reviews
+                == (isReported
+                    ? [
+                        Review(
+                            path: path("2026年度", "科研費A_10万円", "25_\(second)"),
+                            reason: .similarStage(name: name))
+                    ] : []))
+        #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == false)
+    }
+
+    @Test("流れが違えば、段階の名前が似ていても知らせない")
+    func similarStagesInFlows() {
+        let ledger = Ledger.read(
+            root: .folder(
+                "科研費A_10万円",
+                [
+                    .folder("20_発注済"), .folder("80_完了"),
+                    .folder("出張", [.folder("20_発注済み"), .folder("80_完了")]),
+                ]))
+        #expect(ledger.budgets.first?.stages.count == 4)
+        #expect(ledger.reviews.isEmpty)
+    }
+
+    @Test("似た名前の段階があっても、予算を変えられ、空のほうを消せる")
+    func editsSimilarStages() throws {
+        let ledger = Ledger.read(
+            root: .folder(
+                "研究費",
+                [
+                    .folder(
+                        "科研費A_10万円",
+                        [.folder("20_発注済", [.folder("電球_500円")]), .folder("25_発注済み"), .folder("80_完了")])
+                ]))
+        #expect(ledger.reviews.count == 1)
+        #expect(Ledger.reads(ledger.budgets, rootName: "研究費"))
+        let edit = BudgetEdit(ledger.budgets[0])
+        #expect(edit.flows[0].stages.map { edit.canRemove($0, in: ledger) } == [false, true, true])
+    }
+
     @Test("番号の範囲に関わる確認はせず、段階が 1 つしか無いことだけを知らせる")
     func stageReviews() {
         // 80 番台が無く、日付も予算の金額も無い

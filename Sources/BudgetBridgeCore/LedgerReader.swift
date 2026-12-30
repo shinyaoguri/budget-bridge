@@ -73,11 +73,16 @@ private struct LedgerReader {
         ledger.budgets[budget].stages += stages.map {
             StageFolder(path: path.appending($0.folder.name), stage: $0.stage, flow: flow)
         }
-        for (folder, stage) in stages {
+        for (index, item) in stages.enumerated() {
+            let (folder, stage) = item
             let stagePath = path.appending(folder.name)
             if folder.content == .unreadFolder { ledger.unread.append(stagePath) }
             if stage.hasUnclosedMark {
                 ledger.reviews.append(Review(path: stagePath, reason: .unclosedStageMark))
+            }
+            if let similar = stages[..<index].first(where: { $0.stage.isSimilar(to: stage) }) {
+                ledger.reviews.append(
+                    Review(path: stagePath, reason: .similarStage(name: similar.stage.name)))
             }
             for child in folder.children {
                 let childPath = stagePath.appending(child.name)
@@ -102,6 +107,7 @@ private struct LedgerReader {
                     Case(
                         path: childPath, stage: stage, flow: flow, name: reading.name, issues: reading.issues)
                 )
+                readInside(child, at: childPath)
             }
         }
     }
@@ -163,6 +169,28 @@ private struct LedgerReader {
     private static func isNamedLikeCase(_ folder: FolderNode) -> Bool {
         let name = CaseName.read(folder.name).name
         return name.date != nil || name.amount != nil || name.foreignAmount != nil
+    }
+
+    /// 間違えて中に入った、別の案件らしいフォルダを知らせる。対象外にしたものは、戻せるように残す
+    private mutating func readInside(_ item: FolderNode, at path: FolderPath) {
+        for folder in item.folders {
+            let isExcluded = ExclusionMark.isMarked(folder.name)
+            let name = isExcluded ? ExclusionMark.unmarking(folder.name) : folder.name
+            guard let name, Self.isCase(name, insideCase: item.name) else { continue }
+            if isExcluded {
+                ledger.excluded.append(path.appending(folder.name))
+            } else {
+                ledger.reviews.append(Review(path: path.appending(folder.name), reason: .caseInsideCase))
+            }
+        }
+    }
+
+    /// 案件の中は自由に使えるので、日付だけのフォルダ (`2026-12-22 納品`) は、別の案件とはみなさない
+    private static func isCase(_ name: String, insideCase parent: String) -> Bool {
+        if FolderPath([name]).key == FolderPath([parent]).key { return true }
+        let reading = CaseName.read(name)
+        return reading.name.amount != nil || reading.name.foreignAmount != nil
+            || reading.issues.contains { if case .multipleAmounts = $0 { true } else { false } }
     }
 
     private mutating func reviewDuplicates() {

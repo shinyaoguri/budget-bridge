@@ -88,8 +88,23 @@ public struct Review: Hashable, Sendable {
         case looseDocument
         /// 残額に入れない印のかっこの、片方が欠けた段階
         case unclosedStageMark
+        /// 案件の中に、別の案件らしいフォルダがある。同じ名前の案件がある所へ移すと、こうなる
+        case caseInsideCase
+        /// 案件だったフォルダが、段階として読まれている。無い段階へ移すと、こうなる
+        /// - Parameter name: 案件だったときのフォルダ名
+        case caseReadAsStage(name: String)
+        /// 隣の段階と、送り仮名などのほかは同じ名前の段階
+        /// - Parameter name: 似ている段階の名前
+        case similarStage(name: String)
     }
 
     public let path: FolderPath
     public let reason: Reason
+}
+
+extension Ledger {
+    /// 名前や置き方を読み違えているかもしれないもの。似た名前の段階は、名前のとおりに読めているので含まない
+    var misreadings: [Review] {
+        reviews.filter { if case .similarStage = $0.reason { false } else { true } }
+    }
 }
