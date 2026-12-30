@@ -574,8 +574,20 @@ extension LedgerStore {
     /// - Returns: 名前を変えているところ。すぐに保存できず、入力に残しただけなら `nil`
     @discardableResult
     func chooseKind(_ kind: String?, in kinds: ExpenseKinds, for id: CaseEdit.ID) -> Task<Void, Never>? {
+        saveChoice(for: id) { $0.chooseKind(kind, in: kinds) }
+    }
+
+    /// カレンダーで日付を選ぶ。種別と同じく、「保存」を待たずに名前を変える
+    @discardableResult
+    func chooseDay(_ day: CalendarDate?, for id: CaseEdit.ID) -> Task<Void, Never>? {
+        saveChoice(for: id) { $0.chooseDay(day) }
+    }
+
+    private func saveChoice(
+        for id: CaseEdit.ID, _ choose: (inout CaseEdit) -> String?
+    ) -> Task<Void, Never>? {
         var name: String?
-        updateEdit(id) { name = $0.chooseKind(kind, in: kinds) }
+        updateEdit(id) { name = choose(&$0) }
         guard let edit, let name else { return nil }
         return Task { await rename(edit, to: name) }
     }

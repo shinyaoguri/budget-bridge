@@ -285,6 +285,65 @@ import Testing
         #expect(!edit.isDirty)
     }
 
+    private func day(_ day: Int) throws -> CalendarDate {
+        try #require(CalendarDate(year: 2026, month: 12, day: day))
+    }
+
+    @Test("カレンダーで日付を選ぶと、今の名前から日付だけを変えて保存し、ほかの入力を残す。取り消しても残る")
+    func choosesDay() throws {
+        var edit = CaseEdit(card: try card("電球_500円_#急ぎ"))
+        edit.draft.amount = "600円"
+        #expect(edit.chooseDay(try day(22)) == "2026-12-22_電球_500円_#急ぎ")
+        #expect(edit.isSaving)
+        #expect(edit.losesInputOnClose)
+        // 保存が終わるまでは、次を選べない
+        #expect(edit.chooseDay(try day(23)) == nil)
+        // 改名の前に読んだ結果が、先に届くことがある
+        edit.follow(try card("電球_500円_#急ぎ"))
+        edit.follow(try card("2026-12-22_電球_500円_#急ぎ"))
+        #expect(!edit.isRenamedElsewhere)
+        #expect(edit.nameToSave == "2026-12-22_電球_600円_#急ぎ")
+        edit.follow(try card("電球_500円_#急ぎ"))
+        #expect(!edit.isRenamedElsewhere)
+        #expect(edit.nameToSave == "電球_600円_#急ぎ")
+    }
+
+    @Test("カレンダーで日付を消せる。暦に無い日付も、選べば直る")
+    func clearsDay() throws {
+        var edit = CaseEdit(card: try card("2026-12-22_電球_500円"))
+        #expect(edit.chooseDay(nil) == "電球_500円")
+        #expect(!edit.losesInputOnClose)
+        var impossible = CaseEdit(card: try card("2026-02-30_電球_500円"))
+        #expect(impossible.chooseDay(try day(22)) == "2026-12-22_電球_500円")
+    }
+
+    @Test("今と同じ日を選んだら、書き方が標準でなくても名前を変えない", arguments: ["2026-12-22_電球_500円", "20261222 電球 500円"])
+    func choosesSameDay(folderName: String) throws {
+        var edit = CaseEdit(card: try card(folderName))
+        #expect(edit.chooseDay(try day(22)) == nil)
+        #expect(!edit.isSaving)
+        #expect(!edit.isDirty)
+    }
+
+    @Test("打ちかけの日付があるときに、ほかで別の日付に変われば、行き違いとして知らせる")
+    func redatedElsewhere() throws {
+        var edit = CaseEdit(card: try card("2026-12-01_電球_500円"))
+        edit.draft.date = "2026-12-22"
+        edit.follow(try card("2026-12-10_電球_500円"))
+        #expect(edit.isRenamedElsewhere)
+        #expect(edit.draft.date == "2026-12-22")
+        #expect(edit.chooseDay(try day(23)) == nil)
+    }
+
+    @Test(
+        "欄に打った日付を読む。空か、読めなければ無い",
+        arguments: [("2026/12/22", 22), ("20261222", 22), ("", nil), ("2026-12-32", nil), ("12-22", nil)])
+    func readsDay(text: String, expected: Int?) throws {
+        var draft = CaseDraft()
+        draft.date = text
+        #expect(draft.day == (try expected.map { try day($0) }))
+    }
+
     @Test("名前を決められない案件で種別を選んだら、入力に残して「保存」に任せる", arguments: ["電球_500円_600円"])
     func choosesKindWithoutName(folderName: String) throws {
         var edit = CaseEdit(card: try card(folderName))

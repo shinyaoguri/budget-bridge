@@ -114,4 +114,24 @@ import Testing
         #expect(mixed.lines.map(\.name) == ["種別"])
         #expect(mixed.body == "担当: ではない文")
     }
+
+    @Test("消した後に文章を直してから戻しても、名前を直しても、読み直したときに同じになる")
+    func restoresAndRenames() {
+        let broken = shortest { text in
+            Memo(text: text).lines.indices.contains { index in
+                var edit = MemoEdit(text: text)
+                guard let name = edit.draft.lines[index].name else { return false }
+                edit.removeItem(at: index)
+                let isRemoved = edit.removedItem != nil
+                edit.draft.body += "続き"
+                edit.restoreItem()
+                let isBack = !isRemoved || edit.draft.lines.contains { $0.name == name }
+
+                var renamed = MemoEdit(text: text)
+                renamed.typeName("発注先", at: index)
+                return !isBack || !rereadsSame(edit.draft) || !rereadsSame(renamed.draft)
+            }
+        }
+        #expect(broken == nil)
+    }
 }

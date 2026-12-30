@@ -122,6 +122,22 @@ import Testing
         #expect(try names() == ["電球_500円_#旅費", "工具 800円"])
     }
 
+    @Test("詳細のカレンダーで日付を選ぶと、すぐに名前が変わり、ほかの入力は残る。⌘Z で戻る")
+    func choosesDay() async throws {
+        let store = try await store()
+        try edit(store) { $0.amount = "600円" }
+        let id = try #require(store.edit).id
+        await store.chooseDay(CalendarDate(year: 2026, month: 12, day: 22), for: id)?.value
+        try await wait { store.edit?.card.folderName == "2026-12-22_電球_500円" }
+        #expect(try names() == ["2026-12-22_電球_500円", "工具 800円"])
+        #expect(store.edit?.nameToSave == "2026-12-22_電球_600円")
+
+        undoManager.undo()
+        try await wait { store.edit?.card.folderName == "電球_500円" }
+        #expect(try names() == ["電球_500円", "工具 800円"])
+        #expect(store.edit?.nameToSave == "電球_600円")
+    }
+
     @Test("種別を選んですぐに別の案件を開いても、確かめずに開き、種別は保存される")
     func choosesKindAndLeaves() async throws {
         let store = try await store()
