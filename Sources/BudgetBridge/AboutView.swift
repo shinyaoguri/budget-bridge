@@ -5,6 +5,8 @@ struct AboutInfo {
     static let developer = (name: "shinyaoguri", url: URL(string: "https://github.com/shinyaoguri")!)
     /// 版ごとの変更内容のページ
     static let changesURL = URL(string: "https://github.com/shinyaoguri/budget-bridge/releases")!
+    /// 開発を応援する人のためのページ。アプリからはブラウザで開くだけにする
+    static let supportURL = URL(string: "https://github.com/sponsors/shinyaoguri")!
 
     let version: String
     /// 著作権の表示。開発者の名前から、その人のページを開ける
@@ -46,6 +48,8 @@ struct AboutView: View {
                 Text(info.copyright).foregroundStyle(.secondary)
                 Button("オープンソースライセンス") { openWindow(id: LicensesView.windowID) }
                     .buttonStyle(.link)
+                Link("開発を応援する", destination: AboutInfo.supportURL)
+                    .help("GitHub Sponsors を開く")
             }
             .font(.subheadline)
             .padding(.top, 24)
