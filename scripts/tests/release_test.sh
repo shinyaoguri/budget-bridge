@@ -61,8 +61,10 @@ expect_version "2 桁へ繰り上がる" v0.10.0 "feat: 作る" tag:v0.9.0 "feat
 expect_version "2 桁の版を文字の順で比べない" v0.10.1 "feat: 作る" tag:v0.9.0 "feat: 足す" tag:v0.10.0 "fix: 直す"
 expect_version "版ではないタグを見ない" v0.1.1 "feat: 作る" tag:v0.1.0 "chore: 印" tag:v9.0.0-beta tag:nightly "fix: 直す"
 expect_version "型に似ているだけの題を数えない" "" "feat: 作る" tag:v0.1.0 "feature: 足す" "fix 直す"
+expect_version "スキルだけの変更では出さない" "" "feat: 作る" tag:v0.1.0 "feat(skill): 足す" "fix(skill)!: 変える"
+expect_version "スキルの変更を、アプリの変更に混ぜない" v0.1.1 "feat: 作る" tag:v0.1.0 "feat(skill): 足す" "fix: 直す"
 
-history "feat: 前の版の機能" tag:v0.1.0 "feat(ui): 並べ替える (#5)" "fix: 金額: 0 円を読む (#6)" "ci: 見えない変更 (#7)" "feat!: 名前を変える (#8)"
+history "feat: 前の版の機能" tag:v0.1.0 "feat(ui): 並べ替える (#5)" "fix: 金額: 0 円を読む (#6)" "ci: 見えない変更 (#7)" "feat!: 名前を変える (#8)" "feat(skill): スキルに足す (#9)"
 # shellcheck disable=SC2016 # バッククォートは Markdown の記号で、展開させない
 check "ノートの中身" '## 互換性のない変更
 
