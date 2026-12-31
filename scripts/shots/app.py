@@ -206,6 +206,10 @@ def settings(pane=None):
     return open_settings
 
 
+def about(screen):
+    screen.menu("BudgetBridge", "BudgetBridge について")
+
+
 def budget_stages(screen):
     """段階の設定で、1 つ目の予算を選ぶ。"""
     settings("段階")(screen)
@@ -241,6 +245,7 @@ SCREENS = [
     ("app-settings-stages", "設定の段階 (これから作る予算)", settings("段階")),
     ("app-settings-budget-stages", "設定の段階 (1 つの予算)", budget_stages),
     ("app-settings-kinds", "設定の支出の種別", settings("支出の種別")),
+    ("app-about", "BudgetBridge について", about),
     ("app-hidden-settings", "金額を隠した、設定の段階", hidden_settings),
 ]
 

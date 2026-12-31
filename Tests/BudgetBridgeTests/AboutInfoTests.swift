@@ -32,4 +32,14 @@ import Testing
         let info = AboutInfo(info: try #require(plist as? [String: Any]))
         #expect(info.copyright.runs.contains { $0.link == AboutInfo.developer.url })
     }
+
+    @Test("「開発を応援する」の行き先は、リポジトリの「Sponsor」ボタンと同じ")
+    func supportPage() throws {
+        let file = URL(filePath: #filePath).deletingLastPathComponent()
+            .appending(path: "../../.github/FUNDING.yml").standardizedFileURL
+        let accounts = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+            .filter { $0.hasPrefix("github: ") }.map { $0.dropFirst("github: ".count) }
+        let pages = accounts.map { "https://github.com/sponsors/\($0)" }
+        #expect(pages == [AboutInfo.supportURL.absoluteString])
+    }
 }
