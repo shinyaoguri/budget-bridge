@@ -30,7 +30,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 研究費の予算と会計手続きを、フォルダの場所と名前だけで管理する macOS アプリ。専用のデータベースは持たない ([ADR 0002](docs/decisions/0002-folders-as-the-only-record.md))
 - 残額・段階・段階の並び順に関わることは名前だけに書き、ほかの情報は `メモ.txt` に置く (請求書番号もここ)。設定から、ほかのフォルダを名前や場所で指さない ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md))
 - アプリのコードは 3 つに分ける。`Sources/BudgetBridgeCore/` は名前とメモの解釈と計算で、画面とファイルシステムに触れるコードを置かない。`Sources/BudgetBridgeFiles/` は実際のフォルダの読み取りと変更。`Sources/BudgetBridge/` は画面
-- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト・リリースのスクリプトのテスト・リリースした見本の検査・Gmail の取り込みと、画面を PR に載せるスクリプトのテスト。node が要る)。CI の `swift` は、これと `./scripts/build-app.sh`、`./scripts/check-launch.sh` (起動するか)、`./scripts/make-dmg.sh` を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
+- 検証は `./scripts/check.sh` (整形の検査・ビルド・テスト・リリースのスクリプトのテスト・リリースした見本の検査・Gmail の取り込み・スマホの AI 向けのスキル・画面を PR に載せるスクリプトのテスト。node と python3 が要る)。CI の `swift` は、これと `./scripts/build-app.sh`、`./scripts/check-launch.sh` (起動するか)、`./scripts/make-dmg.sh` を呼ぶ。整形は `swift format --in-place --recursive Package.swift Sources Tests` で直す
 - 見た目を変える PR には、変更前と変更後の画面を載せる。CI の `visual-evidence.yml` が前後を撮り、変わったものを Gyazo に上げてコメントに並べる。PR 本文の「見た目の変化」には、どの画面 (`app-board` など) の何がどう変わったかを書く。変えた所が撮る画面に写らなければ、同じ PR で `scripts/shots/app.py` の `SCREENS` に足す (変更前もその操作で撮られる)。コメントが付いたら、変えた所が写っているかを画像で確かめる ([ADR 0234](docs/decisions/0234-before-and-after-screenshots.md))
 - 機能を足す・変える PR には、その振る舞いのテストを含める。失敗する場合か境界の値を 1 つ以上入れ、実装を一時的に壊してテストが落ちることを確かめる。画面の部品 (View) は自動ではほとんどテストしていないので、処理は `LedgerStore` か `BudgetBridgeCore` に置いてテストし、画面で確かめたことと確かめていないことを PR の「確認方法」に書く
 - **機能を触る前に、[docs/architecture.md](docs/architecture.md) からその機能の項目を読む。** 受け持つ型と守ることは、そこにしか書いていない。型の名前か言葉で引く (例: `grep -n '検索' docs/architecture.md`)
@@ -49,6 +49,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 書類の元を残すかは、書類を読み始めるときの設定 (`LedgerStore.keepsOriginals`) で決め、`SourceDocument.isMovable` に持たせる。後の処理で設定を読み直さない。途中で変えられると、画面で伝えたことと違う動きになる ([ADR 0240](docs/decisions/0240-keep-or-move-originals.md))
 - `メモ.txt` などの保存に `Data` の `.atomic` を使わない。Google Drive で別のファイルとして扱われるおそれがある ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
 - 書類は、案件に写しを置き終えてから元をゴミ箱へ移す。逆にしない。リンクの先や、ほかのアプリが管理しているファイルは片付けない ([ADR 0089](docs/decisions/0089-move-documents-into-cases.md))
+- 名前か `メモ.txt` の規則を変えたら、`plugins/budget-bridge/` のスキルも同じ PR で直す。`LedgerFormat.current` を上げるときは、対応したスキルを先に届ける ([ADR 0265](docs/decisions/0265-skill-for-phone.md))
 - 名前の読み方を変えて、前の版のアプリが残額を違って出すか、書き込んで壊すようになるときは、`LedgerFormat.current` を上げる。メモの項目を足すだけなら上げない。上げても、前の番号のフォルダはその番号の規則のまま読み書きできるようにし、黙って移行しない ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md) の「互換性」)
 - テストで使う設定は `TemporaryDefaults` で作る。`UserDefaults(suiteName:)` に名前を渡すと、実行するたびに `~/Library/Preferences` にファイルが残る
 - `scripts/shots/` の見本の予算は、公開の PR に画像で載る。実在の名前や金額を足さない。押す所は画面の文字を読んで探すので、画面の言葉やメニューの名前を変えたら `app.py` の操作も直す

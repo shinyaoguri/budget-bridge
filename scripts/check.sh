@@ -19,6 +19,9 @@ echo "== dSYM のテスト"
 echo "== Gmail の取り込みのテスト"
 node --test "gmail-import/tests/*.test.mjs"
 
+echo "== スマホの AI 向けのスキルのテスト"
+python3 scripts/tests/skill_test.py
+
 echo "== 画面を PR に載せるスクリプトのテスト"
 node --test scripts/tests/shots.test.mjs
 

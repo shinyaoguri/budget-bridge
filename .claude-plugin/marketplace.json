@@ -1,0 +1,12 @@
+{
+  "name": "budget-bridge",
+  "description": "BudgetBridge の予算のフォルダを、AI から扱うためのスキル",
+  "owner": { "name": "Shinya Oguri" },
+  "plugins": [
+    {
+      "name": "budget-bridge",
+      "source": "./plugins/budget-bridge",
+      "description": "Google Drive に置いた BudgetBridge の予算に、チャットから案件を作る"
+    }
+  ]
+}

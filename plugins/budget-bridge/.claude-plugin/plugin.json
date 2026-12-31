@@ -1,0 +1,8 @@
+{
+  "name": "budget-bridge",
+  "displayName": "BudgetBridge",
+  "version": "0.1.2",
+  "description": "Google Drive に置いた BudgetBridge の予算に、チャットから案件を作る",
+  "author": { "name": "Shinya Oguri", "url": "https://github.com/shinyaoguri/budget-bridge" },
+  "license": "MIT"
+}

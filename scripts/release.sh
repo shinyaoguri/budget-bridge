@@ -29,9 +29,10 @@ titles_since() {
     git log --reverse --format=%s "${1:+$1..}HEAD"
 }
 
-# 題の分類。利用者に見えない変更は空
+# 題の分類。利用者に見えない変更は空。スキルはアプリに入らず、自分の版を持つので数えない (docs/decisions/0265)
 kind_of() {
     [[ $1 =~ $title_pattern ]] || return 0
+    [[ ${BASH_REMATCH[2]} != "(skill)" ]] || return 0
     if [[ -n ${BASH_REMATCH[3]} ]]; then
         echo breaking
         return
