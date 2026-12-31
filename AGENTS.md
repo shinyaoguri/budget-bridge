@@ -41,7 +41,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 同梱するものや署名を変えたら `./scripts/check-launch.sh` を通す。誤りは組み立てを通り、起動したときに初めて現れる
 - アプリに入れるオープンソースを増やしたら、`License.all()` に足し、`build-app.sh` でライセンスの全文を入れる
 - 名前の規則の正本は [docs/folder-format.md](docs/folder-format.md)。`BudgetBridgeCore` の解釈を変えたら同じ PR で直す
-- フォルダを変更するコードは `FolderWriter` だけに置き、上書きと、中身のあるフォルダの削除をしない。例外は、人が警告を確かめた予算の削除だけで、中身ごとゴミ箱へ移す ([ADR 0107](docs/decisions/0107-deleting-budgets.md))。取り消しで片付けるときも、作ったときのままのものをゴミ箱へ移すだけにする ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
+- フォルダを変更するコードは `FolderWriter` だけに置き、上書きと、中身のあるフォルダの削除をしない。例外は、人が警告を確かめた予算と案件の削除だけで、中身ごとゴミ箱へ移す ([ADR 0107](docs/decisions/0107-deleting-budgets.md)、[ADR 0267](docs/decisions/0267-deleting-cases.md))。取り消しで片付けるときも、作ったときのままのものをゴミ箱へ移すだけにする ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
 - いくつかのフォルダを一緒に改名するときは、`FolderWriter.perform` に手順を渡す。途中で失敗したときに戻る
 - 左の一覧の予算の操作は `BudgetCommand` に足す。「…」と右クリックは、同じ `BudgetMenu` を出す
 - 段階のフォルダ名は `Stage.folderNames` と `Stage.folderName` だけで作る。`Stage.name` にはかっこと枝の英字が含まれないので、名前から組み立てると印が落ちる

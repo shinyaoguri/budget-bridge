@@ -46,7 +46,9 @@ extension FolderWriter {
         try discard(folder, trash: trash) { try holds($0, exactly: children, memo: memo) }
     }
 
-    /// 中身ごとゴミ箱へ移す。人が中身を確かめて頼んだときだけ使う (docs/decisions/0107)
+    /// 中身ごとゴミ箱へ移す。人が中身を確かめて頼んだときだけ使う (docs/decisions/0107、0267)。
+    ///
+    /// 移せなければ失敗する。ゴミ箱の無い場所でも、完全な削除には切り替えない
     public static func discardWithContents(
         _ folder: URL, trash: (URL) throws -> Void = moveToTrash
     ) throws(FolderWriteError) {

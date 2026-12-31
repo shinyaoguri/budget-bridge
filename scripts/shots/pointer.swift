@@ -1,6 +1,7 @@
 // 画面の操作。アプリの中の文字は System Events から探せないので、画面を撮って文字を読み、そこを押す。
 //
 //   pointer click <文字> [幅]   文字を含む所のうち、いちばん左を押す。幅を渡すと、その文字の右端から右へずらして押す
+//   pointer menu <文字>         文字を含む所のうち、いちばん左を右クリックする
 //   pointer park                重なった部品の色が変わらないよう、マウスをメニューバーへどける
 import AppKit
 import Vision
@@ -10,8 +11,8 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
-func post(_ type: CGEventType, at point: CGPoint) {
-    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?
+func post(_ type: CGEventType, at point: CGPoint, button: CGMouseButton = .left) {
+    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: button)?
         .post(tap: .cghidEventTap)
     usleep(120_000)
 }
@@ -20,7 +21,7 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 switch arguments.first {
 case "park":
     post(.mouseMoved, at: CGPoint(x: 600, y: 10))
-case "click" where arguments.count == 2 || arguments.count == 3:
+case "click" where arguments.count == 2 || arguments.count == 3, "menu" where arguments.count == 2:
     let file = FileManager.default.temporaryDirectory.appending(path: "pointer-\(getpid()).png")
     defer { try? FileManager.default.removeItem(at: file) }
     let capture = Process()
@@ -43,7 +44,12 @@ case "click" where arguments.count == 2 || arguments.count == 3:
     let x = offset.map { hit.box.maxX * screen.width + $0 } ?? hit.box.midX * screen.width
     let point = CGPoint(x: x, y: (1 - hit.box.midY) * screen.height)
     print("押した: \(hit.text) (\(Int(point.x)), \(Int(point.y)))")
-    for type: CGEventType in [.mouseMoved, .leftMouseDown, .leftMouseUp] { post(type, at: point) }
+    post(.mouseMoved, at: point)
+    if arguments[0] == "menu" {
+        for type: CGEventType in [.rightMouseDown, .rightMouseUp] { post(type, at: point, button: .right) }
+    } else {
+        for type: CGEventType in [.leftMouseDown, .leftMouseUp] { post(type, at: point) }
+    }
 default:
-    fail("使い方: pointer click <文字> [幅] | pointer park")
+    fail("使い方: pointer click <文字> [幅] | pointer menu <文字> | pointer park")
 }

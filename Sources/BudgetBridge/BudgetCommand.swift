@@ -31,11 +31,8 @@ enum BudgetCommand: Hashable {
 
     var role: ButtonRole? { self == .delete ? .destructive : nil }
 
-    /// macOS のメニューは `role` だけでは色を変えないので、文字に色を付ける
     fileprivate var menuTitle: AttributedString {
-        var title = AttributedString(title)
-        if role == .destructive { title.appKit.foregroundColor = .systemRed }
-        return title
+        role == .destructive ? .destructiveMenuTitle(title) : AttributedString(title)
     }
 
     /// この予算に行えること。区切り線で分ける組ごとに、出す順に並べる
@@ -48,6 +45,15 @@ enum BudgetCommand: Hashable {
         if let first = siblings.first, first.path != budget.path { moves.append(.moveUp) }
         if let last = siblings.last, last.path != budget.path { moves.append(.moveDown) }
         return [[.edit, .settings, .color], moves, isRoot ? [] : [.delete]].filter { !$0.isEmpty }
+    }
+}
+
+extension AttributedString {
+    /// macOS のメニューは `role` だけでは色を変えないので、文字に色を付ける
+    static func destructiveMenuTitle(_ title: String) -> AttributedString {
+        var title = AttributedString(title)
+        title.appKit.foregroundColor = .systemRed
+        return title
     }
 }
 

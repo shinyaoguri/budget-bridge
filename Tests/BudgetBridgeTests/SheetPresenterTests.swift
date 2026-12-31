@@ -33,7 +33,7 @@ import Testing
     /// 開き方のすべて
     enum Opening: CaseIterable {
         case createCase, importDocuments, createBudget, edit, rename, report, chooseRoot, chooseDocuments
-        case addDocuments, delete, merge, overlap, color
+        case addDocuments, delete, deleteCase, merge, overlap, color
     }
 
     private func open(_ opening: Opening, _ sheets: SheetPresenter, _ store: LedgerStore) throws {
@@ -50,6 +50,7 @@ import Testing
         case .chooseDocuments: sheets.open(.documents)
         case .addDocuments: sheets.open(.addedDocuments)
         case .delete: sheets.confirmDeletion(of: budget)
+        case .deleteCase: sheets.confirmDeletion(of: try card(SheetPresenterTests.bulb, in: store))
         case .overlap:
             _ = sheets.drop([SheetPresenterTests.tool], on: try card(SheetPresenterTests.bulb, in: store))
         case .merge: sheets.merge(try #require(store.ledger?.cards.first))
@@ -77,7 +78,8 @@ import Testing
     private func state(_ sheets: SheetPresenter) -> [String] {
         [
             sheets.sheet.map { "\($0.id)" }, sheets.filePicker.map { "\($0)" },
-            sheets.budgetToDelete.map { "\($0.path)" }, sheets.overlap.map { "\($0.source.id)" },
+            sheets.budgetToDelete.map { "\($0.path)" }, sheets.caseToDelete.map { "\($0.id)" },
+            sheets.overlap.map { "\($0.source.id)" },
         ].compactMap(\.self)
     }
 
