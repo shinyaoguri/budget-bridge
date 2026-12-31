@@ -114,6 +114,11 @@ class Screen:
         print(run(self.pointer, "menu", text), flush=True)
         time.sleep(2)
 
+    def scroll_down(self, text):
+        """画面の文字を探し、それのある欄を下の端まで送る。"""
+        print(run(self.pointer, "scroll", text), flush=True)
+        time.sleep(2)
+
     def menu(self, menu, item):
         self.tell(f'click menu item "{item}" of menu 1 of menu bar item "{menu}" of menu bar 1')
         time.sleep(2)
@@ -147,10 +152,9 @@ def delete_case(screen):
     screen.click("削除")
 
 
-def bare_detail(screen):
-    """メモの無い案件の詳細。欄が短いので、いちばん下まで写る。"""
-    board(screen)
-    screen.click("見本の部品")
+def detail_bottom(screen):
+    detail(screen)
+    screen.scroll_down("件名")
 
 
 def hidden(screen):
@@ -253,7 +257,7 @@ SCREENS = [
     ("app-detail", "案件の詳細", detail),
     ("app-case-menu", "カードの右クリック", case_menu),
     ("app-delete-case", "案件を削除する前の警告", delete_case),
-    ("app-bare-detail", "メモの無い案件の詳細", bare_detail),
+    ("app-detail-bottom", "案件の詳細のいちばん下", detail_bottom),
     ("app-hidden-summary", "金額を隠した、すべての予算", hidden),
     ("app-hidden-detail", "金額を隠した、案件の詳細", hidden_detail),
     ("app-hidden-edit", "金額を隠したまま、金額の欄を押した", hidden_edit),
