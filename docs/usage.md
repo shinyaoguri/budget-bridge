@@ -23,7 +23,7 @@
 予算のフォルダを Google Drive に置いているなら、Claude のチャットや Duet に「この領収書を科研費Aに入れて」と頼んで、案件を作れます。Mac を開いていなくても使えます。使いたい人だけが、自分の Claude のアカウントに設定します ([ADR 0265](decisions/0265-skill-for-phone.md))。
 
 1. パソコンのブラウザーで [claude.ai](https://claude.ai/customize/plugins) を開き、「Customize」→「Plugins」→「Add」→「Add marketplace」に `shinyaoguri/budget-bridge` と入れる
-2. 出てきた「BudgetBridge」を追加する。「Sync automatically」があれば、オンにする。直したものが自動で届く
+2. 出てきた「BudgetBridge」を追加する。「Sync automatically」があれば、オンにする。直したものが自動で届く。すぐに新しくしたいときは「Check for updates」を押す
 3. Claude の設定で、Google Drive の連携と「コード実行とファイル作成」をオンにする
 
 作る前に、場所・名前・残額の変わり方・メモを見せて、作ってよいかを聞きます。できるのは新しく作ることだけです。すでにある案件の移動・改名・削除と、予算の変更は、アプリか Finder で行います。残額もアプリで見てください。
