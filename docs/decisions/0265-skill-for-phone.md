@@ -2,7 +2,7 @@
 
 ## 状態
 
-試作 (2027-01-01、[#265](https://github.com/shinyaoguri/budget-bridge/issues/265))。実際の Google Drive とスマホでは、まだ動かしていない
+試作 (2027-01-01、[#265](https://github.com/shinyaoguri/budget-bridge/issues/265))。Duet から Google Drive のダミーの予算に 1 件作り、Mac で作った段階の中に、決めた名前で入ることを確かめた。書類とメモのある案件は、まだ試していない
 
 ## 文脈
 
