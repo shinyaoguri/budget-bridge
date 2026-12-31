@@ -55,6 +55,8 @@ enum FolderChange: Sendable {
     case renamePeriod(Relocation)
     /// 予算のフォルダを、中身ごとゴミ箱へ移す。取り消せない
     case deleteBudget(Place)
+    /// 案件のフォルダを、中身ごとゴミ箱へ移す。取り消せない
+    case deleteCase(Place)
 
     /// フォルダ 1 つの移動か改名
     struct Relocation: Sendable {
@@ -119,7 +121,7 @@ extension FolderChange {
     /// 操作の種類だけ。画面の文と報告は、値を見ずにこれだけで決める
     enum Operation: CaseIterable {
         case move, rename, create, uncreate, createBudget, discardBudget, exclude, include
-        case addDocument, editBudget, editKinds, editStartingStages, renamePeriod, deleteBudget
+        case addDocument, editBudget, editKinds, editStartingStages, renamePeriod, deleteBudget, deleteCase
         case discardDocument, merge, separate
 
         /// 「取り消す」と「やり直す」のメニューに出す名前
@@ -137,6 +139,7 @@ extension FolderChange {
             case .editStartingStages: "新しい予算の段階の変更"
             case .renamePeriod: "まとまりの名前の変更"
             case .deleteBudget: "予算の削除"
+            case .deleteCase: "案件の削除"
             }
         }
     }
@@ -160,6 +163,7 @@ extension FolderChange {
         case .editStartingStages: .editStartingStages
         case .renamePeriod: .renamePeriod
         case .deleteBudget: .deleteBudget
+        case .deleteCase: .deleteCase
         }
     }
 
@@ -182,7 +186,7 @@ extension FolderChange {
         case .editKinds(let steps): .editKinds(steps.reversed().map(\.reversed))
         case .editStartingStages(let steps): .editStartingStages(steps.reversed().map(\.reversed))
         case .renamePeriod(let relocation): .renamePeriod(relocation.reversed)
-        case .deleteBudget: nil
+        case .deleteBudget, .deleteCase: nil
         }
     }
 
@@ -194,7 +198,7 @@ extension FolderChange {
             [FolderRename(from: relocation.source.path, to: relocation.destination.path)]
         case .editBudget(let revision): revision.renames
         case .create, .uncreate, .createBudget, .discardBudget, .addDocument, .discardDocument, .merge,
-            .separate, .editKinds, .editStartingStages, .deleteBudget:
+            .separate, .editKinds, .editStartingStages, .deleteBudget, .deleteCase:
             []
         }
     }
@@ -205,7 +209,8 @@ extension FolderChange {
         case .create(let creation): creation.documents
         case .addDocument(let addition): [addition.document]
         case .move, .rename, .uncreate, .createBudget, .discardBudget, .exclude, .include, .discardDocument,
-            .merge, .separate, .editBudget, .editKinds, .editStartingStages, .renamePeriod, .deleteBudget:
+            .merge, .separate, .editBudget, .editKinds, .editStartingStages, .renamePeriod, .deleteBudget,
+            .deleteCase:
             []
         }
     }
@@ -220,7 +225,7 @@ extension FolderChange {
         case .createBudget(let creation), .discardBudget(let creation): creation.folder.path
         case .merge(let union), .separate(let union, _): union.source.path
         case .editBudget(let revision): revision.budget
-        case .deleteBudget(let budget): budget.path
+        case .deleteBudget(let folder), .deleteCase(let folder): folder.path
         // ルートの名前を添えても、何のことか伝わらない
         case .addDocument, .discardDocument, .editKinds, .editStartingStages: nil
         }
@@ -261,8 +266,8 @@ extension FolderChange {
             for guide in creation.guides {
                 try? FolderWriter.discardGuide(guide, from: creation.root, trash: trash)
             }
-        case .deleteBudget(let budget):
-            try FolderWriter.discardWithContents(budget.url, trash: trash)
+        case .deleteBudget(let folder), .deleteCase(let folder):
+            try FolderWriter.discardWithContents(folder.url, trash: trash)
         case .addDocument(var addition):
             addition.document = try FolderWriter.add(addition.document, to: addition.item.url, trash: trash)
             return .addDocument(addition)

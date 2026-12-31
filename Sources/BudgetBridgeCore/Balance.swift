@@ -71,6 +71,26 @@ extension Ledger {
     }
 }
 
+/// 案件を 1 つ削除したときの、残額の変わり方
+public struct DeletionEffect: Hashable, Sendable {
+    /// 残額に戻る額。残額から引いていない案件なら 0
+    public let returned: Int
+    /// 削除した後の残り
+    public let remaining: Int
+}
+
+extension Ledger {
+    /// 金額の無い予算の案件なら `nil`
+    public func effect(ofDeleting card: LocatedCase) -> DeletionEffect? {
+        guard var budget = budgets.first(where: { $0.path == card.budgetPath }),
+            let before = balance(of: budget)
+        else { return nil }
+        budget.cases.removeAll { $0.path == card.id }
+        guard let after = balance(of: budget) else { return nil }
+        return DeletionEffect(returned: after.remaining - before.remaining, remaining: after.remaining)
+    }
+}
+
 extension Review.Reason {
     /// 数えられていない案件があるか、引く段階を決めきれないかもしれない
     var affectsBalance: Bool {

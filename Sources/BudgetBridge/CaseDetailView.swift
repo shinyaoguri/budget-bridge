@@ -24,6 +24,7 @@ struct CaseDetailView: View {
                     MergeCaseButton(card: card)
                 }
                 Section("中の書類") { documents }
+                Section { DeleteCaseButton(card: card) }
             }
         }
         .formStyle(.grouped)

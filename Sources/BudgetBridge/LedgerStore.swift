@@ -851,6 +851,25 @@ extension LedgerStore {
         return true
     }
 
+    /// 案件のフォルダを、中の書類やメモごとゴミ箱へ移す。取り消せないので、人に確かめてから呼ぶ
+    ///
+    /// - Returns: 移せたか。移せなければ `problem` に理由が残る
+    @discardableResult
+    func delete(_ card: LocatedCase) async -> Bool {
+        guard let folder = place(card.id) else {
+            problem = FolderWriteError.sourceMissing.message(for: .deleteCase)
+            return false
+        }
+        let (_, failures) = await finish([.deleteCase(folder)])
+        report(failures, of: 1)
+        guard failures.isEmpty else { return false }
+        // 予算の削除と同じ理由で、その前の変更も戻せなくする
+        undoHistory.removeAll()
+        // 入力が残っていると、無くなった案件の詳細が開いたままになる
+        if edit?.card.id == card.id { edit = nil }
+        return true
+    }
+
     /// メモと段階を先に変え、予算のフォルダは最後に変える
     ///
     /// - Parameter memo: 編集を始めたときのメモ

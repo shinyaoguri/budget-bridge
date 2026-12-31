@@ -42,6 +42,8 @@ enum OpenSheet: Identifiable {
     private(set) var filePicker: FilePicker?
     /// ゴミ箱へ移すかを確かめている予算。閉じるときは `nil` にする
     private(set) var budgetToDelete: Budget?
+    /// ゴミ箱へ移すかを確かめている案件。閉じるときは `nil` にする
+    private(set) var caseToDelete: LocatedCase?
     /// 別の案件に重ねて落とした案件。まとめるかを確かめている。閉じるときは `nil` にする
     private(set) var overlap: CaseOverlap?
     /// 印刷画面か、その前の確認を出しているか
@@ -54,8 +56,8 @@ enum OpenSheet: Identifiable {
 
     /// ほかに何も開いていないか。入力を捨てるかを確かめている間も、開いているとみなす
     var canOpen: Bool {
-        sheet == nil && filePicker == nil && budgetToDelete == nil && overlap == nil
-            && !isPrinting && store.heldSelection == nil
+        sheet == nil && filePicker == nil && budgetToDelete == nil && caseToDelete == nil
+            && overlap == nil && !isPrinting && store.heldSelection == nil
     }
 
     var canCreateCase: Bool { canOpen && store.ledger?.budgets.isEmpty == false }
@@ -126,7 +128,15 @@ enum OpenSheet: Identifiable {
         budgetToDelete = budget
     }
 
-    func closeDeletion() { budgetToDelete = nil }
+    func confirmDeletion(of card: LocatedCase) {
+        guard canOpen else { return }
+        caseToDelete = card
+    }
+
+    func closeDeletion() {
+        budgetToDelete = nil
+        caseToDelete = nil
+    }
 
     /// 案件を別の案件に重ねて落とした。1 件だけなら、まとめるかを確かめる
     ///

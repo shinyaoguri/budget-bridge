@@ -318,6 +318,27 @@ struct BudgetDeletionWarning {
     }
 }
 
+/// 案件を削除する前の警告
+struct CaseDeletionWarning {
+    let title: String
+    let message: String
+
+    /// - Parameter hasUnsavedInput: この案件の詳細に、保存していない入力があるか
+    init(_ card: LocatedCase, in ledger: Ledger, hasUnsavedInput: Bool, _ amounts: AmountDisplay) {
+        title = "「\(amounts.hiding(in: card.folderName))」をゴミ箱に入れますか？"
+        let place = "\(amounts.hiding(in: card.place))の「\(card.item.stage.name)」"
+        var lines = ["\(place)にある案件のフォルダを、中の書類やメモなどすべてと一緒に、ゴミ箱へ移します。"]
+        if let effect = ledger.effect(ofDeleting: card) {
+            let (returned, remaining) = (amounts.text(effect.returned), amounts.text(effect.remaining))
+            let change = "残額から引いている \(returned)が戻り、残りは \(remaining)になります。"
+            lines.append(effect.returned == 0 ? "残額は変わりません。" : change)
+        }
+        if hasUnsavedInput { lines.append("詳細に入力して、まだ保存していない内容も無くなります。") }
+        lines.append("⌘Z では戻せません。戻すときは、Finder でゴミ箱から戻します。")
+        message = lines.joined(separator: "\n")
+    }
+}
+
 extension FolderChange.Operation {
     /// できなかったとき、何をしなかったか
     fileprivate var refusal: String {
@@ -337,6 +358,7 @@ extension FolderChange.Operation {
         case .editStartingStages: "新しい予算の段階を変えませんでした"
         case .renamePeriod: "まとまりの名前を変えませんでした"
         case .deleteBudget: "予算を削除しませんでした"
+        case .deleteCase: "案件を削除しませんでした"
         }
     }
 
@@ -349,7 +371,7 @@ extension FolderChange.Operation {
     fileprivate var target: Target {
         switch self {
         case .move: .movedCase
-        case .rename, .create, .uncreate: .caseFolder
+        case .rename, .create, .uncreate, .deleteCase: .caseFolder
         case .exclude, .include: .exclusionMark
         case .createBudget, .discardBudget: .newBudget
         case .editBudget, .editKinds, .editStartingStages, .renamePeriod: .budgetFolders
