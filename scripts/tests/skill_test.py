@@ -272,8 +272,9 @@ class GuideTests(unittest.TestCase):
 
     def sentence(self, path):
         text = (REPO / path).read_text()
-        start = text.index("次の 2 つのファイルを取得し")
-        return text[start:text.index("頼みたいこと:", start)]
+        start = text.index("次の内容を「BudgetBridge」という名前の自作スキルとして保存し")
+        end = "scripts/case.py"
+        return text[start:text.index(end, start) + len(end)]
 
     def test_files_in_the_sentence_exist(self):
         paths = self.ADDRESS.findall(self.sentence("docs/ai.md"))

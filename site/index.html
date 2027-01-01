@@ -268,13 +268,16 @@
         <p class="plan">無料でも使える (量に上限あり)</p>
         <ol>
           <li>「Settings」の「Connectors」で、Google Drive をつなぐ</li>
-          <li>新しい会話の始めに、次の文を送る。最後の行は、頼みたいことに直す</li>
+          <li>最初の 1 回だけ、次の文を送って覚えさせる</li>
         </ol>
-        <p class="copy long">次の 2 つのファイルを取得し、要約ではなく全文を読んで、SKILL.md の手順どおりに進めてください。case.py は書き直さず、そのまま実行してください。取得か実行ができなければ、何も作らずに教えてください。
-https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-bridge/skills/budget-bridge/SKILL.md
-https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-bridge/skills/budget-bridge/scripts/case.py
+        <p class="copy long">次の内容を「BudgetBridge」という名前の自作スキルとして保存し、ほかの会話でも使えるようにしてください。今は保存だけで、取引は作らないでください。
 
-頼みたいこと: 科研費Aの発注済に、今日買った電球 500 円を入れて</p>
+予算に取引を入れてと頼まれたら、毎回、次の 2 つを新しく取得して全文を読み、SKILL.md の手順どおりに進める。保存した写しは使わない。case.py は書き直さず、そのまま実行する。取得か実行ができなければ、何も作らずに知らせる。
+https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-bridge/skills/budget-bridge/SKILL.md
+https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-bridge/skills/budget-bridge/scripts/case.py</p>
+        <p>次からは、新しい会話でスキルの名前を添えて頼みます。</p>
+        <p class="copy">BudgetBridge で、今日買った電球 500 円を、科研費Aの発注済に入れて</p>
+        <p>効かなくなったら、上の文をもう一度送って、保存し直します。</p>
       </div>
     </div>
     <p class="hint">枠の中は、クリックすると全体が選ばれます。スマホでは長押しします。ボタンでコピーしたいときや、うまくいかないときは、<a href="https://github.com/shinyaoguri/budget-bridge/blob/main/docs/ai.md">くわしい手順</a>を見てください。画面の言葉は、AI の側の更新で変わることがあります。</p>

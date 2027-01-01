@@ -203,7 +203,7 @@ code { font: .92em ui-monospace, Menlo, monospace; }
 .plan { font-size: 15px; color: var(--soft); }
 .ways ol { margin-top: 14px; padding-left: 1.5em; list-style: decimal; }
 .ways li + li { margin-top: 8px; }
-.ways ol + p { margin-top: 14px; }
+.ways ol + p, .ways .copy + p { margin-top: 14px; }
 /* 送る文。スクリプトを使わず、1 回の操作で全体を選べるようにする */
 .copy { display: block; margin-top: 8px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: light-dark(#f2f7f6, #1a2321); color: var(--ink); font-size: 15px; line-height: 1.7; -webkit-user-select: all; user-select: all; }
 .long { white-space: pre-wrap; word-break: normal; font-size: 14px; }
