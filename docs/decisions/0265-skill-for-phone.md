@@ -4,7 +4,7 @@
 
 試作 (2027-01-01、[#265](https://github.com/shinyaoguri/budget-bridge/issues/265))。Duet から Google Drive のダミーの予算に 1 件作り、Mac で作った段階の中に、決めた名前で入ることを確かめた。書類とメモのある案件は、まだ試していない
 
-2027-01-01 に、同じスキルを ChatGPT にも入れ、ダミーの予算に 1 件作れた ([#269](https://github.com/shinyaoguri/budget-bridge/issues/269))。ChatGPT は Claude 形式の一覧を読み、Google Drive の連携も同じ操作を持つので、別のスキルは作らない。AI ごとに違う書き方は、`SKILL.md` の中で補う。
+2027-01-01 に、同じスキルを ChatGPT にも入れ、ダミーの予算に 1 件作れた ([#269](https://github.com/shinyaoguri/budget-bridge/issues/269))。ChatGPT は Claude 形式の一覧を読み、Google Drive の連携も同じ操作を持つので、別のスキルは作らない。AI ごとに違う書き方は、`SKILL.md` の中で補う。Muse にはスキルを登録する公式の方法が無いので、`main` の `SKILL.md` と `case.py` の URL を会話で読ませる。この形でも、ダミーの予算に PDF 付きで 1 件作れた。
 
 ## 文脈
 
@@ -45,4 +45,5 @@
 - フォルダの名前と書類は、利用者が使う AI のサービスへ送られる
 - Claude か Google Drive の側が変わると、使えなくなることがある。リポジトリの中のテストでは気付けない
 - AI がプログラムを使わずに作ることまでは防げない。文章を変えたら、規則を知らない AI に頼んで効くことを確かめる
-- 残額を答えることと、Muse への対応は、まだ決めていない
+- Muse の利用者は `main` の URL を直に読む。`SKILL.md` と `case.py` の場所を変えると、使い方の文を写した人が使えなくなる
+- 残額を答えることは、まだ決めていない
