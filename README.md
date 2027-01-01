@@ -25,8 +25,9 @@
 - すべての予算をまとめて、手続きの途中の取引と、期限までに使い切れそうかを見る
 - すべての予算から、件名・金額・購入先・請求書番号などで取引を探す
 - 予算と段階を、手続きに合わせて作り、後から変える
+- スマホの Claude・ChatGPT・Muse に頼んで、取引を作る (試作。[設定と頼み方](docs/ai.md))
 
-書類の読み取りは Mac の中で行い、予算や取引の名前と金額を外へ送りません。
+アプリは、書類の読み取りを Mac の中で行い、予算や取引の名前と金額を外へ送りません。スマホの AI を自分でつないだときは、フォルダの名前と渡した書類が[その AI に渡ります](docs/ai.md#ai-に渡るもの)。
 
 ## 入れ方
 
@@ -43,6 +44,7 @@ macOS 26 以上の Apple Silicon の Mac で動きます。
 | 文書 | 内容 |
 |---|---|
 | [docs/usage.md](docs/usage.md) | 使い方 |
+| [docs/ai.md](docs/ai.md) | スマホの AI から取引を作る方法 |
 | [docs/folder-format.md](docs/folder-format.md) | フォルダの置き方・名前・メモの規則 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 組み立て方と、変更の出し方 |
 | [docs/decisions/](docs/decisions/) | 設計判断の記録 (ADR) |

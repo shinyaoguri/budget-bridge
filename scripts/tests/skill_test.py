@@ -265,6 +265,26 @@ class CheckTests(unittest.TestCase):
                 self.assertFalse(case.check(dict(self.after, **change))["ok"])
 
 
+class GuideTests(unittest.TestCase):
+    """Muse の利用者は、説明から写した URL で `main` のファイルを直に読む"""
+
+    ADDRESS = re.compile(r"https://raw\.githubusercontent\.com/shinyaoguri/budget-bridge/main/(\S+?)(?=[\s<]|$)")
+
+    def sentence(self, path):
+        text = (REPO / path).read_text()
+        start = text.index("次の 2 つのファイルを取得し")
+        return text[start:text.index("頼みたいこと:", start)]
+
+    def test_files_in_the_sentence_exist(self):
+        paths = self.ADDRESS.findall(self.sentence("docs/ai.md"))
+        self.assertEqual([Path(it).name for it in paths], ["SKILL.md", "case.py"])
+        for path in paths:
+            self.assertTrue((REPO / path).is_file(), path)
+
+    def test_site_shows_the_same_sentence(self):
+        self.assertEqual(self.sentence("site/index.html"), self.sentence("docs/ai.md"))
+
+
 class CommandTests(unittest.TestCase):
     def run_script(self, command, text):
         done = subprocess.run([sys.executable, SCRIPT, command], input=text, capture_output=True, text=True)

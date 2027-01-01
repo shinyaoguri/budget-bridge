@@ -37,7 +37,7 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 
 ## 非自明な注意
 
-- 使い方の説明は [docs/usage.md](docs/usage.md) に書く。機能を足しても README には足さず、「できること」の項目が変わるときだけ直す
+- 使い方の説明は [docs/usage.md](docs/usage.md) に書く。スマホの AI の設定と頼み方は [docs/ai.md](docs/ai.md) に書き、案内のページの「スマホの AI」の節も一緒に直す。機能を足しても README には足さず、「できること」の項目が変わるときだけ直す
 - 同梱するものや署名を変えたら `./scripts/check-launch.sh` を通す。誤りは組み立てを通り、起動したときに初めて現れる
 - アプリに入れるオープンソースを増やしたら、`License.all()` に足し、`build-app.sh` でライセンスの全文を入れる
 - 名前の規則の正本は [docs/folder-format.md](docs/folder-format.md)。`BudgetBridgeCore` の解釈を変えたら同じ PR で直す
