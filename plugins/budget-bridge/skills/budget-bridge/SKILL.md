@@ -68,7 +68,7 @@ description: Google Drive に置いた BudgetBridge (研究費などの予算を
 }
 ```
 
-`readme` と `template` には、読んだファイルの中身をそのまま入れる。ファイルが無ければ `null` にする。これをファイルに書き、次のように渡す。
+`readme` と `template` には、読んだファイルの中身をそのまま入れる。ファイルが無ければ `null` にする。これをファイルに書き、次のように渡す。`${CLAUDE_SKILL_DIR}` は、この `SKILL.md` のあるフォルダのこと。値の入らない AI で使うときは、そのフォルダの場所に置き換える (手順 5 も同じ)。
 
 ```bash
 python3 ${CLAUDE_SKILL_DIR}/scripts/case.py plan < request.json

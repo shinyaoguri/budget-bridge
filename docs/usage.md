@@ -20,19 +20,27 @@
 - すでに `AGENTS.md` があれば、変えません。自分の決まりを書き足しても構いません
 - 前から使っているフォルダには、次に予算を作るときに置きます
 
-### スマホの Claude から取引を作る (試作)
+### スマホの Claude や ChatGPT から取引を作る (試作)
 
-予算のフォルダを Google Drive に置いているなら、Claude のチャットや Duet に「この領収書を科研費Aに入れて」と頼んで、取引を作れます。Mac を開いていなくても使えます。使いたい人だけが、自分の Claude のアカウントに設定します ([ADR 0265](decisions/0265-skill-for-phone.md))。
+予算のフォルダを Google Drive に置いているなら、Claude や ChatGPT に「この領収書を科研費Aに入れて」と頼んで、取引を作れます。Mac を開いていなくても使えます。使いたい人だけが、自分の AI のアカウントに設定します ([ADR 0265](decisions/0265-skill-for-phone.md))。
+
+Claude では、チャットと Duet で使えます。
 
 1. パソコンのブラウザーで [claude.ai](https://claude.ai/customize/plugins) を開き、「Customize」→「Plugins」→「Add」→「Add marketplace」に `shinyaoguri/budget-bridge` と入れる
 2. 出てきた「BudgetBridge」を追加する。「Sync automatically」があれば、オンにする。直したものが自動で届く。すぐに新しくしたいときは「Check for updates」を押す
 3. Claude の設定で、Google Drive の連携と「コード実行とファイル作成」をオンにする
 
+ChatGPT では、Plus か Pro のプランが要ります。
+
+1. パソコンの ChatGPT のアプリで「Plugins」→「Add」→「Add a marketplace」に `shinyaoguri/budget-bridge` と入れ、「BudgetBridge」を追加する
+2. 同じ画面で Google Drive もつなぐ
+3. 「BudgetBridge のスキルで」と添えて頼む。ChatGPT で書類を入れられるかは、まだ確かめていません
+
 作る前に、場所・名前・残額の変わり方・メモを見せて、作ってよいかを聞きます。できるのは新しく作ることだけです。すでにある取引の移動・改名・削除と、予算の変更は、アプリか Finder で行います。残額もアプリで見てください。
 
-- フォルダの名前 (予算と取引の名前と金額) と、渡した書類は、Claude のサービスへ送られます。開発者には届きません
+- フォルダの名前 (予算と取引の名前と金額) と、渡した書類は、使っている AI のサービスへ送られます。開発者には届きません
 - 途中で止まると、`_作成中` で始まるフォルダが残ることがあります。残額には入りません。もう一度頼むと続きから行い、要らなければ消して構いません
-- Claude や Google Drive の側が変わると、使えなくなることがあります。そのときも、アプリはそのまま使えます
+- AI や Google Drive の側が変わると、使えなくなることがあります。そのときも、アプリはそのまま使えます
 
 ## ほかの方法から引っ越す
 
