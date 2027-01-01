@@ -4,7 +4,7 @@ import BudgetBridgeDocuments
 import BudgetBridgeFiles
 import SwiftUI
 
-/// 印刷するために、中の PDF を集めている案件
+/// 印刷するために、中の PDF を集めている取引
 struct PDFGathering: Identifiable {
     let id = UUID()
     let name: String
@@ -12,7 +12,7 @@ struct PDFGathering: Identifiable {
     var isSlow = false
 }
 
-/// 案件から集めた PDF と、入れられなかったもの
+/// 取引から集めた PDF と、入れられなかったもの
 struct GatheredPDFs {
     let title: String
     let bundle: PrintBundle
@@ -21,7 +21,7 @@ struct GatheredPDFs {
 }
 
 extension LedgerStore {
-    /// 案件の中の PDF をすべて集める。手元に無いものは取得を待つ。フォルダと書類には触れない
+    /// 取引の中の PDF をすべて集める。手元に無いものは取得を待つ。フォルダと書類には触れない
     ///
     /// - Returns: 印刷できるものが無いか、途中でやめたら `nil`。理由は帯に出す
     func gatherPDFs(of item: FolderPath) async -> GatheredPDFs? {
@@ -146,6 +146,6 @@ struct PrintCaseButton: View {
             Task { await sheets.printPDFs(of: item) { await PrintPanel.confirm($0, amounts: amounts) } }
         }
         .disabled(store.gathering != nil)
-        .help("この案件の中の PDF を、すべて 1 回で印刷する")
+        .help("この取引の中の PDF を、すべて 1 回で印刷する")
     }
 }

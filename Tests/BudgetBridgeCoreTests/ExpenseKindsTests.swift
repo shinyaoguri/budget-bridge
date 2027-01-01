@@ -67,14 +67,14 @@ import Testing
         #expect(spending.position(of: .none) == nil)
     }
 
-    @Test("残額から引いていない案件と、金額を決めきれない案件は足さない")
+    @Test("残額から引いていない取引と、金額を決めきれない取引は足さない")
     func onlyDeducted() throws {
         let found = try Self.spending(
             ordered: ["電球_100円_#消耗品", "椅子_#設備", "棚_100円_200円_#設備"], considering: ["机_200円_#設備"])
         #expect(found?.rows == ["消耗品 100"])
     }
 
-    @Test("種別の付いた案件が無ければ、行を作らない")
+    @Test("種別の付いた取引が無ければ、行を作らない")
     func noKinds() throws {
         #expect(try Self.spending(ordered: ["電球_100円", "本_200円_#展示"])?.rows == [])
         #expect(try Self.spending(ordered: [])?.rows == [])
@@ -138,7 +138,7 @@ import Testing
         #expect(draft.labels == "展示")
     }
 
-    @Test("標準の一覧は、どれも案件の名前に書いて読み直せる")
+    @Test("標準の一覧は、どれも取引の名前に書いて読み直せる")
     func standardLabels() throws {
         for name in ExpenseKinds.standard.names {
             var draft = CaseDraft(folderName: "電球_100円")

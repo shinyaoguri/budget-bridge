@@ -2,7 +2,7 @@ import BudgetBridgeCore
 import CryptoKit
 import Foundation
 
-/// 案件を 1 つにまとめた記録。元の 2 つに分けるときに使う
+/// 取引を 1 つにまとめた記録。元の 2 つに分けるときに使う
 public struct MergedCase: Hashable, Sendable {
     /// 1 つにできず、別のファイルとしてまとめる先に入れたメモの、ディスク上の名前
     public let separateMemo: String?
@@ -11,7 +11,7 @@ public struct MergedCase: Hashable, Sendable {
     fileprivate let contents: CaseContents?
 }
 
-/// 案件の中が変わったかを見分けるもの。書類は、読むと取得が起きるので、大きさと更新日時だけを見る
+/// 取引の中が変わったかを見分けるもの。書類は、読むと取得が起きるので、大きさと更新日時だけを見る
 private struct CaseContents: Hashable, Sendable {
     struct Stamp: Hashable {
         let size: Int64
@@ -33,9 +33,9 @@ private struct CaseContents: Hashable, Sendable {
     }
 }
 
-/// 案件の中身を、すでにある別の案件へまとめる・取り消す (docs/decisions/0151)
+/// 取引の中身を、すでにある別の取引へまとめる・取り消す (docs/decisions/0151)
 extension FolderWriter {
-    /// 中身をすべて `target` へ移し終えてから、元の案件をゴミ箱へ移す。途中でできなくなったら、すべて元に戻す
+    /// 中身をすべて `target` へ移し終えてから、元の取引をゴミ箱へ移す。途中でできなくなったら、すべて元に戻す
     ///
     /// 同じ中身の書類は移さず、名前だけが同じなら番号を付ける。
     public static func merge(
@@ -50,7 +50,7 @@ extension FolderWriter {
         } catch { throw reason(for: error) }
     }
 
-    /// まとめた案件を、元の 2 つに分ける。まとめた後に中が変わっていれば、何も変えずに失敗する
+    /// まとめた取引を、元の 2 つに分ける。まとめた後に中が変わっていれば、何も変えずに失敗する
     ///
     /// ゴミ箱の中のものは使わない。空にした後でも分けられる。
     public static func separate(
@@ -70,11 +70,11 @@ extension FolderWriter {
     ) throws -> (steps: [FolderStep], separateMemo: String?) {
         // 同じフォルダだと、どの書類も「すでにある」とみなして、フォルダごとゴミ箱へ移してしまう
         guard try identity(of: source) != identity(of: target) else {
-            throw FolderWriteError.other("同じ案件です")
+            throw FolderWriteError.other("同じ取引です")
         }
         var documents = try names(in: source).sorted()
         var memoSteps: [FolderStep] = []
-        /// 1 つにしたので、元の案件に残しておくメモ
+        /// 1 つにしたので、元の取引に残しておくメモ
         var mergedMemo: Data?
         if let index = documents.firstIndex(of: Memo.fileName) {
             switch (try FolderScanner.memo(in: source), try FolderScanner.memo(in: target)) {

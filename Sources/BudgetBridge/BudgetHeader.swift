@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 選んだ予算の残りと内訳。カンバンの上に出す。ラベルで絞り込んでも変わらない
 struct BudgetHeader: View {
-    /// 予算の金額の内訳の 1 つ。予算の金額のほかは、同じ案件を 2 つに数えない
+    /// 予算の金額の内訳の 1 つ。予算の金額のほかは、同じ取引を 2 つに数えない
     struct Figure: Hashable {
         enum Kind { case budget, deducted, considering, declined }
 
@@ -201,7 +201,7 @@ private struct KindSpendingView: View {
             }
         }
         .font(.callout)
-        .help("引いた額を、案件の種別ごとに足したもの。% は、引いた額のうちの割合")
+        .help("引いた額を、取引の種別ごとに足したもの。% は、引いた額のうちの割合")
         .accessibilityElement(children: .contain)
         .accessibilityLabel("種別ごとの引いた額")
     }

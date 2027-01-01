@@ -66,7 +66,7 @@ import Testing
         #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == true)
     }
 
-    @Test("予算のフォルダとルートのメモを読む。案件やまとまりのメモは読まない", arguments: [true, false])
+    @Test("予算のフォルダとルートのメモを読む。取引やまとまりのメモは読まない", arguments: [true, false])
     func budgetMemos(fetching: Bool) throws {
         let write = { (path: String, data: Data) in try data.write(to: self.root.appending(path: path)) }
         for name in ["あり_1円", "無し_1円", "読めない_1円", "権限なし_1円"] {
@@ -76,7 +76,7 @@ import Testing
         try write("メモ.txt", Data("旅費の色: #2C8EFE".utf8))
         try write("2026年度/メモ.txt", Data("まとまり".utf8))
         try write("2026年度/あり_1円/メモ.txt", Data("終了: 2027-01-31".utf8))
-        try write("2026年度/無し_1円/20_発注済/電球_500円/メモ.txt", Data("案件".utf8))
+        try write("2026年度/無し_1円/20_発注済/電球_500円/メモ.txt", Data("取引".utf8))
         try write("2026年度/読めない_1円/メモ.txt", Data([0x8F, 0x49, 0x97, 0xB9]))
         try write("2026年度/権限なし_1円/メモ.txt", Data("終了: 2027-01-31".utf8))
         let locked = root.appending(path: "2026年度/権限なし_1円/メモ.txt")
@@ -102,7 +102,7 @@ import Testing
         }
     }
 
-    @Test("案件の中は、すぐ下のフォルダの名前だけを使う", arguments: [true, false])
+    @Test("取引の中は、すぐ下のフォルダの名前だけを使う", arguments: [true, false])
     func caseContents(fetching: Bool) throws {
         try folder("科研費A_10万円/20_発注済/Acme 電球_500円/控え/2026-12-22_机_900円")
         try file("科研費A_10万円/20_発注済/Acme 電球_500円/請求書_500円.pdf")
@@ -114,7 +114,7 @@ import Testing
         #expect(scan.ledger.reviews.isEmpty)
     }
 
-    @Test("同じ名前の案件がある所へ mv して、中に入った案件を知らせる", arguments: [true, false])
+    @Test("同じ名前の取引がある所へ mv して、中に入った取引を知らせる", arguments: [true, false])
     func caseInsideCase(fetching: Bool) throws {
         let name = "A4:B5 用紙_500円"
         let source = try folder("科研費A_10万円/20_発注済/\(name)")
@@ -133,7 +133,7 @@ import Testing
         #expect(manager.fileExists(atPath: try #require(scan.urls[path]).path))
     }
 
-    @Test("案件の中を読めないか、リンクなら、読めていないとは言わない")
+    @Test("取引の中を読めないか、リンクなら、読めていないとは言わない")
     func unreadableCase() throws {
         let locked = try folder("科研費A_10万円/20_発注済/Acme 電球_500円")
         try folder("科研費A_10万円/20_発注済/Acme 電球_500円/Acme 電球_500円")
@@ -178,7 +178,7 @@ import Testing
         #expect(ledger.budgets.count == 1)
     }
 
-    @Test("パッケージと隠しファイルは案件にしない")
+    @Test("パッケージと隠しファイルは取引にしない")
     func packages() throws {
         try folder("科研費A_10万円/20_発注済/見積.app")
         try folder("科研費A_10万円/20_発注済/.隠し")
@@ -193,7 +193,7 @@ import Testing
         #expect(try ledger().budgets[0].cases.map(\.name.title) == ["A4/B5 用紙"])
     }
 
-    @Test("案件の中の書類とフォルダを 1 階層だけ返す")
+    @Test("取引の中の書類とフォルダを 1 階層だけ返す")
     func files() throws {
         let item = try folder("科研費A_10万円/20_発注済/Acme 電球_500円")
         try folder("科研費A_10万円/20_発注済/Acme 電球_500円/控え/古い")
@@ -203,7 +203,7 @@ import Testing
         #expect(files.filter(\.isFolder).map(\.name) == ["控え"])
     }
 
-    @Test("案件の中の PDF だけを、一覧と同じ順に、中のフォルダの分も返す。対象外とリンクの先は見ない")
+    @Test("取引の中の PDF だけを、一覧と同じ順に、中のフォルダの分も返す。対象外とリンクの先は見ない")
     func pdfs() throws {
         let item = try folder("科研費A_10万円/20_発注済/Acme 電球_500円")
         try folder("別の場所")

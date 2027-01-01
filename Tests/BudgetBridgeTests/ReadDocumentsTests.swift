@@ -69,7 +69,7 @@ import Testing
         #expect(documents.documents?.map(\.name) == ["請求書_0001.pdf"])
     }
 
-    @Test("文字を読めない書類も、案件には入れられる")
+    @Test("文字を読めない書類も、取引には入れられる")
     func unreadable() async {
         let documents = documents([("写真.jpg", "")])
         await documents.load()
@@ -200,7 +200,7 @@ import Testing
         #expect(!titles.dropFirst().contains("見積書"))
     }
 
-    // MARK: 1 枚ずつ別の案件にする
+    // MARK: 1 枚ずつ別の取引にする
 
     @Test("1 枚ずつにすると、今の書類の値だけを使い、順に進む。最後の次は無い")
     func separate() async {

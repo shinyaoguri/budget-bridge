@@ -69,7 +69,7 @@ import Testing
         #expect(try balance(ledger).uncounted == [path])
     }
 
-    @Test("金額の決まらない案件は、引く段階にあるときだけ残額を不完全にする", arguments: [("10_(検討中)", 0), ("10_検討中", 1)])
+    @Test("金額の決まらない取引は、引く段階にあるときだけ残額を不完全にする", arguments: [("10_(検討中)", 0), ("10_検討中", 1)])
     func missingYen(stage: String, uncounted: Int) throws {
         let root = FolderNode.folder("科研費A_10万円", [.folder(stage, [.folder("電球")]), .folder("80_完了")])
         #expect(try balance(Ledger.read(root: root)).uncounted.count == uncounted)

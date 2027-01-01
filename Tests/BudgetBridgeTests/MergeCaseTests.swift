@@ -5,7 +5,7 @@ import Testing
 
 @testable import BudgetBridge
 
-/// 一時的に作った本物のフォルダで、画面から案件をまとめる
+/// 一時的に作った本物のフォルダで、画面から取引をまとめる
 @MainActor @Suite final class MergeCaseTests {
     private let base: URL
     private let root: URL
@@ -47,7 +47,7 @@ import Testing
                 .map(\.precomposedStringWithCanonicalMapping))
     }
 
-    /// 画面に出ている案件
+    /// 画面に出ている取引
     private func shown(_ store: LedgerStore) -> Set<FolderPath> { Set(store.ledger?.cards.map(\.id) ?? []) }
 
     private func wait(until condition: () throws -> Bool) async throws {
@@ -58,7 +58,7 @@ import Testing
         }
     }
 
-    @Test("まとめると 1 つの案件になり、まとめる先の詳細が開く。名前は変わらない")
+    @Test("まとめると 1 つの取引になり、まとめる先の詳細が開く。名前は変わらない")
     func merge() async throws {
         let store = await store()
         store.selectedCase = Self.receipt
@@ -73,12 +73,12 @@ import Testing
         #expect(store.edit?.memo.edit?.base == "購入先: Acme\n受信日: 2026-12-22\n")
     }
 
-    @Test("⌘Z 1 回で 2 つの案件に戻り、やり直すとまたまとまる")
+    @Test("⌘Z 1 回で 2 つの取引に戻り、やり直すとまたまとまる")
     func undo() async throws {
         let store = await store()
         _ = try await store.merge(Self.receipt, into: Self.bulb)
         try await wait { shown(store) == [Self.bulb] }
-        #expect(undoManager.undoActionName == "案件のまとめ")
+        #expect(undoManager.undoActionName == "取引のまとめ")
 
         undoManager.undo()
         try await wait { shown(store) == [Self.receipt, Self.bulb] }
@@ -105,7 +105,7 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: url(Self.receipt).path))
     }
 
-    @Test("どちらかの案件に保存していない入力があれば、まとめずに理由を返す", arguments: [receipt, bulb])
+    @Test("どちらかの取引に保存していない入力があれば、まとめずに理由を返す", arguments: [receipt, bulb])
     func unsaved(item: FolderPath) async throws {
         let store = await store()
         store.selectedCase = item
@@ -116,7 +116,7 @@ import Testing
         #expect(store.edit?.draft.title == "机")
     }
 
-    @Test("まとめる先がほかで無くなっていれば、理由を返し、元の案件を残す")
+    @Test("まとめる先がほかで無くなっていれば、理由を返し、元の取引を残す")
     func missingTarget() async throws {
         let store = await store()
         try FileManager.default.removeItem(at: url(Self.bulb))
@@ -149,7 +149,7 @@ import Testing
     func overlapText() throws {
         let other = try overlap("2026-12-20_領収書_300円_#展示", "電球_500円")
         #expect(other.title(.shown) == "金額が違います。「領収書」を「電球」にまとめますか？")
-        #expect(other.message(.shown).contains("まとめる案件: 300円\nまとめる先: 500円"))
+        #expect(other.message(.shown).contains("まとめる取引: 300円\nまとめる先: 500円"))
         #expect(other.message(.shown).contains("日付 2026-12-20、ラベル #展示は引き継ぎません"))
         #expect(other.otherStage?.name == "発注済")
 

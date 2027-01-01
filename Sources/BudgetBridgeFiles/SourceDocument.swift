@@ -2,7 +2,7 @@ import BudgetBridgeCore
 import CryptoKit
 import Foundation
 
-/// 書類を案件に入れられない理由
+/// 書類を取引に入れられない理由
 public enum DocumentProblem: Error, Hashable, Sendable {
     case isFolder
     /// Google ドキュメントなど、本体が Google Drive にあり、ファイルは本体を指すだけのもの
@@ -17,15 +17,15 @@ public enum DocumentProblem: Error, Hashable, Sendable {
     case other(String, ErrorCodes? = nil)
 }
 
-/// 案件に入れる書類
+/// 取引に入れる書類
 public struct SourceDocument: Hashable, Sendable {
     /// 元の書類
     public let source: URL
     /// 確かめたときの中身。入れるときと取り消すときに、同じ中身かを見分ける
     public let digest: SHA256Digest
-    /// 案件の中での、ディスク上の名前
+    /// 取引の中での、ディスク上の名前
     public var name: String
-    /// 案件に入れたら、元の書類を片付けるか。`false` なら写しを入れるだけで、元に触れない
+    /// 取引に入れたら、元の書類を片付けるか。`false` なら写しを入れるだけで、元に触れない
     public let isMovable: Bool
     /// 元の書類を片付けたか。取り消すときは、元の場所へ戻す
     public internal(set) var isMoved = false
@@ -101,7 +101,7 @@ public struct SourceDocument: Hashable, Sendable {
         try copy(source, to: folder.appending(component: name, directoryHint: .notDirectory))
     }
 
-    /// 確かめたときと同じ中身なら写す。元の場所へ戻すときは、案件の中のものから写す
+    /// 確かめたときと同じ中身なら写す。元の場所へ戻すときは、取引の中のものから写す
     func copy(_ file: URL, to copy: URL) throws(DocumentProblem) {
         do {
             let data = try Self.contents(of: file)

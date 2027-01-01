@@ -1,10 +1,10 @@
 import Foundation
 
-/// 選んだラベルがすべて付いている案件だけを出す。何も選んでいなければ、すべて出す
+/// 選んだラベルがすべて付いている取引だけを出す。何も選んでいなければ、すべて出す
 public struct LabelFilter: Hashable, Sendable {
     public struct Choice: Hashable, Sendable {
         public let label: String
-        /// 今の条件に加えたときに残る案件の数
+        /// 今の条件に加えたときに残る取引の数
         public let count: Int
     }
 
@@ -26,7 +26,7 @@ public struct LabelFilter: Hashable, Sendable {
     public func choices(in budget: Budget) -> [Choice] {
         var counts = Dictionary(uniqueKeysWithValues: labels.map { ($0, 0) })
         for item in budget.cases where matches(item.name) {
-            // 同じラベルが 2 回書かれていても、案件は 1 件
+            // 同じラベルが 2 回書かれていても、取引は 1 件
             for label in Set(item.name.labels) { counts[label, default: 0] += 1 }
         }
         return counts.map { Choice(label: $0.key, count: $0.value) }

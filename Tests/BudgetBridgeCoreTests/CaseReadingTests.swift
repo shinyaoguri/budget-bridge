@@ -2,7 +2,7 @@ import Testing
 
 @testable import BudgetBridgeCore
 
-/// すでにある案件の欄に、書類から読めた値を出すところ。書類はすべて架空のもの
+/// すでにある取引の欄に、書類から読めた値を出すところ。書類はすべて架空のもの
 @Suite struct CaseReadingTests {
     private static let invoice = "請求日 2026/12/01\nご請求金額 14,080円\n小計 12,800円"
     private static let receipt = "領収日 2026/12/22\n領収金額 14,300円"

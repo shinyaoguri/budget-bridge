@@ -1,6 +1,6 @@
 import Foundation
 
-/// 案件の内容を直している途中の入力。打たれた文字をそのまま持ち、名前にできるかはその都度調べる。
+/// 取引の内容を直している途中の入力。打たれた文字をそのまま持ち、名前にできるかはその都度調べる。
 public struct CaseDraft: Hashable, Sendable {
     public var date = ""
     public var title = ""

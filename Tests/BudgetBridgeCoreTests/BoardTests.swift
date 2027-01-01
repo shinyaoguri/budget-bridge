@@ -21,7 +21,7 @@ import Testing
         stages.map { .folder($0) } + (flow.isEmpty ? [] : [.folder("出張", flow.map { .folder($0) })])
     }
 
-    @Test("案件の無い段階も列になり、番号順に並ぶ")
+    @Test("取引の無い段階も列になり、番号順に並ぶ")
     func emptyStages() throws {
         let columns = try columns([
             .folder("80_完了"), .folder("20_発注済", [.folder("Acme 電球_500円")]), .folder("10_検討中"),
@@ -79,7 +79,7 @@ import Testing
         #expect(columns.map(\.subtotal.uncounted) == [0, 0, 0])
     }
 
-    @Test("金額が無い案件と、金額を決めきれない案件は足さず、その数を持つ")
+    @Test("金額が無い取引と、金額を決めきれない取引は足さず、その数を持つ")
     func subtotalWithUncounted() throws {
         let column = try columns([
             .folder(
@@ -96,7 +96,7 @@ import Testing
         #expect(column.subtotal.uncounted == 4)
     }
 
-    @Test("ラベルで絞ると、件数と小計は出ている案件の分だけになる。空になった列も同じ並びで残る")
+    @Test("ラベルで絞ると、件数と小計は出ている取引の分だけになる。空になった列も同じ並びで残る")
     func filtered() throws {
         let folders: [FolderNode] = [
             .folder("10_検討中", [.folder("机_700円")]),

@@ -4,7 +4,7 @@ import Testing
 
 @testable import BudgetBridgeFiles
 
-/// 本物のフォルダを一時的に作り、書類を入れた案件の作成と取り消しを試す
+/// 本物のフォルダを一時的に作り、書類を入れた取引の作成と取り消しを試す
 @Suite final class SourceDocumentTests {
     private let base: URL
     private let stage: URL
@@ -181,7 +181,7 @@ import Testing
         #expect(try names(in: stage).isEmpty)
     }
 
-    @Test("同じ名前の案件があれば、先客も元の書類も変えない")
+    @Test("同じ名前の取引があれば、先客も元の書類も変えない")
     func taken() throws {
         try manager.createDirectory(at: folder, withIntermediateDirectories: false)
         let document = try document("請求書.pdf")
@@ -192,7 +192,7 @@ import Testing
         #expect(try names(in: inbox) == ["請求書.pdf"])
     }
 
-    @Test("元を片付けられないものがあっても、案件は作り、残ったものだけを区別する")
+    @Test("元を片付けられないものがあっても、取引は作り、残ったものだけを区別する")
     func originalStays() throws {
         let stuck = try document("a.pdf", "一")
         let created = try FolderWriter.create(folder, documents: [stuck, try document("b.pdf", "二")]) {

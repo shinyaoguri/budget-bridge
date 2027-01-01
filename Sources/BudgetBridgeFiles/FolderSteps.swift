@@ -10,9 +10,9 @@ public enum FolderStep: Hashable, Sendable {
     case discard(URL)
     /// フォルダの `メモ.txt` を書き換える。`nil` はファイルが無いこと。今の中身が `from` と違えば失敗する
     case writeMemo(in: URL, from: String?, to: String?)
-    /// 案件のフォルダを、中にこれだけがあれば、ゴミ箱へ移す
+    /// 取引のフォルダを、中にこれだけがあれば、ゴミ箱へ移す
     case discardCase(URL, memo: Data?, documents: [SourceDocument])
-    /// ゴミ箱へ移した案件のフォルダを、作り直す。書類は `source` から写す
+    /// ゴミ箱へ移した取引のフォルダを、作り直す。書類は `source` から写す
     case createCase(URL, memo: Data?, documents: [SourceDocument])
 
     public var reversed: FolderStep {

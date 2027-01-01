@@ -44,7 +44,7 @@ import Testing
         #expect(CaseQuery(text) == nil)
     }
 
-    @Test("語をすべて含む案件だけを出す。語ごとに、別の項目に当たってよい")
+    @Test("語をすべて含む取引だけを出す。語ごとに、別の項目に当たってよい")
     func allTerms() throws {
         let cases = ["フィラメント 白_#展示", "フィラメント 黒", "電球_#展示"]
         let index = CaseSearchIndex(ledger(cases, other: ["フィラメント 青"]))
@@ -72,7 +72,7 @@ import Testing
         #expect(try titles(text, "電球_12800円", "工具_128000円", "机_2800円") == ["電球"])
     }
 
-    @Test("金額の一部の数や、金額の無い案件には当てない")
+    @Test("金額の一部の数や、金額の無い取引には当てない")
     func partOfAmount() throws {
         #expect(try titles("120", "電球_12000円", "工具_1200円", "机").isEmpty)
     }
@@ -97,7 +97,7 @@ import Testing
         #expect(try titles("12", "2026-12-05_電球", "12 号の箱") == ["12 号の箱"])
     }
 
-    @Test("名前を決めきれない案件は、フォルダ名のままでも探せる")
+    @Test("名前を決めきれない取引は、フォルダ名のままでも探せる")
     func unclear() throws {
         let index = CaseSearchIndex(ledger(["@アクメ_電球_500円"]))
         #expect(index.results(for: try #require(CaseQuery("@アクメ"))).count == 1)
@@ -137,7 +137,7 @@ import Testing
         #expect(index.unreadMemos.isEmpty)
     }
 
-    @Test("改名された案件のメモは引き継ぎ、無くなった案件のものは捨てる")
+    @Test("改名された取引のメモは引き継ぎ、無くなった取引のものは捨てる")
     func renamed() throws {
         var index = CaseSearchIndex(ledger(["電球", "工具", "机"]))
         index.setMemo("購入先: Acme", of: path("電球"))

@@ -2,7 +2,7 @@ import BudgetBridgeCore
 import BudgetBridgeDocuments
 import Foundation
 
-/// 書類 1 つを読んだ結果と、案件の名前から分かる正解の比べ方。
+/// 書類 1 つを読んだ結果と、取引の名前から分かる正解の比べ方。
 ///
 /// 共有してよいのは件数と割合だけなので、名前や金額をここより先へ渡さない。
 struct Measured: Sendable {
@@ -31,7 +31,7 @@ struct Measured: Sendable {
         }
     }
 
-    /// どの案件の書類か。まとめるためだけに使う
+    /// どの取引の書類か。まとめるためだけに使う
     let item: Int
     let source: Source
     /// 名前に正解が無ければ `nil`
@@ -39,7 +39,7 @@ struct Measured: Sendable {
     var date: Outcome?
     /// ファイル名に種類が書いてあるときだけ比べる
     var isKindRight: Bool?
-    /// 案件の件名と、モデルの案の似ている度合い。0〜1
+    /// 取引の件名と、モデルの案の似ている度合い。0〜1
     var titleSimilarity: Double?
     var didTitleFail = false
     var readSeconds = 0.0
@@ -57,7 +57,7 @@ extension Measured.Outcome {
         }
     }
 
-    /// 案件の中のどれか 1 つの書類で分かればよいので、いちばん良いものを採る
+    /// 取引の中のどれか 1 つの書類で分かればよいので、いちばん良いものを採る
     fileprivate var rank: Int {
         switch self {
         case .first: 0
@@ -68,7 +68,7 @@ extension Measured.Outcome {
     }
 }
 
-/// 案件 1 つの書類をまとめて読んだとき、アプリが入力欄に入れる値の当たり外れ
+/// 取引 1 つの書類をまとめて読んだとき、アプリが入力欄に入れる値の当たり外れ
 ///
 /// いちばん確からしい候補ではなく、`DocumentProposal` が選んだものを比べる。決めきれずに空にすることもある。
 struct MeasuredCase: Sendable {
@@ -114,7 +114,7 @@ struct Report {
     let isModelAvailable: Bool
 
     var text: String {
-        var lines = ["書類 \(results.count) 件 (案件 \(Set(results.map(\.item)).count) 件)"]
+        var lines = ["書類 \(results.count) 件 (取引 \(Set(results.map(\.item)).count) 件)"]
         for source in Measured.Source.allCases {
             let part = results.filter { $0.source == source }
             guard !part.isEmpty else { continue }
@@ -126,11 +126,11 @@ struct Report {
             lines.append("  読み取り: 平均 \(Self.seconds(part.map(\.readSeconds)))")
         }
         lines.append("")
-        lines.append("■ 案件ごと (どれか 1 つの書類で分かればよいとしたとき)")
+        lines.append("■ 取引ごと (どれか 1 つの書類で分かればよいとしたとき)")
         lines.append("  金額: " + Self.summary(best(\.amount)))
         lines.append("  日付: " + Self.summary(best(\.date)))
         lines.append("")
-        lines.append("■ アプリが入力欄に入れる値 (案件の書類をまとめて読んだとき)")
+        lines.append("■ アプリが入力欄に入れる値 (取引の書類をまとめて読んだとき)")
         lines.append("  金額: " + Self.summary(cases.compactMap(\.amount)))
         lines.append("  日付: " + Self.summary(cases.compactMap(\.date)))
         lines.append("")

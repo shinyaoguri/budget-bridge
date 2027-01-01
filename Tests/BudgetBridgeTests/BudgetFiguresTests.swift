@@ -19,7 +19,7 @@ import Testing
         BudgetHeader.Figure.all(of: balance).map { "\($0.name) \($0.yen)" }
     }
 
-    @Test("検討中と見送りは、あるときだけ出し、同じ案件を 2 つに数えない")
+    @Test("検討中と見送りは、あるときだけ出し、同じ取引を 2 つに数えない")
     func figures() {
         #expect(Self.figures(Self.balance(1000, 0)) == ["予算 1000", "引いた額 0"])
         #expect(
@@ -54,7 +54,7 @@ import Testing
         #expect(Self.figures(balance) == ["予算 1000", "引いた額 300", "検討中 200", "見送り 50"])
     }
 
-    /// すべての種別と、種別の無い案件、2 つ付いた案件がある予算
+    /// すべての種別と、種別の無い取引、2 つ付いた取引がある予算
     private static let manyKinds = FolderNode.folder(
         "研究費",
         [
@@ -135,7 +135,7 @@ import Testing
         #expect(groups.map { $0.totalText(.shown) } == [nil, "合計の残り 500円"])
     }
 
-    @Test("検討中の額に足していない案件があれば、件数を断る")
+    @Test("検討中の額に足していない取引があれば、件数を断る")
     func consideringNote() {
         #expect(Self.balance(1000, 0).consideringNote == nil)
         #expect(

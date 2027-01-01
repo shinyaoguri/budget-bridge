@@ -48,7 +48,7 @@ import Testing
         }
     }
 
-    @Test("絞って見えなくなった案件は、選択から外す")
+    @Test("絞って見えなくなった取引は、選択から外す")
     func selection() async throws {
         let store = try await store()
         store.labelFilter = LabelFilter()
@@ -57,7 +57,7 @@ import Testing
         #expect(store.selection.items == [Self.bulb])
     }
 
-    @Test("ラベルを消して保存し、条件に合わなくなった案件は、選択から外す。詳細は開いたままにする")
+    @Test("ラベルを消して保存し、条件に合わなくなった取引は、選択から外す。詳細は開いたままにする")
     func relabeled() async throws {
         let store = try await store()
         store.selection.add([Self.bulb])
@@ -74,7 +74,7 @@ import Testing
         #expect(store.labelFilter.labels == ["カード"])
     }
 
-    @Test("条件に合わない案件を作ったら、見えるように解除する。合うなら続ける")
+    @Test("条件に合わない取引を作ったら、見えるように解除する。合うなら続ける")
     func create() async throws {
         let matching = try await store()
         try await create(matching, labels: "カード 展示")

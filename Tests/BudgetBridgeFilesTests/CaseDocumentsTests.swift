@@ -4,7 +4,7 @@ import Testing
 
 @testable import BudgetBridgeFiles
 
-/// 本物のフォルダを一時的に作り、すでにある案件への書類の追加と取り消しを試す
+/// 本物のフォルダを一時的に作り、すでにある取引への書類の追加と取り消しを試す
 @Suite final class CaseDocumentsTests {
     private let base: URL
     private let folder: URL
@@ -34,7 +34,7 @@ import Testing
         try Data(text.utf8).write(to: folder.appending(path: name))
     }
 
-    /// 案件の中の、名前と中身
+    /// 取引の中の、名前と中身
     private func contents() throws -> [String: String] {
         var found: [String: String] = [:]
         for name in try manager.contentsOfDirectory(atPath: folder.path) {
@@ -109,7 +109,7 @@ import Testing
         #expect(try manager.contentsOfDirectory(atPath: inbox.path) == ["0001.pdf"])
     }
 
-    @Test("すでに案件の中にある書類を落としても、消えない")
+    @Test("すでに取引の中にある書類を落としても、消えない")
     func alreadyInside() throws {
         try put("a.pdf", "中身")
         let own = try SourceDocument.read(folder.appending(path: "a.pdf")).document
@@ -187,7 +187,7 @@ import Testing
         #expect(try contents().isEmpty)
     }
 
-    @Test("案件のフォルダが無ければ作らない。書き込めなければ理由を出す")
+    @Test("取引のフォルダが無ければ作らない。書き込めなければ理由を出す")
     func noFolder() throws {
         let document = try document("a.pdf")
         try manager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
@@ -237,7 +237,7 @@ import Testing
         #expect(try trashed() == ["a.pdf"])
     }
 
-    @Test("案件の側を片付けられなければ、戻した分を片付けて、足したときのままにする")
+    @Test("取引の側を片付けられなければ、戻した分を片付けて、足したときのままにする")
     func undoHalfway() throws {
         let added = try add(try document("a.pdf"), to: folder)
         let inside = folder.appending(path: "a.pdf").resolvingSymlinksInPath()

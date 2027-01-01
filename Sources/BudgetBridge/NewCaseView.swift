@@ -2,7 +2,7 @@ import BudgetBridgeCore
 import BudgetBridgeFiles
 import SwiftUI
 
-/// 新しい案件の内容を打つシート。閉じるまで、フォルダは変えない。書類があれば、左に中身を出す
+/// 新しい取引の内容を打つシート。閉じるまで、フォルダは変えない。書類があれば、左に中身を出す
 struct NewCaseView: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -54,8 +54,8 @@ struct NewCaseView: View {
                     "書類の分け方",
                     selection: Binding(get: { documents.grouping }, set: { regroup(documents, $0) })
                 ) {
-                    Text("1 つの案件にまとめる").tag(DocumentImport.Grouping.together)
-                    Text("1 枚ずつ別の案件にする").tag(DocumentImport.Grouping.separate)
+                    Text("1 つの取引にまとめる").tag(DocumentImport.Grouping.together)
+                    Text("1 枚ずつ別の取引にする").tag(DocumentImport.Grouping.separate)
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
             }
@@ -78,7 +78,7 @@ struct NewCaseView: View {
     private var form: some View {
         VStack(spacing: 0) {
             Form {
-                Section("新しい案件") {
+                Section("新しい取引") {
                     CaseDraftFields(
                         draft: $new.draft, budget: new.budget,
                         proposal: documents?.proposal ?? DocumentProposal(),
@@ -111,7 +111,7 @@ struct NewCaseView: View {
             SheetFooter(
                 title: "できあがるフォルダ名", submission: submission,
                 cancelLabel: documents?.position == nil ? "キャンセル" : "ここでやめる",
-                cancelHelp: documents?.position == nil ? "" : "ここまでに作った案件は残る",
+                cancelHelp: documents?.position == nil ? "" : "ここまでに作った取引は残る",
                 confirmLabel: "作る", canConfirm: canCreate, confirm: create
             ) {
                 InputOutcome(outcome: destination) {
@@ -128,7 +128,7 @@ struct NewCaseView: View {
                 if documents?.position != nil {
                     Button("飛ばす", action: advance)
                         .disabled(submission.isRunning)
-                        .help("この書類の案件は作らずに進む")
+                        .help("この書類の取引は作らずに進む")
                 }
             }
         }
@@ -212,7 +212,7 @@ struct NewCaseView: View {
         show(other)
     }
 
-    /// 次の書類の案件へ進む。残っていなければ閉じる
+    /// 次の書類の取引へ進む。残っていなければ閉じる
     private func advance() {
         guard let documents, documents.advance() else { return dismiss() }
         show(new.following())

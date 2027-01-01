@@ -6,18 +6,18 @@ extension Review.Reason {
     var message: String {
         switch self {
         case .name(let issue): issue.message
-        case .duplicateName: "同じ名前の案件がほかにもあります"
+        case .duplicateName: "同じ名前の取引がほかにもあります"
         case .caseOutsideStage: "段階のフォルダに入っていません"
         case .stageWithoutNumber: "段階らしいフォルダですが、2 桁の番号で始まっていません"
         case .singleStage: "段階が 1 つしかなく、段階の並びか決められません"
-        case .looseDocument: "書類が、案件のフォルダに入っていません"
+        case .looseDocument: "書類が、取引のフォルダに入っていません"
         case .unclosedStageMark:
             "かっこの片方が欠けています。残額に入れないなら名前の全体を囲み、入れるなら外してください。今は残額から引いています"
-        case .caseInsideCase: "案件の中に、別の案件らしいフォルダがあります。中の案件は、一覧にも残額にも入っていません"
+        case .caseInsideCase: "取引の中に、別の取引らしいフォルダがあります。中の取引は、一覧にも残額にも入っていません"
         case .caseReadAsStage(let name):
-            "案件だった「\(name)」が、段階として読まれています。案件に戻すなら、フォルダの名前を元に戻して、段階の中へ移してください"
+            "取引だった「\(name)」が、段階として読まれています。取引に戻すなら、フォルダの名前を元に戻して、段階の中へ移してください"
         case .similarStage(let name):
-            "隣の段階「\(name)」と、よく似た名前です。書き間違いなら、中の案件を移して 1 つにしてください"
+            "隣の段階「\(name)」と、よく似た名前です。書き間違いなら、中の取引を移して 1 つにしてください"
         }
     }
 }
@@ -106,7 +106,7 @@ extension DocumentFacts.DatedLabel {
 extension CaseTotal {
     func text(_ amounts: AmountDisplay) -> String { amounts.text(yen, isApproximate: isApproximate) }
 
-    /// 足していない案件があることの断り。黙って除くと、合計が正しいように見える
+    /// 足していない取引があることの断り。黙って除くと、合計が正しいように見える
     var uncountedNote: String? { uncounted == 0 ? nil : "ほか \(uncounted) 件は含まない" }
 
     /// 読み上げ用
@@ -153,7 +153,7 @@ extension Balance {
         [amounts.text(budget), usedText].compactMap(\.self).joined(separator: " の ")
     }
 
-    /// 検討中の額に足していない案件があることの断り
+    /// 検討中の額に足していない取引があることの断り
     var consideringNote: String? {
         consideringUncounted == 0 ? nil : "検討中のうち金額の無い \(consideringUncounted) 件は含まない"
     }
@@ -293,7 +293,7 @@ extension MoveProblem {
             "「\(budget)」に「\(stage)」の段階が無いので、移しませんでした。Finder で段階のフォルダを作ると移せます"
         case .ambiguousStage(let budget, let stage):
             "「\(budget)」に「\(stage)」の段階が 2 つ以上あるので、移しませんでした"
-        case .notFound: "案件か移動先が見つからないので、移しませんでした。読み直してください"
+        case .notFound: "取引か移動先が見つからないので、移しませんでした。読み直してください"
         }
     }
 }
@@ -310,24 +310,24 @@ struct BudgetDeletionWarning {
         var lines = [
             count == 0
                 ? "予算のフォルダを、中に入っているものごとゴミ箱へ移します。"
-                : "予算のフォルダを、中の案件 \(count) 件と、書類やメモなどすべてと一緒に、ゴミ箱へ移します。"
+                : "予算のフォルダを、中の取引 \(count) 件と、書類やメモなどすべてと一緒に、ゴミ箱へ移します。"
         ]
-        if isPartlyUnread { lines.append("まだ読めていないフォルダがあるので、ほかにも案件が入っているかもしれません。") }
+        if isPartlyUnread { lines.append("まだ読めていないフォルダがあるので、ほかにも取引が入っているかもしれません。") }
         lines.append("⌘Z では戻せません。戻すときは、Finder でゴミ箱から戻します。")
         message = lines.joined(separator: "\n")
     }
 }
 
-/// 案件を削除する前の警告
+/// 取引を削除する前の警告
 struct CaseDeletionWarning {
     let title: String
     let message: String
 
-    /// - Parameter hasUnsavedInput: この案件の詳細に、保存していない入力があるか
+    /// - Parameter hasUnsavedInput: この取引の詳細に、保存していない入力があるか
     init(_ card: LocatedCase, in ledger: Ledger, hasUnsavedInput: Bool, _ amounts: AmountDisplay) {
         title = "「\(amounts.hiding(in: card.folderName))」をゴミ箱に入れますか？"
         let place = "\(amounts.hiding(in: card.place))の「\(card.item.stage.name)」"
-        var lines = ["\(place)にある案件のフォルダを、中の書類やメモなどすべてと一緒に、ゴミ箱へ移します。"]
+        var lines = ["\(place)にある取引のフォルダを、中の書類やメモなどすべてと一緒に、ゴミ箱へ移します。"]
         if let effect = ledger.effect(ofDeleting: card) {
             let (returned, remaining) = (amounts.text(effect.returned), amounts.text(effect.remaining))
             let change = "残額から引いている \(returned)が戻り、残りは \(remaining)になります。"
@@ -358,7 +358,7 @@ extension FolderChange.Operation {
         case .editStartingStages: "新しい予算の段階を変えませんでした"
         case .renamePeriod: "まとまりの名前を変えませんでした"
         case .deleteBudget: "予算を削除しませんでした"
-        case .deleteCase: "案件を削除しませんでした"
+        case .deleteCase: "取引を削除しませんでした"
         }
     }
 
@@ -386,8 +386,8 @@ extension FolderChange.Operation {
 extension FolderChange.Operation.Target {
     fileprivate var nameTaken: String {
         switch self {
-        case .movedCase: "移動先に同じ名前の案件がある"
-        case .caseFolder, .deletedBudget, .newDocument, .addedDocument: "同じ段階に同じ名前の案件がある"
+        case .movedCase: "移動先に同じ名前の取引がある"
+        case .caseFolder, .deletedBudget, .newDocument, .addedDocument: "同じ段階に同じ名前の取引がある"
         case .exclusionMark: "名前を変えた先に同じ名前のものがある"
         case .mergedCases: "同じ名前のものがすでにある"
         case .newBudget, .budgetFolders: "同じ名前のフォルダがある"
@@ -397,13 +397,13 @@ extension FolderChange.Operation.Target {
     /// 変えるもの
     fileprivate var source: String {
         switch self {
-        case .movedCase, .caseFolder, .newDocument: "案件のフォルダ"
+        case .movedCase, .caseFolder, .newDocument: "取引のフォルダ"
         case .exclusionMark: "名前を変えるもの"
         case .newBudget: "作ったフォルダ"
         case .budgetFolders: "変えるフォルダ"
         case .deletedBudget: "予算のフォルダ"
         case .addedDocument: "足した書類"
-        case .mergedCases: "案件か、その中のもの"
+        case .mergedCases: "取引か、その中のもの"
         }
     }
 
@@ -413,7 +413,7 @@ extension FolderChange.Operation.Target {
         case .movedCase: "移動先の段階のフォルダ"
         case .caseFolder, .deletedBudget, .newDocument, .addedDocument: "段階のフォルダ"
         case .newBudget: "作る場所のフォルダ"
-        case .mergedCases: "案件か段階のフォルダ"
+        case .mergedCases: "取引か段階のフォルダ"
         case .exclusionMark, .budgetFolders: nil
         }
     }
@@ -421,10 +421,10 @@ extension FolderChange.Operation.Target {
     fileprivate var notEmpty: String {
         switch self {
         case .movedCase, .caseFolder, .exclusionMark, .deletedBudget, .newDocument, .addedDocument:
-            "案件のフォルダの中が、作ったときと違う"
+            "取引のフォルダの中が、作ったときと違う"
         case .newBudget: "作ったフォルダの中が、作ったときと違う"
         case .budgetFolders: "消そうとした段階の中にファイルなどがある"
-        case .mergedCases: "案件の中が、ほかで変わった"
+        case .mergedCases: "取引の中が、ほかで変わった"
         }
     }
 }
@@ -461,7 +461,7 @@ extension FolderWriteError {
             "管理するフォルダの「\(Memo.fileName)」がほかで書き換えられたので、\(kept)。「元に戻す」を押して、やり直してください"
         case .memoChanged: "予算の「\(Memo.fileName)」がほかで書き換えられたので、\(kept)。閉じて、開き直してください"
         case .leftHalfway where target == .mergedCases:
-            "途中でできなくなり、元に戻せませんでした。2 つの案件の中を確かめてください"
+            "途中でできなくなり、元に戻せませんでした。2 つの取引の中を確かめてください"
         case .leftHalfway: "途中でできなくなり、変えた分を元に戻せませんでした。フォルダの名前を確かめてください"
         case .other(let reason, _): "\(kept): \(reason)"
         }
@@ -472,22 +472,22 @@ extension FolderWriteError {
 }
 
 extension SourceDocument {
-    /// 案件を作ると、元の書類がどうなるか
+    /// 取引を作ると、元の書類がどうなるか
     static func importNote(for documents: [SourceDocument]) -> String {
         let moving = documents.count(where: \.isMovable)
-        if moving == documents.count { return "書類 \(moving) 件を案件へ移します。元の場所からは無くなります" }
+        if moving == documents.count { return "書類 \(moving) 件を取引へ移します。元の場所からは無くなります" }
         let copies = "写しを入れます。元の書類は変わりません"
         return moving == 0
             ? "書類 \(documents.count) 件の\(copies)"
-            : "書類 \(moving) 件を案件へ移し、\(documents.count - moving) 件は\(copies)"
+            : "書類 \(moving) 件を取引へ移し、\(documents.count - moving) 件は\(copies)"
     }
 
-    /// 案件に入れたが、元の場所にも残っていることの知らせ。残っているものが無ければ `nil`
+    /// 取引に入れたが、元の場所にも残っていることの知らせ。残っているものが無ければ `nil`
     static func leftBehindMessage(for documents: [SourceDocument]) -> String? {
         let names = documents.filter(\.isLeftBehind).map {
             "「\($0.source.lastPathComponent.replacingOccurrences(of: ":", with: "/"))」"
         }
-        return names.isEmpty ? nil : "\(names.joined())は案件に入れましたが、元の場所から片付けられず、両方に残っています"
+        return names.isEmpty ? nil : "\(names.joined())は取引に入れましたが、元の場所から片付けられず、両方に残っています"
     }
 }
 
@@ -514,7 +514,7 @@ extension FolderWriteError {
         let kept = "メモを保存しませんでした。入力は残してあります"
         return switch self {
         case .sourceMissing, .destinationMissing:
-            "案件のフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
+            "取引のフォルダが見つからないので、\(kept)。ほかで動かされたか、改名されたかもしれません"
         case .notPermitted: "変更する権限が無いので、\(kept)"
         case .notDownloaded: "今のメモを取得できないので、\(kept)。接続を確かめてください"
         case .other(let reason, _): "\(kept): \(reason)"
@@ -539,7 +539,7 @@ extension NewCaseProblem: InputProblem {
         case .noBudget: "予算を選んでください"
         case .noStage: "段階を選んでください"
         case .draft(let problem): problem.message
-        case .nameTaken(let path): "同じ名前の案件が「\(path.parent)」にあります。件名を変えてください"
+        case .nameTaken(let path): "同じ名前の取引が「\(path.parent)」にあります。件名を変えてください"
         }
     }
 }
@@ -570,7 +570,7 @@ extension BudgetProblem: InputProblem {
         case .misread: "このままでは、入力したとおりの予算として読まれません。まとまりや予算の名前から、金額や番号を外してください"
         case .missingStageName: "段階の名前を入力してください"
         case .missingPeriodName: "まとまりの名前を入力してください"
-        case .stageNotEmpty(let name): "段階「\(name)」には案件などが入っているので、消せません"
+        case .stageNotEmpty(let name): "段階「\(name)」には取引などが入っているので、消せません"
         case .changedElsewhere: "入力を始めた後に、フォルダがほかで変わりました。入力を取り消して、やり直してください"
         case .tangledNames: "段階の名前を互いに入れ替えることはできません。1 つずつ別の名前に変えてください"
         case .markedStageName(let name):
@@ -590,7 +590,7 @@ extension BudgetProblem: InputProblem {
     }
 }
 
-/// 案件を、別の案件に重ねて落としたこと
+/// 取引を、別の取引に重ねて落としたこと
 struct CaseOverlap: Equatable {
     let source: LocatedCase
     let target: LocatedCase
@@ -601,7 +601,7 @@ struct CaseOverlap: Equatable {
         return stage == StageName(source.item.stage) ? nil : stage
     }
 
-    /// まとめると、違う金額が失われるか。金額の無い案件をまとめるだけなら、失うものは無い
+    /// まとめると、違う金額が失われるか。金額の無い取引をまとめるだけなら、失うものは無い
     var hasOtherAmount: Bool {
         source.item.name.amount != nil && source.item.name.amount != target.item.name.amount
     }
@@ -618,7 +618,7 @@ struct CaseOverlap: Equatable {
         if hasOtherAmount {
             let values = [old, new].map { CaseName.MergedField.amount.text(of: $0, amounts) }
             lines.append(
-                "まとめる案件: \(values[0])\nまとめる先: \(values[1])\nまとめる先の金額のまま変わりません。違っていれば、まとめた後に直してください。")
+                "まとめる取引: \(values[0])\nまとめる先: \(values[1])\nまとめる先の金額のまま変わりません。違っていれば、まとめた後に直してください。")
         }
         let differing = new.fieldsDiffering(from: old)
         let lost = CaseName.MergedField.allCases.filter {
@@ -626,9 +626,9 @@ struct CaseOverlap: Equatable {
         }
         if !lost.isEmpty {
             let values = lost.map { "\($0.title) \($0.text(of: old, amounts))" }.joined(separator: "、")
-            lines.append("まとめる案件の\(values)は引き継ぎません。")
+            lines.append("まとめる取引の\(values)は引き継ぎません。")
         }
-        lines.append("書類とメモを移し、元の案件をゴミ箱へ移します。⌘Z で戻せます。")
+        lines.append("書類とメモを移し、元の取引をゴミ箱へ移します。⌘Z で戻せます。")
         return lines.joined(separator: "\n\n")
     }
 }
@@ -642,8 +642,8 @@ extension CaseMergeProblem: InputProblem {
 
     var message: String {
         switch self {
-        case .noTarget: "まとめる先の案件を選んでください"
-        case .sourceMissing: "まとめる案件が見つかりません。ほかで動かされたか、改名されたかもしれません"
+        case .noTarget: "まとめる先の取引を選んでください"
+        case .sourceMissing: "まとめる取引が見つかりません。ほかで動かされたか、改名されたかもしれません"
         }
     }
 }
@@ -658,7 +658,7 @@ extension CaseName.MergedField {
         }
     }
 
-    /// 案件の、この項目の値
+    /// 取引の、この項目の値
     func text(of name: CaseName, _ amounts: AmountDisplay) -> String { value(of: name, amounts) ?? "なし" }
 
     fileprivate func value(of name: CaseName, _ amounts: AmountDisplay) -> String? {

@@ -114,9 +114,9 @@ import Testing
         #expect(try FolderMeaning(store).sorted == sample.meaning.sorted)
     }
 
-    @Test("すべての案件の内容を変えられる", arguments: FormatSample.names)
+    @Test("すべての取引の内容を変えられる", arguments: FormatSample.names)
     func renamesCases(name: String) async throws {
-        try await check(name, "案件の改名") { store, expected in
+        try await check(name, "取引の改名") { store, expected in
             for (index, budget) in expected.budgets.enumerated() {
                 for (caseIndex, item) in budget.cases.enumerated() {
                     store.selectedCase = try self.path(item, in: self.budget(budget, in: store))
@@ -133,9 +133,9 @@ import Testing
         }
     }
 
-    @Test("すべての案件を、次の段階か、ほかの段階へ移せる", arguments: FormatSample.names)
+    @Test("すべての取引を、次の段階か、ほかの段階へ移せる", arguments: FormatSample.names)
     func movesCases(name: String) async throws {
-        try await check(name, "案件の移動") { store, expected in
+        try await check(name, "取引の移動") { store, expected in
             for (index, budget) in expected.budgets.enumerated() {
                 for (caseIndex, item) in budget.cases.enumerated() {
                     let stages = budget.stages.filter { $0.flow == item.flow }
@@ -153,20 +153,20 @@ import Testing
         }
     }
 
-    @Test("どの予算にも案件を作れ、ひな形がメモに入る", arguments: FormatSample.names)
+    @Test("どの予算にも取引を作れ、ひな形がメモに入る", arguments: FormatSample.names)
     func createsCases(name: String) async throws {
         let template = try FormatSample(named: name).files?["メモのひな形.txt"]
-        try await check(name, "案件の作成") { store, expected in
+        try await check(name, "取引の作成") { store, expected in
             await store.readTemplate()
             for (index, budget) in expected.budgets.enumerated() {
                 let found = try self.budget(budget, in: store)
                 var new = NewCase(in: try #require(store.ledger), budget: found.path)
-                new.draft.title = "新しい案件\(index)"
+                new.draft.title = "新しい取引\(index)"
                 new.draft.amount = "100円"
                 let stage = try #require(found.stages.first { $0.path == new.stage })
                 try await store.create(new)
                 var item = FolderMeaning.Case(
-                    flow: stage.flow, stage: stage.stage.name, folder: "", title: "新しい案件\(index)",
+                    flow: stage.flow, stage: stage.stage.name, folder: "", title: "新しい取引\(index)",
                     amount: "100円", labels: [], memo: template.map(FolderMeaning.Memo.init(text:)))
                 item.folder = item.standardFolder
                 expected.budgets[index].cases.append(item)
@@ -255,7 +255,7 @@ import Testing
         }
     }
 
-    @Test("案件を対象外にでき、対象外のフォルダを対象に戻せる", arguments: FormatSample.names)
+    @Test("取引を対象外にでき、対象外のフォルダを対象に戻せる", arguments: FormatSample.names)
     func excludes(name: String) async throws {
         try await check(name, "対象外の変更") { store, expected in
             for folder in expected.excluded where folder.split(separator: "/").count <= 2 {

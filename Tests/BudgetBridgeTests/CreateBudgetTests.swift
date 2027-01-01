@@ -62,7 +62,7 @@ import Testing
         }
     }
 
-    @Test("空のフォルダから作れて、すぐ案件も作れる。⌘Z で戻り、やり直せる")
+    @Test("空のフォルダから作れて、すぐ取引も作れる。⌘Z で戻り、やり直せる")
     func createAndUndo() async throws {
         let store = try await store()
         #expect(store.ledger?.budgets.isEmpty == true)
@@ -175,7 +175,7 @@ import Testing
         #expect(try names() == ["2025年度"])
     }
 
-    @Test("作った後に案件が入っていれば、取り消さずに残して知らせる")
+    @Test("作った後に取引が入っていれば、取り消さずに残して知らせる")
     func undoWithCase() async throws {
         let store = try await store()
         try await store.create(newBudget(store))

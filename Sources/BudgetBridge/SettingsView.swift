@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Mac ごとの設定。どの管理するフォルダでも同じものを使う
 enum AppSetting {
-    /// 案件に入れた書類の元を残すか。配ったアプリが書いた設定を読むので、変えない
+    /// 取引に入れた書類の元を残すか。配ったアプリが書いた設定を読むので、変えない
     static let keepsOriginals = "keepsOriginalDocuments"
     /// 起動したときに、金額を隠しておくか
     static let hidesAmountsAtLaunch = "hidesAmountsAtLaunch"
@@ -45,7 +45,7 @@ private struct DocumentSettingsView: View {
 
     var body: some View {
         Form {
-            Picker("書類を案件に入れるとき", selection: $keepsOriginals) {
+            Picker("書類を取引に入れるとき", selection: $keepsOriginals) {
                 Text("移す").tag(false)
                 Text("写しを入れる").tag(true)
             }

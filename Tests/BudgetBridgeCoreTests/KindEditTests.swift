@@ -77,7 +77,7 @@ import Testing
         }
     }
 
-    @Test("消すと、ほかの種別の無い案件だけを、種別なしになるものとして数える。別の一覧の予算は数えない")
+    @Test("消すと、ほかの種別の無い取引だけを、種別なしになるものとして数える。別の一覧の予算は数えない")
     func losses() throws {
         var edit = try Self.edit(Self.ledger())
         edit.selected = "設備"

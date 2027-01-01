@@ -1,18 +1,18 @@
 import BudgetBridgeCore
 import SwiftUI
 
-/// 案件をまとめる先を選ぶシートを開くボタン。カードの右クリックと詳細に出す
+/// 取引をまとめる先を選ぶシートを開くボタン。カードの右クリックと詳細に出す
 struct MergeCaseButton: View {
     @Environment(SheetPresenter.self) private var sheets
     let card: LocatedCase
 
     var body: some View {
-        Button("ほかの案件へまとめる…") { sheets.merge(card) }
-            .help("中の書類とメモを、すでにある別の案件へ移して 1 つにします")
+        Button("ほかの取引へまとめる…") { sheets.merge(card) }
+            .help("中の書類とメモを、すでにある別の取引へ移して 1 つにします")
     }
 }
 
-/// 案件の中身をまとめる先を選び、違いを確かめるシート。「まとめる」を押すまで、フォルダは変えない
+/// 取引の中身をまとめる先を選び、違いを確かめるシート。「まとめる」を押すまで、フォルダは変えない
 struct MergeCaseView: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -46,7 +46,7 @@ struct MergeCaseView: View {
                 } else {
                     InputOutcome(outcome: destination) { target in
                         Text(
-                            "書類とメモを「\(amounts.hiding(in: target.folderName))」へ移し、元の案件をゴミ箱へ移します。まとめる先の名前は変わりません。⌘Z で戻せます"
+                            "書類とメモを「\(amounts.hiding(in: target.folderName))」へ移し、元の取引をゴミ箱へ移します。まとめる先の名前は変わりません。⌘Z で戻せます"
                         )
                         .fixedSize(horizontal: false, vertical: true)
                     }
@@ -57,7 +57,7 @@ struct MergeCaseView: View {
             }
         }
         .frame(width: 560, height: 620)
-        // 選んでいる間に、案件が動かされるか無くなることがある
+        // 選んでいる間に、取引が動かされるか無くなることがある
         .onChange(of: store.ledger) {
             if !submission.isRunning, let ledger = store.ledger { merge.follow(ledger) }
         }
@@ -67,7 +67,7 @@ struct MergeCaseView: View {
     @ViewBuilder private var candidates: some View {
         let found = merge.candidates
         if found.isEmpty {
-            Text(CaseQuery(merge.query) == nil ? "ほかに案件がありません" : "案件が見つかりません")
+            Text(CaseQuery(merge.query) == nil ? "ほかに取引がありません" : "取引が見つかりません")
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -112,7 +112,7 @@ private struct CandidateRow: View {
     }
 }
 
-/// 2 つの案件の、名前に書いてある値の違い
+/// 2 つの取引の、名前に書いてある値の違い
 private struct MergeComparison: View {
     @Environment(\.amounts) private var amounts
     let source: LocatedCase
@@ -124,7 +124,7 @@ private struct MergeComparison: View {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
                 GridRow {
                     Text("")
-                    Text("まとめる案件")
+                    Text("まとめる取引")
                     Text("まとめる先")
                 }
                 .font(.caption).foregroundStyle(.secondary)
@@ -153,7 +153,7 @@ private struct MergeComparison: View {
     }
 }
 
-/// 案件を別の案件に重ねて落としたときの確認
+/// 取引を別の取引に重ねて落としたときの確認
 struct OverlapAlert: ViewModifier {
     @Environment(LedgerStore.self) private var store
     @Environment(SheetPresenter.self) private var sheets

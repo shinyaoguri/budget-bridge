@@ -10,7 +10,7 @@ public enum MemoFile: Hashable, Sendable {
     case unsupported(guess: String?)
 }
 
-/// 開いている案件のメモ
+/// 開いている取引のメモ
 public enum MemoState: Sendable {
     case loading
     /// 読めなかった理由

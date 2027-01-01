@@ -24,7 +24,7 @@ import Testing
                 BudgetBridge 0.5.0 / macOS 26.2.0
                 保存場所: Google Drive
                 フォルダの形式: 読み書きできる (アプリの番号 1)
-                予算 0 / 案件 0 / 確認が必要 0 / 未取得 0
+                予算 0 / 取引 0 / 確認が必要 0 / 未取得 0
                 最近の失敗 (新しい順):
                 - メモの保存: 権限が無い
                 """)
@@ -35,7 +35,7 @@ import Testing
         let text = report(storage: .unselected, format: .newer(2), ledger: nil).text
         #expect(text.contains("保存場所: 選んでいない"))
         #expect(text.contains("フォルダの形式: 新しい番号 2"))
-        #expect(text.contains("予算と案件: 読めていない"))
+        #expect(text.contains("予算と取引: 読めていない"))
         #expect(text.hasSuffix("最近の失敗 (新しい順): なし"))
     }
 

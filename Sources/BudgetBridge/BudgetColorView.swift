@@ -26,7 +26,7 @@ private struct BudgetTint: ViewModifier {
     func body(content: Content) -> some View { content.tint(colors[budget].map { Color($0) }) }
 }
 
-/// いろいろな予算の案件が混ざる一覧で、予算の名前の前に置く印。色を付けていなければ、何も出さない
+/// いろいろな予算の取引が混ざる一覧で、予算の名前の前に置く印。色を付けていなければ、何も出さない
 struct BudgetDot: View {
     @Environment(\.budgetColors) private var colors
     let budget: FolderPath

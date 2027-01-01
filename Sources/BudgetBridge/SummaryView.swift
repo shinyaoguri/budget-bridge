@@ -10,7 +10,7 @@ struct SummaryView: View {
     let today: CalendarDate
     /// この予算のカンバンへ移る
     let openBudget: (Budget) -> Void
-    /// この案件の詳細を開く
+    /// この取引の詳細を開く
     let openCase: (LocatedCase) -> Void
     /// 初めの状態から、開くか畳むかを変えたまとまり
     @State private var toggled: Set<FolderPath> = []
@@ -141,7 +141,7 @@ private struct RemainingCard: View {
                     }
                     .buttonStyle(.plain)
                     .budgetTint(budget.path)
-                    .accessibilityHint("この予算の案件を開く")
+                    .accessibilityHint("この予算の取引を開く")
                 }
             }
             if !balances.isEmpty {
@@ -398,7 +398,7 @@ private struct LabelSpendingCard: View {
                 .accessibilityElement(children: .combine)
             }
             if spending.hasOverlap {
-                Text("ラベルが 2 つ以上の案件は、それぞれに足しています。合計は、引いた額より大きくなります。")
+                Text("ラベルが 2 つ以上の取引は、それぞれに足しています。合計は、引いた額より大きくなります。")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

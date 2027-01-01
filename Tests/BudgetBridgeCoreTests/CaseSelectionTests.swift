@@ -18,7 +18,7 @@ import Testing
         #expect(names(selection) == ["c"])
     }
 
-    @Test("詳細を開いている案件は、選び始めるときだけ加える")
+    @Test("詳細を開いている取引は、選び始めるときだけ加える")
     func startsWithOpened() {
         var selection = CaseSelection()
         selection.toggle(Self.column[1], opened: Self.column[0])
@@ -52,7 +52,7 @@ import Testing
         #expect(names(selection) == ["a", "b", "c", "x"])
     }
 
-    @Test("詳細を開いている案件から、範囲を始められる")
+    @Test("詳細を開いている取引から、範囲を始められる")
     func extendFromOpened() {
         var selection = CaseSelection()
         selection.extend(to: Self.column[2], in: Self.column, opened: Self.column[0])

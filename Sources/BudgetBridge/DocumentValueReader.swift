@@ -3,7 +3,7 @@ import BudgetBridgeDocuments
 import Foundation
 import Observation
 
-/// 書類の中身から値を読み、件名の案を頼む。新しい案件と、すでにある案件で同じように使う
+/// 書類の中身から値を読み、件名の案を頼む。新しい取引と、すでにある取引で同じように使う
 @MainActor @Observable
 final class DocumentValueReader<ID: Hashable & Sendable> {
     typealias Extract = DocumentImport.Extract

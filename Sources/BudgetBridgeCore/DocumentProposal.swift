@@ -1,6 +1,6 @@
 import Foundation
 
-/// 案件に入れる書類から読めた値を、入力欄に入れる案にまとめたもの
+/// 取引に入れる書類から読めた値を、入力欄に入れる案にまとめたもの
 ///
 /// 決めきれないものは入れず、候補として並べる。
 public struct DocumentProposal: Hashable, Sendable {

@@ -9,7 +9,7 @@ public enum MemoWriteError: Error, Hashable, Sendable {
 }
 
 extension FolderScanner {
-    /// 案件のメモを読む。手元に無ければ、取得を待って長く止まることがある
+    /// 取引のメモを読む。手元に無ければ、取得を待って長く止まることがある
     public static func memo(in folder: URL) throws -> MemoFile {
         try textFile(at: folder.appending(component: Memo.fileName, directoryHint: .notDirectory))
     }
@@ -54,7 +54,7 @@ extension FolderScanner {
         return .unsupported(guess: guess as String?)
     }
 
-    /// 新しい案件に入れるメモ。書かれたままの中身を返す。置いていないか、空なら `nil`
+    /// 新しい取引に入れるメモ。書かれたままの中身を返す。置いていないか、空なら `nil`
     public static func memoTemplate(in root: URL) throws -> Data? {
         do {
             let data = try Data(contentsOf: root.appending(component: Memo.templateFileName))
@@ -66,7 +66,7 @@ extension FolderScanner {
 }
 
 extension FolderWriter {
-    /// 案件のメモを保存する。直し始めたときと中身が違えば、何も変えずに失敗する。
+    /// 取引のメモを保存する。直し始めたときと中身が違えば、何も変えずに失敗する。
     ///
     /// - Parameter expected: 直し始めたときの中身。ファイルが無ければ `nil`
     public static func saveMemo(_ text: String, in folder: URL, replacing expected: String?)

@@ -190,7 +190,7 @@ def edited_items(screen):
 
 
 def moved_outside(screen):
-    """アプリを開いたまま、ほかで間違えて動かす。1 つは無い段階へ、1 つは同じ名前の案件の中へ。"""
+    """アプリを開いたまま、ほかで間違えて動かす。1 つは無い段階へ、1 つは同じ名前の取引の中へ。"""
     board(screen)
     budget = screen.root / f"{YEAR}年度/科研費A_120万円"
     parts = f"{YEAR}-05-02_見本の部品_86000円_#消耗品"
@@ -204,7 +204,11 @@ def moved_outside(screen):
 
 def new_case(screen):
     board(screen)
-    screen.menu("ファイル", "新しい案件…")
+    # 変更前のアプリも同じ操作で撮るので、呼び替える前の名前 (#270) でも開く
+    try:
+        screen.menu("ファイル", "新しい取引…")
+    except RuntimeError:
+        screen.menu("ファイル", "新しい案件…")
 
 
 def calendar(screen):
@@ -254,17 +258,17 @@ def hidden_settings(screen):
 SCREENS = [
     ("app-summary", "すべての予算", lambda screen: None),
     ("app-board", "予算のカンバン", board),
-    ("app-detail", "案件の詳細", detail),
+    ("app-detail", "取引の詳細", detail),
     ("app-case-menu", "カードの右クリック", case_menu),
-    ("app-delete-case", "案件を削除する前の警告", delete_case),
-    ("app-detail-bottom", "案件の詳細のいちばん下", detail_bottom),
+    ("app-delete-case", "取引を削除する前の警告", delete_case),
+    ("app-detail-bottom", "取引の詳細のいちばん下", detail_bottom),
     ("app-hidden-summary", "金額を隠した、すべての予算", hidden),
-    ("app-hidden-detail", "金額を隠した、案件の詳細", hidden_detail),
+    ("app-hidden-detail", "金額を隠した、取引の詳細", hidden_detail),
     ("app-hidden-edit", "金額を隠したまま、金額の欄を押した", hidden_edit),
     ("app-hidden-budget", "金額を隠した、予算の編集", hidden_budget),
-    ("app-edited-items", "案件のメモの項目を直して消した後", edited_items),
-    ("app-moved-outside", "ほかで間違えて動かした案件の知らせ", moved_outside),
-    ("app-new-case", "新しい案件", new_case),
+    ("app-edited-items", "取引のメモの項目を直して消した後", edited_items),
+    ("app-moved-outside", "ほかで間違えて動かした取引の知らせ", moved_outside),
+    ("app-new-case", "新しい取引", new_case),
     ("app-calendar", "日付のカレンダー", calendar),
     ("app-new-budget", "新しい予算", lambda screen: screen.menu("ファイル", "新しい予算…")),
     ("app-edit-budget", "予算の名前・金額・期間", edit_budget),

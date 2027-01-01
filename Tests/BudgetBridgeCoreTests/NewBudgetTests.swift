@@ -44,7 +44,7 @@ import Testing
         #expect(ledger.balance(of: ledger.budgets[0])?.remaining == 1_200_000)
     }
 
-    @Test("標準の段階では、場所を決めない案件が「未整理」に入り、金額が無くても残額は不完全にならない")
+    @Test("標準の段階では、場所を決めない取引が「未整理」に入り、金額が無くても残額は不完全にならない")
     func unsorted() throws {
         let plan = try new("科研費A").plan(in: Ledger(), rootName: "研究費")
         func ledger(_ cases: [FolderNode]) -> Ledger {

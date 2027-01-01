@@ -1,5 +1,5 @@
 /**
- * Gmail で `💰/2026年度/科研費A` のようなラベルを付けたメールの添付を、Google Drive のその予算の、先頭の段階に案件として入れる。
+ * Gmail で `💰/2026年度/科研費A` のようなラベルを付けたメールの添付を、Google Drive のその予算の、先頭の段階に取引として入れる。
  * ラベルは、段階の並ぶフォルダごとに、フォルダの場所と同じ並びで作る。ほかのラベルには触れない。
  * 入れ方と使い方は docs/gmail-import.md、決めたことは docs/decisions/0158-import-into-first-stage.md。
  *
@@ -168,7 +168,7 @@ function planFor(thread, targets) {
   return { label: target.label, stage: target.stages[0], messages };
 }
 
-/** 1 通を 1 つの案件にする。途中で止まっていれば続きから行い、済んでいれば何もせず `false` を返す。ゴミ箱へ移されていれば作り直す */
+/** 1 通を 1 つの取引にする。途中で止まっていれば続きから行い、済んでいれば何もせず `false` を返す。ゴミ箱へ移されていれば作り直す */
 function importMessage(message, thread, stage) {
   const properties = PropertiesService.getScriptProperties();
   const key = 'message:' + message.getId();
@@ -216,7 +216,7 @@ function attachmentsOf(message) {
 }
 
 /**
- * 案件の名前にする件名。
+ * 取引の名前にする件名。
  *
  * 金額・日付・ラベルと読まれうる件名は「」で囲み、件名として読ませる。確かめていない金額を残額に入れないため。
  * 読まれ方は tests/titles.json を通して、アプリの CaseName で確かめている。
@@ -242,14 +242,14 @@ function mayBeMisread(title) {
     || /(copy|コピー|\))$/.test(text);
 }
 
-/** Drive に同じ名前のフォルダがあれば、番号を足す。同じ名前の案件が並ぶと「確認が必要」に出る */
+/** Drive に同じ名前のフォルダがあれば、番号を足す。同じ名前の取引が並ぶと「確認が必要」に出る */
 function unusedName(title) {
   let name = title;
   for (let number = 2; firstKept(DriveApp.getFoldersByName(name)); number += 1) name = `${title} ${number}`;
   return name;
 }
 
-/** 案件の中で重ならない、添付の名前。`メモ.txt` は案件のメモと読まれるので使わない */
+/** 取引の中で重ならない、添付の名前。`メモ.txt` は取引のメモと読まれるので使わない */
 function documentNames(attachments) {
   const used = new Set([normalized(MEMO_NAME).toLowerCase()]);
   return attachments.map((attachment) => {

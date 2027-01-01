@@ -67,11 +67,11 @@ import Testing
                     ]),
             ]))
 
-    @Test("手続きの途中の案件を、予算をまたいで古い順に並べる。日付の無いものは最後")
+    @Test("手続きの途中の取引を、予算をまたいで古い順に並べる。日付の無いものは最後")
     func underway() throws {
         let underway = Self.ledger.underway
         #expect(underway.map(\.name.title) == ["机", "紙", "電球"])
-        // 金額の無い予算の案件も、手続きは要る
+        // 金額の無い予算の取引も、手続きは要る
         #expect(underway.map(\.card.budgetName) == ["寄附金", "科研費A", "科研費A"])
         #expect(underway.map(\.card.period) == ["2025年度", "2026年度", "2026年度"])
         // 見送りは、進む先に出さない

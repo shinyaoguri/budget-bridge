@@ -7,7 +7,7 @@ import Testing
 
 @testable import BudgetBridge
 
-/// 一時的に作った本物のフォルダで、開いた案件のメモを読み書きする
+/// 一時的に作った本物のフォルダで、開いた取引のメモを読み書きする
 @MainActor @Suite final class MemoCaseTests {
     private let root: URL
     private let undoManager = UndoManager()
@@ -61,7 +61,7 @@ import Testing
         }
     }
 
-    @Test("一覧はメモを読まずに出し、開いた案件のメモだけを読む")
+    @Test("一覧はメモを読まずに出し、開いた取引のメモだけを読む")
     func readsOnlyOpened() async throws {
         let read = Mutex<[String]>([])
         let store = try await store {
@@ -181,7 +181,7 @@ import Testing
         #expect(draft(store) == "種別: 消耗品\n\n続きの文")
     }
 
-    @Test("読んでいる間に別の案件を開いたら、前の案件のメモを混ぜない")
+    @Test("読んでいる間に別の取引を開いたら、前の取引のメモを混ぜない")
     func ignoresLateRead() async throws {
         let gate = DispatchSemaphore(value: 0)
         let held = Mutex(false)
@@ -201,7 +201,7 @@ import Testing
         #expect(draft(store) == "")
     }
 
-    @Test("保存していないメモがあれば、別の案件を開く前に確かめる")
+    @Test("保存していないメモがあれば、別の取引を開く前に確かめる")
     func holdsSelection() async throws {
         let store = try await store()
         await store.readMemo()
@@ -254,7 +254,7 @@ import Testing
         #expect(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateCancel)
     }
 
-    @Test("メモの入力の途中で案件を動かしても、入力を残し、動かした先へ保存する")
+    @Test("メモの入力の途中で取引を動かしても、入力を残し、動かした先へ保存する")
     func followsMove() async throws {
         let store = try await store()
         await store.readMemo()
@@ -277,7 +277,7 @@ import Testing
         return new
     }
 
-    @Test("ひな形があれば新しい案件に入り、元のままなら取り消せて、やり直すとまた入る")
+    @Test("ひな形があれば新しい取引に入り、元のままなら取り消せて、やり直すとまた入る")
     func template() async throws {
         try Data("購入先: \n".utf8).write(to: root.appending(path: "メモのひな形.txt"))
         let store = try await store()

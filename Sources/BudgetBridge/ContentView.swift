@@ -47,7 +47,7 @@ struct ContentView: View {
                         Label("管理するフォルダを選んでください", systemImage: "folder")
                     } description: {
                         Text(
-                            "予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。まだ無ければ、空のフォルダを選んで予算を作れます。中のものが変わるのは、予算や案件を作るか動かすか、案件をまとめるか、書類を足すか、予算や案件の内容、対象外にするものを変えたとき、予算や案件を削除したときだけです。"
+                            "予算と段階のフォルダが入っている、いちばん上のフォルダを選びます。まだ無ければ、空のフォルダを選んで予算を作れます。中のものが変わるのは、予算や取引を作るか動かすか、取引をまとめるか、書類を足すか、予算や取引の内容、対象外にするものを変えたとき、予算や取引を削除したときだけです。"
                         )
                     } actions: {
                         Button("フォルダを選ぶ…") { sheets.open(.root) }
@@ -179,9 +179,9 @@ struct ContentView: View {
                 if !store.isSearching, let budget = store.selectedBudget {
                     LabelFilterMenu(filter: $store.labelFilter, budget: budget)
                 }
-                Button("新しい案件", systemImage: "plus") { sheets.createCase() }
+                Button("新しい取引", systemImage: "plus") { sheets.createCase() }
                     .disabled(!sheets.canCreateCase)
-                    .help("新しい案件を作る (⌘N)")
+                    .help("新しい取引を作る (⌘N)")
             }
         }
         // ツールバーに置くと、詳細を開いたときにそのボタンの場所を取り、ボタンを隠してしまう
@@ -258,7 +258,7 @@ struct ContentView: View {
         store.isSearching ? FolderPath() : store.selectedBudget?.path ?? FolderPath()
     }
 
-    /// 入力を捨てるかを確かめるときに出す、開いている案件の名前
+    /// 入力を捨てるかを確かめるときに出す、開いている取引の名前
     private var openedName: String {
         privacy.amounts.hiding(in: store.openedCase?.card.folderName ?? "")
     }

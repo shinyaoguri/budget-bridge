@@ -1,7 +1,7 @@
 import BudgetBridgeCore
 import SwiftUI
 
-/// カンバンに出す案件をラベルで絞るメニュー。ツールバーに置く
+/// カンバンに出す取引をラベルで絞るメニュー。ツールバーに置く
 struct LabelFilterMenu: View {
     @Binding var filter: LabelFilter
     let budget: Budget
@@ -25,7 +25,7 @@ struct LabelFilterMenu: View {
         // 無いと、メニューの印の名前 (chevron.pulldown) が読み上げられる
         .accessibilityLabel("ラベルで絞り込む")
         .disabled(choices.isEmpty)
-        .help(choices.isEmpty ? "この予算には、ラベルの付いた案件がありません" : "ラベルで絞り込む")
+        .help(choices.isEmpty ? "この予算には、ラベルの付いた取引がありません" : "ラベルで絞り込む")
     }
 }
 
@@ -53,7 +53,7 @@ struct LabelFilterBar: View {
                 Text(filter.summary(of: budget)).foregroundStyle(.secondary).monospacedDigit()
                     .fixedSize()
                 Button("解除") { filter = LabelFilter() }.buttonStyle(.link).fixedSize()
-                    .help("すべての案件を出す")
+                    .help("すべての取引を出す")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .barPadding()

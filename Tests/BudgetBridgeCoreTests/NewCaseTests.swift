@@ -161,7 +161,7 @@ import Testing
         #expect(new.suggestedTitle(in: ledger) == "電球 3")
     }
 
-    @Test("続けて作る案件は、場所だけを引き継ぐ。前に打った欄にも、読めた値が入る")
+    @Test("続けて作る取引は、場所だけを引き継ぐ。前に打った欄にも、読めた値が入る")
     func following() throws {
         var new = newCase("机", amount: "700円", column: try column("20_発注済"))
         new.draft.labels = "備品"
@@ -181,7 +181,7 @@ import Testing
         #expect(next.draft.yen == 14300)
     }
 
-    @Test("場所だけをほかの案件に合わせ、打った内容は残す")
+    @Test("場所だけをほかの取引に合わせ、打った内容は残す")
     func takePlace() throws {
         var new = newCase("机")
         new.take(placeOf: newCase("棚", in: Self.c, column: try column("80_完了")))

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""案件のフォルダの名前と `メモ.txt` を作り、作ってよいかを確かめる。フォルダには触れない。
+"""取引のフォルダの名前と `メモ.txt` を作り、作ってよいかを確かめる。フォルダには触れない。
 
     python3 case.py plan  < 依頼.json   作る場所・名前・メモを決める
     python3 case.py check < 結果.json   作った後に読み直したものを、plan の結果と比べる
@@ -95,7 +95,7 @@ def read_label(word):
 
 
 def read_case(folder_name):
-    """案件の名前を、項目と、決めきれない理由に分ける"""
+    """取引の名前を、項目と、決めきれない理由に分ける"""
     name = unicodedata.normalize("NFC", folder_name)
     found = {"date": None, "yen": [], "foreign": [], "labels": []}
     issues = []
@@ -351,7 +351,7 @@ def check_format(readme):
 
 
 def place_of(request):
-    """作る先の段階と、名前を重ねてはいけない案件"""
+    """作る先の段階と、名前を重ねてはいけない取引"""
     folders = {it["id"]: it for it in request["folders"]}
     root, place = request["root"], request["place"]
     if place != root and place not in folders:
@@ -382,7 +382,7 @@ def place_of(request):
         raise Problem("作る先の段階が 1 つに決まりません。どれにするかを人に聞いてください",
                       choices=[it["title"] for it in choices])
 
-    # 案件の名前は、予算の 1 つ上 (まとまり) の中で重ねない
+    # 取引の名前は、予算の 1 つ上 (まとまり) の中で重ねない
     budget = named[0] if named else (path[-1] if path else None)
     area = budget["parentId"] if budget else root
 
@@ -413,9 +413,9 @@ def plan(request):
         for number in range(2, 100):
             title = f"{values['title']} {number}"
             if key(case_name(**dict(values, title=title))) not in taken:
-                raise Problem(f"同じ名前の案件があります: {name}。同じものなら作らず、別のものなら件名を変えてください",
+                raise Problem(f"同じ名前の取引があります: {name}。同じものなら作らず、別のものなら件名を変えてください",
                               suggestedTitle=title)
-        raise Problem(f"同じ名前の案件があります: {name}")
+        raise Problem(f"同じ名前の取引があります: {name}")
 
     items = dict(request.get("memo") or {})
     numbers = [str(it).strip() for it in request.get("invoiceNumbers") or ()]
@@ -454,7 +454,7 @@ def check(request):
     files = [key(it) for it in request["files"]]
     for name in wanted["documents"] + ([MEMO_NAME] if wanted["memo"] else []):
         if files.count(key(name)) != 1:
-            problems.append(f"案件の中の「{name}」が {files.count(key(name))} 個あります")
+            problems.append(f"取引の中の「{name}」が {files.count(key(name))} 個あります")
 
     def lines(text):
         return [it.rstrip() for it in (text or "").strip().splitlines()]

@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DiscardAlert.run(folderName: $0, discard: "入力を捨てて終了")
     }
 
-    /// 案件の名前に入った金額を隠すか
+    /// 取引の名前に入った金額を隠すか
     var amounts: @MainActor () -> AmountDisplay = { .hidden }
 
     /// 変更が終わるのを待たずに終了してよいか
@@ -21,7 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 変更が終わったら終了するために待っているもの
     private(set) var waiting: Task<Void, Never>?
 
-    /// フォルダの変更の途中なら、終わってから終了する。途中で終わると、書類が 2 つの案件に分かれて残ることがある。
+    /// フォルダの変更の途中なら、終わってから終了する。途中で終わると、書類が 2 つの取引に分かれて残ることがある。
     ///
     /// 取得を待って長く止まることがあるので、待っている間にもう一度頼まれたら、待たずに終了するかを聞く。
     /// `.terminateLater` は使わない。更新の仕組みから頼まれたときに、待っている変更まで止まるおそれがある

@@ -33,7 +33,7 @@ import Testing
         return store
     }
 
-    /// 今の案件の欄。画面の部品の作りは macOS の版で変わるので、メニューとして組み立てて中身を見る
+    /// 今の取引の欄。画面の部品の作りは macOS の版で変わるので、メニューとして組み立てて中身を見る
     private func options(_ picker: String, _ store: LedgerStore) throws -> [NSMenuItem] {
         let card = try #require(store.edit?.card)
         let menu = NSHostingMenu(rootView: PlacementPickers(card: card).environment(store))

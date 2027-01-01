@@ -3,7 +3,7 @@ import Foundation
 /// 予算で使う支出の種別の一覧 (docs/decisions/0236)。ルートのメモに書いたものを、どの予算でも使う。
 /// 予算のメモにも書いてあれば、その予算だけは、そちらを使う (docs/decisions/0241)。
 ///
-/// 種別は、案件のラベルのうち、この一覧にあるもの。名前の読み方は、ほかのラベルと変わらない。
+/// 種別は、取引のラベルのうち、この一覧にあるもの。名前の読み方は、ほかのラベルと変わらない。
 public struct ExpenseKinds: Hashable, Sendable {
     /// `メモ.txt` に一覧を書く項目
     public static let itemName = "支出の種別"
@@ -91,7 +91,7 @@ extension Ledger {
     }
 }
 
-/// 残額から引いている額を、種別ごとに足したもの。どの案件も 1 つの行にだけ足すので、行の和は引いた額と同じになる
+/// 残額から引いている額を、種別ごとに足したもの。どの取引も 1 つの行にだけ足すので、行の和は引いた額と同じになる
 public struct KindSpending: Hashable, Sendable {
     public enum Group: Hashable, Sendable {
         case kind(String)
@@ -106,8 +106,8 @@ public struct KindSpending: Hashable, Sendable {
         public let yen: Int
     }
 
-    /// 種別の一覧の順。決められないものと付いていないものは最後。当たる案件の無い行は作らず、
-    /// 種別の付いた案件が 1 件も無ければ空
+    /// 種別の一覧の順。決められないものと付いていないものは最後。当たる取引の無い行は作らず、
+    /// 種別の付いた取引が 1 件も無ければ空
     public let rows: [Row]
     private let names: [String]
 

@@ -88,7 +88,7 @@ struct StageSettingsView: View {
                     StageListHeader(title: flow.name.map { "段階 (\($0))" } ?? "段階")
                 } footer: {
                     if flow.stages.contains(where: isFilled) {
-                        Text("案件などが入っている段階は消せません。先に案件を移してください")
+                        Text("取引などが入っている段階は消せません。先に取引を移してください")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }

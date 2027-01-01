@@ -1,11 +1,11 @@
 import BudgetBridgeCore
 import SwiftUI
 
-/// 案件の項目を打つ欄。編集と新しい案件の両方で使う
+/// 取引の項目を打つ欄。編集と新しい取引の両方で使う
 struct CaseDraftFields: View {
     @Environment(LedgerStore.self) private var store
     @Binding var draft: CaseDraft
-    /// 案件を入れる予算。決まっていなければ `nil`
+    /// 取引を入れる予算。決まっていなければ `nil`
     let budget: FolderPath?
     /// 書類から読めた値。欄の下に候補として並べる
     var proposal = DocumentProposal()

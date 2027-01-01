@@ -2,13 +2,13 @@
 public struct Balance: Hashable, Sendable {
     /// 予算の金額
     public let budget: Int
-    /// 残額から引く案件の合計
+    /// 残額から引く取引の合計
     public let deducted: Int
-    /// 残額に入れない段階にある案件の合計
+    /// 残額に入れない段階にある取引の合計
     public let notDeducted: Int
-    /// そのうち、これから買うかもしれない案件の合計。見送りのように、この先で引かないものは含まない
+    /// そのうち、これから買うかもしれない取引の合計。見送りのように、この先で引かないものは含まない
     public let considering: Int
-    /// これから買うかもしれないのに、金額が無いか決めきれず、`considering` に足していない案件の数
+    /// これから買うかもしれないのに、金額が無いか決めきれず、`considering` に足していない取引の数
     public let consideringUncounted: Int
     /// 残額に関わるのに、計算に入れられなかったもの。空でなければ、残額は「不完全」
     public let uncounted: [FolderPath]
@@ -32,7 +32,7 @@ extension Budget {
         let labels: Set<String>
     }
 
-    /// 残額から引く案件。金額を決めきれないものは含まない。残額とラベルごとの額が食い違わないよう、ここだけで選ぶ
+    /// 残額から引く取引。金額を決めきれないものは含まない。残額とラベルごとの額が食い違わないよう、ここだけで選ぶ
     var deductions: [Deduction] {
         cases.filter(\.stage.deducts).compactMap { item in
             item.countableAmount.map { Deduction(yen: $0.yen, labels: Set(item.name.labels)) }
@@ -71,16 +71,16 @@ extension Ledger {
     }
 }
 
-/// 案件を 1 つ削除したときの、残額の変わり方
+/// 取引を 1 つ削除したときの、残額の変わり方
 public struct DeletionEffect: Hashable, Sendable {
-    /// 残額に戻る額。残額から引いていない案件なら 0
+    /// 残額に戻る額。残額から引いていない取引なら 0
     public let returned: Int
     /// 削除した後の残り
     public let remaining: Int
 }
 
 extension Ledger {
-    /// 金額の無い予算の案件なら `nil`
+    /// 金額の無い予算の取引なら `nil`
     public func effect(ofDeleting card: LocatedCase) -> DeletionEffect? {
         guard var budget = budgets.first(where: { $0.path == card.budgetPath }),
             let before = balance(of: budget)
@@ -92,7 +92,7 @@ extension Ledger {
 }
 
 extension Review.Reason {
-    /// 数えられていない案件があるか、引く段階を決めきれないかもしれない
+    /// 数えられていない取引があるか、引く段階を決めきれないかもしれない
     var affectsBalance: Bool {
         switch self {
         case .caseOutsideStage, .stageWithoutNumber, .singleStage, .looseDocument, .unclosedStageMark,

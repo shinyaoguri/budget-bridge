@@ -1,7 +1,7 @@
 import BudgetBridgeCore
 import SwiftUI
 
-/// 案件を削除するかを確かめるボタン。カードの右クリックに出す
+/// 取引を削除するかを確かめるボタン。カードの右クリックに出す
 struct DeleteCaseMenuItem: View {
     @Environment(SheetPresenter.self) private var sheets
     let card: LocatedCase
@@ -15,18 +15,18 @@ struct DeleteCaseMenuItem: View {
     }
 }
 
-/// 案件を削除するかを確かめるボタン。詳細に出す
+/// 取引を削除するかを確かめるボタン。詳細に出す
 struct DeleteCaseButton: View {
     @Environment(SheetPresenter.self) private var sheets
     let card: LocatedCase
 
     var body: some View {
-        Button("案件を削除…", role: .destructive) { sheets.confirmDeletion(of: card) }
-            .help("案件のフォルダを、中の書類やメモごとゴミ箱へ移します")
+        Button("取引を削除…", role: .destructive) { sheets.confirmDeletion(of: card) }
+            .help("取引のフォルダを、中の書類やメモごとゴミ箱へ移します")
     }
 }
 
-/// 案件をゴミ箱へ移す前の警告。検索の結果から開いた詳細でも出すので、カンバンの外側に付ける
+/// 取引をゴミ箱へ移す前の警告。検索の結果から開いた詳細でも出すので、カンバンの外側に付ける
 struct CaseDeletionAlert: ViewModifier {
     @Environment(LedgerStore.self) private var store
     @Environment(SheetPresenter.self) private var sheets

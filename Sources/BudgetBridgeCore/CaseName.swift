@@ -1,6 +1,6 @@
 import Foundation
 
-/// 案件のフォルダ名。標準の形は `日付_件名_外貨_金額_#ラベル` で、必須は件名だけ。
+/// 取引のフォルダ名。標準の形は `日付_件名_外貨_金額_#ラベル` で、必須は件名だけ。
 public struct CaseName: Hashable, Sendable {
     public var date: CalendarDate?
     public var title: String
@@ -225,7 +225,7 @@ private struct CaseNameReader {
         return String(word.dropFirst())
     }
 
-    /// 後から項目を足しても、すでにある案件の意味が変わらないように、始まりの記号を空けておく
+    /// 後から項目を足しても、すでにある取引の意味が変わらないように、始まりの記号を空けておく
     private static func isReserved(_ token: String) -> Bool {
         NameText.canonical(token).first.map { "@!=%&+~".contains($0) } == true
     }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// これから作る案件。作る場所と、内容の入力
+/// これから作る取引。作る場所と、内容の入力
 ///
 /// 場所を 1 つに決められないときは、推測で入れずに空にして選んでもらう。
 public struct NewCase: Identifiable, Sendable {
@@ -26,7 +26,7 @@ public struct NewCase: Identifiable, Sendable {
         }
     }
 
-    /// 同じ場所に続けて作る、内容が空の案件
+    /// 同じ場所に続けて作る、内容が空の取引
     public func following() -> NewCase {
         var next = NewCase()
         next.take(placeOf: self)
@@ -35,7 +35,7 @@ public struct NewCase: Identifiable, Sendable {
 
     private init() {}
 
-    /// 作る場所だけを、ほかの案件と同じにする
+    /// 作る場所だけを、ほかの取引と同じにする
     public mutating func take(placeOf other: NewCase) {
         (budget, stage, column) = (other.budget, other.stage, other.column)
     }
@@ -74,7 +74,7 @@ public struct NewCase: Identifiable, Sendable {
         }
     }
 
-    /// 作る案件の `メモ.txt` の中身。書くことが無ければ `nil`
+    /// 作る取引の `メモ.txt` の中身。書くことが無ければ `nil`
     ///
     /// - Parameter template: メモのひな形。UTF-8 でなければ、書き換えると壊すのでそのまま使う
     public func memo(from template: Data?) -> (data: Data?, isMissingNumber: Bool) {
@@ -98,7 +98,7 @@ public struct NewCase: Identifiable, Sendable {
         return stage.path.appending(name)
     }
 
-    /// 同じ名前の案件があるときの、番号を付けた件名の案。要らないか、作れなければ `nil`
+    /// 同じ名前の取引があるときの、番号を付けた件名の案。要らないか、作れなければ `nil`
     ///
     /// フォルダ名の最後ではなく件名に付ける。`電球_500円 2` は、複製されたものと読まれる
     public func suggestedTitle(in ledger: Ledger) -> String? {
@@ -125,18 +125,18 @@ public struct NewCase: Identifiable, Sendable {
     }
 }
 
-/// 新しい案件を作れない理由。
+/// 新しい取引を作れない理由。
 public enum NewCaseProblem: Error, Hashable, Sendable {
     /// 予算をまだ選んでいないか、選んだ予算が無くなった
     case noBudget
     case noStage
     case draft(CaseDraftProblem)
-    /// 同じまとまりに、同じ名前の案件がある
+    /// 同じまとまりに、同じ名前の取引がある
     case nameTaken(FolderPath)
 }
 
 extension Ledger {
-    /// 同じまとまりにある、同じ名前の案件。別の段階にあっても、作ると「同じ名前」の確認が必要になる
+    /// 同じまとまりにある、同じ名前の取引。別の段階にあっても、作ると「同じ名前」の確認が必要になる
     fileprivate func caseNamed(_ name: String, near budget: Budget) -> FolderPath? {
         let key = budget.caseKey(named: name)
         return budgets.lazy.flatMap { other in

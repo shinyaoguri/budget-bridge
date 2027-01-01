@@ -1,11 +1,11 @@
 import Foundation
 
-/// 案件の中身を、すでにある別の案件へまとめるための選択 (docs/decisions/0151)
+/// 取引の中身を、すでにある別の取引へまとめるための選択 (docs/decisions/0151)
 public struct CaseMerge: Identifiable, Sendable {
     public let id = UUID()
-    /// 中身を移す案件。まとめると無くなる
+    /// 中身を移す取引。まとめると無くなる
     public private(set) var source: LocatedCase
-    /// まとめる先の案件。名前は変えない
+    /// まとめる先の取引。名前は変えない
     public var target: FolderPath?
     /// まとめる先を探す文字
     public var query = ""
@@ -17,7 +17,7 @@ public struct CaseMerge: Identifiable, Sendable {
         index = CaseSearchIndex(ledger)
     }
 
-    /// 読み直した結果に合わせる。選んだ案件が無くなっていれば、選んでいないことにする
+    /// 読み直した結果に合わせる。選んだ取引が無くなっていれば、選んでいないことにする
     public mutating func follow(_ ledger: Ledger) {
         index.follow(ledger, renames: [])
         let cards = ledger.cards
@@ -25,14 +25,14 @@ public struct CaseMerge: Identifiable, Sendable {
         if !cards.contains(where: { $0.id == target }) { target = nil }
     }
 
-    /// まとめる先に選べる案件。同じ予算のものを先に、それぞれ日付の新しい順に並べる
+    /// まとめる先に選べる取引。同じ予算のものを先に、それぞれ日付の新しい順に並べる
     public var candidates: [FoundCase] {
         let found = (CaseQuery(query).map(index.results) ?? index.all).filter { $0.id != source.id }
         return found.filter { $0.card.budgetPath == source.budgetPath }
             + found.filter { $0.card.budgetPath != source.budgetPath }
     }
 
-    /// まとめる先に決まった案件
+    /// まとめる先に決まった取引
     public func destination() throws(CaseMergeProblem) -> LocatedCase {
         guard !isSourceMissing else { throw .sourceMissing }
         guard let target, target != source.id,
@@ -46,7 +46,7 @@ public struct CaseMerge: Identifiable, Sendable {
 /// まだまとめられない理由
 public enum CaseMergeProblem: Error, Hashable, Sendable {
     case noTarget
-    /// 選んでいる間に、まとめる案件が無くなった
+    /// 選んでいる間に、まとめる取引が無くなった
     case sourceMissing
 }
 

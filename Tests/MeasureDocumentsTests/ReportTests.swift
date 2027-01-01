@@ -15,7 +15,7 @@ import Testing
         #expect(Measured.Outcome([Int](), answer: 5) == .notFound)
     }
 
-    @Test("案件ごとの正解は、いちばん良い書類で数える")
+    @Test("取引ごとの正解は、いちばん良い書類で数える")
     func perCase() {
         let results = [
             Measured(item: 0, source: .embedded, amount: .wrong),
@@ -23,7 +23,7 @@ import Testing
             Measured(item: 1, source: .recognized, amount: .notFound), Measured(item: 1, source: .unreadable),
         ]
         let text = Report(results: results, cases: [], isModelAvailable: false).text
-        #expect(text.contains("書類 4 件 (案件 2 件)"))
+        #expect(text.contains("書類 4 件 (取引 2 件)"))
         #expect(text.contains("■ 文字の入った PDF: 2 件\n  金額: 正解 1/2 件 (50%)、候補の中に正解 0 件、違うもの 1 件、見つからない 0 件"))
         #expect(
             text.contains(
@@ -76,7 +76,7 @@ import Testing
         #expect(similarity("", "") == 0)
     }
 
-    @Test("案件の名前と比べて測り、結果に書類の中身や名前を出さない")
+    @Test("取引の名前と比べて測り、結果に書類の中身や名前を出さない")
     func measure() async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: "BudgetBridge-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }

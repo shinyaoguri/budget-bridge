@@ -1,6 +1,6 @@
 import Foundation
 
-/// 検索欄に打たれた条件。空白で区切った語を、すべて含む案件を探す (docs/decisions/0113)
+/// 検索欄に打たれた条件。空白で区切った語を、すべて含む取引を探す (docs/decisions/0113)
 public struct CaseQuery: Hashable, Sendable {
     let terms: [Term]
 
@@ -65,7 +65,7 @@ public struct CaseQuery: Hashable, Sendable {
     }
 }
 
-/// 見つかった案件
+/// 見つかった取引
 public struct FoundCase: Hashable, Sendable, Identifiable {
     public let card: LocatedCase
     /// 名前には無く、メモで当たった行。なぜ出ているのかが分かるように添える
@@ -75,7 +75,7 @@ public struct FoundCase: Hashable, Sendable, Identifiable {
     public var name: CaseName { card.item.name }
 }
 
-/// すべての予算の案件を、打つたびに探せる形にしたもの。検索している間だけ、メモリに持つ
+/// すべての予算の取引を、打つたびに探せる形にしたもの。検索している間だけ、メモリに持つ
 public struct CaseSearchIndex: Sendable {
     private struct Entry {
         let card: LocatedCase
@@ -88,14 +88,14 @@ public struct CaseSearchIndex: Sendable {
     }
 
     private var entries: [Entry] = []
-    /// 読めたメモの行。メモの無い案件は空
+    /// 読めたメモの行。メモの無い取引は空
     private var memos: [FolderPath: [Line]] = [:]
-    /// メモを読めなかった案件
+    /// メモを読めなかった取引
     private var failed: Set<FolderPath> = []
 
     public init(_ ledger: Ledger) { follow(ledger, renames: []) }
 
-    /// 読み直した結果に合わせる。改名されただけの案件は、メモを読み直すまで前の中身で探す
+    /// 読み直した結果に合わせる。改名されただけの取引は、メモを読み直すまで前の中身で探す
     public mutating func follow(_ ledger: Ledger, renames: [FolderRename]) {
         entries = ledger.budgets.flatMap { budget in
             budget.cards.map { Entry(card: $0, texts: Self.texts(of: $0)) }
@@ -122,10 +122,10 @@ public struct CaseSearchIndex: Sendable {
         if memos[item] == nil { failed.insert(item) }
     }
 
-    /// メモを読めず、名前だけで探している案件。並びは結果と同じ
+    /// メモを読めず、名前だけで探している取引。並びは結果と同じ
     public var unreadMemos: [FolderPath] { entries.map(\.card.id).filter(failed.contains) }
 
-    /// すべての案件。並びは結果と同じ
+    /// すべての取引。並びは結果と同じ
     public var all: [FoundCase] { entries.map { FoundCase(card: $0.card, memoLines: []) } }
 
     /// 日付の新しい順。日付の無いものは後ろ

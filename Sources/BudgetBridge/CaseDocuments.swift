@@ -4,11 +4,11 @@ import BudgetBridgeDocuments
 import BudgetBridgeFiles
 import Foundation
 
-/// すでにある案件の書類
+/// すでにある取引の書類
 extension LedgerStore {
-    /// 案件のフォルダの中を Finder で開く
+    /// 取引のフォルダの中を Finder で開く
     ///
-    /// `NSWorkspace.open` は、名前が `.app` などで終わる案件を、フォルダではなくアプリとして開こうとする。
+    /// `NSWorkspace.open` は、名前が `.app` などで終わる取引を、フォルダではなくアプリとして開こうとする。
     func openFolder(
         of item: FolderPath,
         with open: (URL) -> Bool = { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: $0.path) }
@@ -19,9 +19,9 @@ extension LedgerStore {
         }
     }
 
-    /// 書類を案件へ入れて詳細を開き、読めた値を編集の欄に出す。元を残すかは設定に従う
+    /// 書類を取引へ入れて詳細を開き、読めた値を編集の欄に出す。元を残すかは設定に従う
     ///
-    /// ほかの案件に入力の途中なら、その詳細は開いたままにして、書類だけを足す。
+    /// ほかの取引に入力の途中なら、その詳細は開いたままにして、書類だけを足す。
     func addDocuments(_ sources: [URL], to item: FolderPath) async {
         guard let root, !sources.isEmpty else { return }
         if edit?.hasUnsavedInput != true { selectedCase = item }
@@ -30,7 +30,7 @@ extension LedgerStore {
         let (found, unreadable) = await read(sources)
         guard root == self.root else { return }
 
-        // 読んでいる間に、案件を動かしたかもしれない
+        // 読んでいる間に、取引を動かしたかもしれない
         let path = edit.flatMap { $0.id == id ? $0.card.id : nil } ?? item
         var added: [FolderChange] = []
         var failures = unreadable
@@ -67,7 +67,7 @@ extension LedgerStore {
         }
     }
 
-    /// 開いている案件の中の PDF と写真から値を読み、編集の欄に出す。書類には触れない
+    /// 開いている取引の中の PDF と写真から値を読み、編集の欄に出す。書類には触れない
     func readDocuments() async {
         guard let edit, !edit.isMissing, !edit.readings.isReading, let folder = urls[edit.card.id] else {
             return
@@ -137,7 +137,7 @@ extension LedgerStore {
                 self.updateEdit(id) { $0.suggest(title, for: name) }
             }
         }
-        // 閉じた案件の書類の文字を残さない
+        // 閉じた取引の書類の文字を残さない
         if edit?.id != id, valueReader?.edit == id { valueReader = nil }
     }
 

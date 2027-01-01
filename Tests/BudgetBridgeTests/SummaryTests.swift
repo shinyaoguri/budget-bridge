@@ -33,7 +33,7 @@ import Testing
         return store
     }
 
-    @Test("詳細は、その案件のある予算を見ているときだけ出す")
+    @Test("詳細は、その取引のある予算を見ているときだけ出す")
     func showsDetailOnlyOnItsBoard() async throws {
         let store = try await store()
         store.selectedCase = Self.bulb
@@ -57,7 +57,7 @@ import Testing
         #expect(store.shownEdit?.card.id == Self.bulb)
     }
 
-    @Test("案件を選んでいなければ、詳細の欄を開こうとしても開かない")
+    @Test("取引を選んでいなければ、詳細の欄を開こうとしても開かない")
     func keepsEmptyDetailClosed() async throws {
         let store = try await store()
         #expect(!store.settleDetail(isOpen: true))
@@ -67,7 +67,7 @@ import Testing
         #expect(store.settleDetail(isOpen: true))
     }
 
-    @Test("詳細の欄を閉じると、案件を閉じる")
+    @Test("詳細の欄を閉じると、取引を閉じる")
     func closesCaseWithDetail() async throws {
         let store = try await store()
         store.budgetSelection = .budget(Self.budgetA)
@@ -89,7 +89,7 @@ import Testing
         #expect(store.shownEdit == nil)
     }
 
-    @Test("ほかの予算へ移って欄が閉じても、案件は閉じない。戻るとまた出る")
+    @Test("ほかの予算へ移って欄が閉じても、取引は閉じない。戻るとまた出る")
     func keepsCaseWhileAway() async throws {
         let store = try await store()
         store.budgetSelection = .budget(Self.budgetA)
@@ -107,7 +107,7 @@ import Testing
         #expect(store.selectedBudget == nil)
     }
 
-    @Test("手続きの途中の案件を押すと、その予算へ移って詳細を開き、隠していた絞り込みを外す")
+    @Test("手続きの途中の取引を押すと、その予算へ移って詳細を開き、隠していた絞り込みを外す")
     func showsUnderwayCase() async throws {
         let store = try await store()
         store.labelFilter.toggle("展示")
@@ -118,7 +118,7 @@ import Testing
         #expect(store.labelFilter.isEmpty)
     }
 
-    @Test("ほかの案件に保存していない入力があれば、開く前に確かめる")
+    @Test("ほかの取引に保存していない入力があれば、開く前に確かめる")
     func confirmsBeforeShowing() async throws {
         let store = try await store()
         store.budgetSelection = .budget(Self.budgetA)

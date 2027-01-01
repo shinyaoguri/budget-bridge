@@ -27,15 +27,15 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。書類から案件を作るときは、選んだ書類の写しを入れます。</string>
+	<string>選んだフォルダの名前を読んで予算と取引を表示し、取引を動かしたときにフォルダを移します。書類から取引を作るときは、選んだ書類の写しを入れます。</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。書類から案件を作るときは、選んだ書類の写しを入れます。</string>
+	<string>選んだフォルダの名前を読んで予算と取引を表示し、取引を動かしたときにフォルダを移します。書類から取引を作るときは、選んだ書類の写しを入れます。</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。書類から案件を作るときは、選んだ書類の写しを入れます。</string>
+	<string>選んだフォルダの名前を読んで予算と取引を表示し、取引を動かしたときにフォルダを移します。書類から取引を作るときは、選んだ書類の写しを入れます。</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>案件の中の PDF を印刷するときに、ネットワークにあるプリンタを探します。</string>
+	<string>取引の中の PDF を印刷するときに、ネットワークにあるプリンタを探します。</string>
 	<key>NSFileProviderDomainUsageDescription</key>
-	<string>選んだフォルダの名前を読んで予算と案件を表示し、案件を動かしたときにフォルダを移します。書類から案件を作るときは、選んだ書類の写しを入れます。</string>
+	<string>選んだフォルダの名前を読んで予算と取引を表示し、取引を動かしたときにフォルダを移します。書類から取引を作るときは、選んだ書類の写しを入れます。</string>
 	<key>SUFeedURL</key>
 	<string>https://github.com/shinyaoguri/budget-bridge/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
@@ -50,7 +50,7 @@
 			<key>UTTypeIdentifier</key>
 			<string>com.shinyaoguri.BudgetBridge.case</string>
 			<key>UTTypeDescription</key>
-			<string>BudgetBridge の案件</string>
+			<string>BudgetBridge の取引</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>

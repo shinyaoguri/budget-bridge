@@ -121,7 +121,7 @@ import Testing
         #expect(state(sheets).isEmpty)
     }
 
-    @Test("予算が無ければ、案件は作れないが、予算は作れる")
+    @Test("予算が無ければ、取引は作れないが、予算は作れる")
     func withoutBudgets() async throws {
         let sheets = presenter(await store(.folder("研究費")))
         #expect(!sheets.canCreateCase)
@@ -144,13 +144,13 @@ import Testing
         #expect(sheets.sheet != nil)
     }
 
-    @Test("案件は、指した予算と段階から始め、指さなければ、左で選んでいる予算から始める")
+    @Test("取引は、指した予算と段階から始め、指さなければ、左で選んでいる予算から始める")
     func newCase() async throws {
         let store = await store()
         let sheets = presenter(store)
         sheets.createCase(in: Self.budget, column: StageName(name: "発注済"))
         guard case .newCase(let entry) = sheets.sheet else {
-            Issue.record("案件のシートではない")
+            Issue.record("取引のシートではない")
             return
         }
         #expect(entry.new.budget == Self.budget)
@@ -161,7 +161,7 @@ import Testing
         store.budgetSelection = .budget(Self.budget)
         sheets.importDocuments([URL(filePath: "/ダミー/a.pdf")])
         guard case .newCase(let entry) = sheets.sheet else {
-            Issue.record("案件のシートではない")
+            Issue.record("取引のシートではない")
             return
         }
         #expect(entry.new.budget == Self.budget)

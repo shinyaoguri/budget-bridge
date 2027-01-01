@@ -46,7 +46,7 @@ struct MoveMenu: View {
     }
 }
 
-/// 詳細で、案件のある予算と段階を見せる欄。選ぶとすぐに移す
+/// 詳細で、取引のある予算と段階を見せる欄。選ぶとすぐに移す
 struct PlacementPickers: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.amounts) private var amounts
@@ -70,7 +70,7 @@ struct PlacementPickers: View {
         budgets.first { $0.path == card.budgetPath }?.stages(inFlow: card.item.flow) ?? []
     }
 
-    // 選んだ値は持たず、案件が実際にある場所だけを見せる。移せなければ元の値のまま残る
+    // 選んだ値は持たず、取引が実際にある場所だけを見せる。移せなければ元の値のまま残る
     private var budget: Binding<FolderPath> {
         Binding(
             get: { card.budgetPath },
@@ -86,7 +86,7 @@ struct PlacementPickers: View {
     }
 }
 
-/// 選んだ案件の、段階と予算をまとめて変えるメニュー。選べるのは、カンバンに出ている予算の案件だけ
+/// 選んだ取引の、段階と予算をまとめて変えるメニュー。選べるのは、カンバンに出ている予算の取引だけ
 struct MoveManyMenu: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.amounts) private var amounts

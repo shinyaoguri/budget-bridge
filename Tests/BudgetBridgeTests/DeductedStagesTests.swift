@@ -61,7 +61,7 @@ import Testing
         }
     }
 
-    @Test("流れをまたいで段階の名前を変え、⌘Z 1 回で戻り、やり直せる。選んでいる案件も追う")
+    @Test("流れをまたいで段階の名前を変え、⌘Z 1 回で戻り、やり直せる。選んでいる取引も追う")
     func changeAndUndo() async throws {
         let store = try await store()
         #expect(remaining(store) == 96_430)

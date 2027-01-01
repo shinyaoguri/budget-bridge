@@ -22,12 +22,12 @@ struct Place: Hashable, Sendable {
 ///
 /// 操作を足すときは、ここと `Operation` に `case` を加える。書き忘れたところはコンパイルが通らない。
 enum FolderChange: Sendable {
-    /// 案件を、ほかの段階か予算へ動かす
+    /// 取引を、ほかの段階か予算へ動かす
     case move(Relocation)
-    /// 案件の名前を変える
+    /// 取引の名前を変える
     case rename(Relocation)
     case create(CaseCreation)
-    /// 作った案件を、作ったときのままならゴミ箱へ移す
+    /// 作った取引を、作ったときのままならゴミ箱へ移す
     case uncreate(CaseCreation)
     /// 予算のフォルダを、段階ごと作る
     case createBudget(BudgetCreation)
@@ -37,13 +37,13 @@ enum FolderChange: Sendable {
     case exclude(Relocation)
     /// 管理の対象に戻す
     case include(Relocation)
-    /// すでにある案件に書類を足す
+    /// すでにある取引に書類を足す
     case addDocument(DocumentAddition)
     /// 足した書類を、足したときのままなら元の場所へ戻す
     case discardDocument(DocumentAddition)
-    /// 案件の中身をすべて別の案件へ移し、元の案件をゴミ箱へ移す
+    /// 取引の中身をすべて別の取引へ移し、元の取引をゴミ箱へ移す
     case merge(CaseUnion)
-    /// まとめた案件を、まとめたときのままなら、元の 2 つに分ける
+    /// まとめた取引を、まとめたときのままなら、元の 2 つに分ける
     case separate(CaseUnion, MergedCase)
     /// 予算の名前・金額・段階と、メモを変える
     case editBudget(BudgetRevision)
@@ -55,7 +55,7 @@ enum FolderChange: Sendable {
     case renamePeriod(Relocation)
     /// 予算のフォルダを、中身ごとゴミ箱へ移す。取り消せない
     case deleteBudget(Place)
-    /// 案件のフォルダを、中身ごとゴミ箱へ移す。取り消せない
+    /// 取引のフォルダを、中身ごとゴミ箱へ移す。取り消せない
     case deleteCase(Place)
 
     /// フォルダ 1 つの移動か改名
@@ -92,7 +92,7 @@ enum FolderChange: Sendable {
     }
 
     struct CaseUnion: Sendable {
-        /// 中身を移す案件。まとめると無くなる
+        /// 中身を移す取引。まとめると無くなる
         let source: Place
         let target: Place
         /// 分けるときに使う記録。まとめるまでは `nil`
@@ -127,19 +127,19 @@ extension FolderChange {
         /// 「取り消す」と「やり直す」のメニューに出す名前
         var undoName: String {
             switch self {
-            case .move: "案件の移動"
-            case .rename: "案件の名前の変更"
-            case .create, .uncreate: "案件の作成"
+            case .move: "取引の移動"
+            case .rename: "取引の名前の変更"
+            case .create, .uncreate: "取引の作成"
             case .createBudget, .discardBudget: "予算の作成"
             case .exclude, .include: "対象外の変更"
             case .addDocument, .discardDocument: "書類の追加"
-            case .merge, .separate: "案件のまとめ"
+            case .merge, .separate: "取引のまとめ"
             case .editBudget: "予算の変更"
             case .editKinds: "支出の種別の変更"
             case .editStartingStages: "新しい予算の段階の変更"
             case .renamePeriod: "まとまりの名前の変更"
             case .deleteBudget: "予算の削除"
-            case .deleteCase: "案件の削除"
+            case .deleteCase: "取引の削除"
             }
         }
     }
@@ -203,7 +203,7 @@ extension FolderChange {
         }
     }
 
-    /// 案件に入れた書類
+    /// 取引に入れた書類
     var addedDocuments: [SourceDocument] {
         switch self {
         case .create(let creation): creation.documents

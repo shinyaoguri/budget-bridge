@@ -1,4 +1,4 @@
-/// まとめて動かすために選んだ案件。詳細を開いている案件とは別に持つ
+/// まとめて動かすために選んだ取引。詳細を開いている取引とは別に持つ
 public struct CaseSelection: Hashable, Sendable {
     public private(set) var items: Set<FolderPath> = []
     /// 範囲で選ぶときの、もう片方の端
@@ -8,7 +8,7 @@ public struct CaseSelection: Hashable, Sendable {
 
     public var isEmpty: Bool { items.isEmpty }
 
-    /// - Parameter opened: 詳細を開いている案件。1 件目を選ぶときは、これも選んでいたものとして加える
+    /// - Parameter opened: 詳細を開いている取引。1 件目を選ぶときは、これも選んでいたものとして加える
     public mutating func toggle(_ item: FolderPath, opened: FolderPath? = nil) {
         if isEmpty, let opened, opened != item { items.insert(opened) }
         if items.remove(item) == nil { items.insert(item) }
@@ -17,7 +17,7 @@ public struct CaseSelection: Hashable, Sendable {
 
     /// 前に選んだものから、ここまでを加える。同じ列に無ければ、これだけを加える
     ///
-    /// - Parameter column: 押した案件のある列の、上からの並び
+    /// - Parameter column: 押した取引のある列の、上からの並び
     public mutating func extend(to item: FolderPath, in column: [FolderPath], opened: FolderPath? = nil) {
         if isEmpty, let opened {
             items.insert(opened)

@@ -5,7 +5,7 @@ import Testing
 
 @testable import BudgetBridge
 
-/// 一時的に作った本物のフォルダで、新しい案件の作成を試す
+/// 一時的に作った本物のフォルダで、新しい取引の作成を試す
 @MainActor @Suite final class CreateCaseTests {
     private let root: URL
     /// ゴミ箱の代わり
@@ -75,12 +75,12 @@ import Testing
         try await wait { store.selectedCase == Self.desk }
         #expect(try names() == ["電球_500円", "机_700円"])
         #expect(store.problem == nil)
-        #expect(undoManager.undoActionName == "案件の作成")
+        #expect(undoManager.undoActionName == "取引の作成")
 
         undoManager.undo()
         try await wait { shown(store) == ["電球_500円"] }
         #expect(try names() == ["電球_500円"])
-        #expect(undoManager.redoActionName == "案件の作成")
+        #expect(undoManager.redoActionName == "取引の作成")
 
         undoManager.redo()
         try await wait { shown(store) == ["電球_500円", "机_700円"] }
@@ -200,7 +200,7 @@ import Testing
         #expect(notices.first?.contains("請求書番号をメモに書いていません") == true)
     }
 
-    @Test("別の案件に入力の途中なら、作っても詳細を切り替えない")
+    @Test("別の取引に入力の途中なら、作っても詳細を切り替えない")
     func keepsEditing() async throws {
         let store = try await store()
         store.selectedCase = Self.bulb

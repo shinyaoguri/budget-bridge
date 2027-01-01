@@ -44,10 +44,10 @@ struct BudgetBridgeApp: App {
                 }
             }
             CommandGroup(replacing: .newItem) {
-                Button("新しい案件…") { sheets.createCase() }
+                Button("新しい取引…") { sheets.createCase() }
                     .keyboardShortcut("n")
                     .disabled(!sheets.canCreateCase)
-                Button("書類から案件を作る…") { sheets.open(.documents) }
+                Button("書類から取引を作る…") { sheets.open(.documents) }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
                     .disabled(!sheets.canCreateCase)
                 Button("新しい予算…") { sheets.createBudget() }
@@ -61,7 +61,7 @@ struct BudgetBridgeApp: App {
                     .disabled(!sheets.canOpen)
             }
             CommandGroup(after: .textEditing) {
-                Button("案件を探す") { searchRequests += 1 }
+                Button("取引を探す") { searchRequests += 1 }
                     .keyboardShortcut("f")
                     .disabled(opened.store.ledger == nil || !sheets.canOpen)
             }

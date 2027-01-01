@@ -41,14 +41,14 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - 同梱するものや署名を変えたら `./scripts/check-launch.sh` を通す。誤りは組み立てを通り、起動したときに初めて現れる
 - アプリに入れるオープンソースを増やしたら、`License.all()` に足し、`build-app.sh` でライセンスの全文を入れる
 - 名前の規則の正本は [docs/folder-format.md](docs/folder-format.md)。`BudgetBridgeCore` の解釈を変えたら同じ PR で直す
-- フォルダを変更するコードは `FolderWriter` だけに置き、上書きと、中身のあるフォルダの削除をしない。例外は、人が警告を確かめた予算と案件の削除だけで、中身ごとゴミ箱へ移す ([ADR 0107](docs/decisions/0107-deleting-budgets.md)、[ADR 0267](docs/decisions/0267-deleting-cases.md))。取り消しで片付けるときも、作ったときのままのものをゴミ箱へ移すだけにする ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
+- フォルダを変更するコードは `FolderWriter` だけに置き、上書きと、中身のあるフォルダの削除をしない。例外は、人が警告を確かめた予算と取引の削除だけで、中身ごとゴミ箱へ移す ([ADR 0107](docs/decisions/0107-deleting-budgets.md)、[ADR 0267](docs/decisions/0267-deleting-cases.md))。取り消しで片付けるときも、作ったときのままのものをゴミ箱へ移すだけにする ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
 - いくつかのフォルダを一緒に改名するときは、`FolderWriter.perform` に手順を渡す。途中で失敗したときに戻る
 - 左の一覧の予算の操作は `BudgetCommand` に足す。「…」と右クリックは、同じ `BudgetMenu` を出す
 - 段階のフォルダ名は `Stage.folderNames` と `Stage.folderName` だけで作る。`Stage.name` にはかっこと枝の英字が含まれないので、名前から組み立てると印が落ちる
-- 落とした案件と書類は、`dropTarget` の 1 か所で受ける。落とす先を重ねると、内側だけが受け、外側には何も届かない。カードのように重ねるときは、内側も案件と書類の両方を受け、自分で扱わないものを外側の処理へ渡す。Finder は PDF と画像をファイルの場所 (`fileURL`) では渡さないので、`loadInPlaceFileRepresentation` で元の場所を得る
+- 落とした取引と書類は、`dropTarget` の 1 か所で受ける。落とす先を重ねると、内側だけが受け、外側には何も届かない。カードのように重ねるときは、内側も取引と書類の両方を受け、自分で扱わないものを外側の処理へ渡す。Finder は PDF と画像をファイルの場所 (`fileURL`) では渡さないので、`loadInPlaceFileRepresentation` で元の場所を得る
 - 書類の元を残すかは、書類を読み始めるときの設定 (`LedgerStore.keepsOriginals`) で決め、`SourceDocument.isMovable` に持たせる。後の処理で設定を読み直さない。途中で変えられると、画面で伝えたことと違う動きになる ([ADR 0240](docs/decisions/0240-keep-or-move-originals.md))
 - `メモ.txt` などの保存に `Data` の `.atomic` を使わない。Google Drive で別のファイルとして扱われるおそれがある ([ADR 0012](docs/decisions/0012-changing-folders-safely.md))
-- 書類は、案件に写しを置き終えてから元をゴミ箱へ移す。逆にしない。リンクの先や、ほかのアプリが管理しているファイルは片付けない ([ADR 0089](docs/decisions/0089-move-documents-into-cases.md))
+- 書類は、取引に写しを置き終えてから元をゴミ箱へ移す。逆にしない。リンクの先や、ほかのアプリが管理しているファイルは片付けない ([ADR 0089](docs/decisions/0089-move-documents-into-cases.md))
 - 名前か `メモ.txt` の規則を変えたら、`plugins/budget-bridge/` のスキルも同じ PR で直す。`LedgerFormat.current` を上げるときは、対応したスキルを先に届ける ([ADR 0265](docs/decisions/0265-skill-for-phone.md))
 - 名前の読み方を変えて、前の版のアプリが残額を違って出すか、書き込んで壊すようになるときは、`LedgerFormat.current` を上げる。メモの項目を足すだけなら上げない。上げても、前の番号のフォルダはその番号の規則のまま読み書きできるようにし、黙って移行しない ([ADR 0093](docs/decisions/0093-keep-meaning-in-names.md) の「互換性」)
 - テストで使う設定は `TemporaryDefaults` で作る。`UserDefaults(suiteName:)` に名前を渡すと、実行するたびに `~/Library/Preferences` にファイルが残る
@@ -62,11 +62,11 @@ shinyaoguri のリポジトリに共通する最低限の規約。**食い違う
 - フォルダの変更もメモの保存も、`FolderChangeQueue.add` に並べて行う。知らない形式のフォルダを変えないための確認が、ここにある
 - ルートに置く AI 向けの案内は `RootGuide.agents`。このリポジトリの `AGENTS.md` とは別のもの。文章を変えたら、規則を知らない AI に頼んで効くことを確かめる ([ADR 0149](docs/decisions/0149-guide-for-agents.md))
 - `docs/moving-in.md` は、ほかの方法から引っ越す人が AI に読ませる手順書。`main` に入るとすぐ使われる。文章を変えたら、規則を知らない AI に架空の表で引っ越させ、できたフォルダをアプリの読み方に通す ([ADR 0261](docs/decisions/0261-moving-in-with-agents.md))
-- 案件の名前は `CaseName.standardFolderName` だけで作る。別の意味に読まれる形や隠しフォルダになる形を、ここで断っている
+- 取引の名前は `CaseName.standardFolderName` だけで作る。別の意味に読まれる形や隠しフォルダになる形を、ここで断っている
 - フォルダの読み取りと変更は、Google Drive の取得を待って長く止まることがある。画面のスレッドからも、Swift の並行処理のスレッドからも直接呼ばない
 - `.github/ISSUE_TEMPLATE/bug.yml` の名前と、欄の id `diagnostics` を変えない。配ったアプリが、この 2 つを URL に入れて開く
 - `measure-documents` の出力は、公開の Issue に貼る前提。件数・割合・時間だけにし、書類の中身・名前・金額・パスを足さない
-- 正規表現は関数の中に書かず、`nonisolated(unsafe) private static let` に出す。中に書くと呼ぶたびに組み立てられ、案件が数百件あるだけで読み直しに 0.1 秒以上かかる。`Regex` は `Sendable` ではないが、変換の処理を付けないリテラルなら、組み立てた後は読むだけなので共有してよい ([#178](https://github.com/shinyaoguri/budget-bridge/issues/178))
+- 正規表現は関数の中に書かず、`nonisolated(unsafe) private static let` に出す。中に書くと呼ぶたびに組み立てられ、取引が数百件あるだけで読み直しに 0.1 秒以上かかる。`Regex` は `Sendable` ではないが、変換の処理を付けないリテラルなら、組み立てた後は読むだけなので共有してよい ([#178](https://github.com/shinyaoguri/budget-bridge/issues/178))
 - 数字の判定に `isNumber` や正規表現の `\d` を使わない。「万」や「一」にも当てはまる。`Character.isDigit` と `[0-9]` を使う
 - 公開リポジトリなので、実在の予算・口座・取引のデータを、テスト用データや Issue にも載せない。例が要るときはダミー値を作る
 - `main` は署名の無いコミットを受け付けない (ruleset `repo-core`)
