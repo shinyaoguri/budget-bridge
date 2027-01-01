@@ -34,7 +34,7 @@ ChatGPT では、Plus か Pro のプランが要ります。
 
 1. パソコンの ChatGPT のアプリで「Plugins」→「Add」→「Add a marketplace」に `shinyaoguri/budget-bridge` と入れ、「BudgetBridge」を追加する
 2. 同じ画面で Google Drive もつなぐ
-3. 「BudgetBridge のスキルで」と添えて頼む。ChatGPT で書類を入れられるかは、まだ確かめていません
+3. 「BudgetBridge のスキルで」と添えて頼む。PDF を添えると、取引に一緒に入る
 
 作る前に、場所・名前・残額の変わり方・メモを見せて、作ってよいかを聞きます。できるのは新しく作ることだけです。すでにある取引の移動・改名・削除と、予算の変更は、アプリか Finder で行います。残額もアプリで見てください。
 
