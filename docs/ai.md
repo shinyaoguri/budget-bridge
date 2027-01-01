@@ -29,8 +29,6 @@ Claude (Duet も)・ChatGPT (dot も)・Meta の Muse に「この請求書を�
 この請求書を、科研費Aの発注済に入れて
 ```
 
-すぐに新しい版にしたいときは、プラグインの画面で「Check for updates」を押します。
-
 ## ChatGPT
 
 1. パソコンの ChatGPT のアプリで「Plugins」を開き、「Add」→「Add a marketplace」に `shinyaoguri/budget-bridge` と入れる。ブラウザーの ChatGPT からは追加できない
@@ -64,8 +62,6 @@ https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-
 BudgetBridge で、今日買った電球 500 円を、科研費Aの発注済に入れて
 ```
 
-覚えさせるのは置き場所だけで、頼むたびにいちばん新しい手順を読みます。スキルが新しくなっても、保存し直す必要はありません。
-
 Muse には、自分のスキルを登録する画面がまだありません。会話で保存したものがいつまで残るかは、公式の説明では確かめられていません。**効かなくなったら、手順 2 の文をもう一度送って、保存し直してください。**
 
 ## 頼んだ後の動き
@@ -73,6 +69,46 @@ Muse には、自分のスキルを登録する画面がまだありません。
 場所・名前・残額の変わり方・メモを見せて、作ってよいかを聞いてきます。日付と金額を書類と見比べてから答えてください。「はい」と答えると、取引のフォルダと `メモ.txt` を作り、渡した書類を入れます。
 
 同じ名前の取引がもうあれば、作らずに知らせます。
+
+## 新しい版にする
+
+スキルは、アプリとは別に新しくなります。アプリを更新しても、スキルは変わりません。更新した後は、新しい会話で頼みます。
+
+| | 自動で新しくなるか | 自分で新しくする方法 |
+|---|---|---|
+| Claude | 「Sync automatically」をオンにしていれば、なる | 「Check for updates」を押す |
+| ChatGPT | パソコンのアプリを開いたときに取り込むとみられる | パソコンのアプリを終了して、開き直す |
+| Muse | 頼むたびに、いちばん新しい手順を読む | 要らない。送る文が変わったときだけ、保存し直す |
+
+### Claude を更新する
+
+パソコンのブラウザーで[プラグインの画面](https://claude.ai/customize/plugins)を開き、追加した `shinyaoguri/budget-bridge` の「Check for updates」を押します。同じ所の「Sync automatically」をオンにすると、次からは自動で届き、何も押さずに済みます ([Claude の説明](https://claude.com/docs/plugins/overview))。
+
+**ZIP のファイルで入れた人**には、新しい版が届きません。次のように切り替えます。
+
+1. 「Customize」→「Skills」で、ZIP で入れた BudgetBridge を開き、オフにしてから「…」→「Delete」で消す。プラグインとして入れたなら、「Plugins」で開いて「Remove」を選ぶ
+2. [Claude](#claude) の手順 2 から、「Add marketplace」で追加する
+
+### ChatGPT を更新する
+
+1. パソコンの ChatGPT のアプリを、ウィンドウを閉じるだけでなく終了し、開き直す
+2. 新しい会話で頼む。変わらなければ、「Plugins」で BudgetBridge を外し、もう一度追加する
+
+自分で追加したプラグインがいつ新しくなるかは、公式の使い方に書かれていません。起動したときに取り込むことは、[開発元のリポジトリへの報告](https://github.com/openai/codex/issues/38401)を元にしています。スマホのアプリへ届くまでの時間も、確かめられていません。Codex のコマンドを使っているなら、`codex plugin marketplace upgrade` でも[取り込めます](https://developers.openai.com/plugins/build/plugins)。
+
+### Muse を更新する
+
+覚えさせるのは手順の置き場所だけなので、手順が新しくなっても、することはありません。
+
+このページの「最初の 1 回だけ送る文」が変わったときは、保存し直します。[手順 2 の文](#muse)の前に、次の 1 行を足して送ります。
+
+```text
+前に保存した「BudgetBridge」は、次のものに置き換えてください。
+```
+
+### 今の版を確かめる
+
+いちばん新しい版の番号は、[`plugin.json`](../plugins/budget-bridge/.claude-plugin/plugin.json) の `version` にあります。入っている版が画面のどこに出るかは、AI ごとに違い、確かめられていません。AI に版を聞いても、正しく答えるとは限りません。分からなければ、上の方法で更新してください。
 
 ## できないこと
 
