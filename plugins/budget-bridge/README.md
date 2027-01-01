@@ -1,6 +1,6 @@
 # BudgetBridge のスキル (試作)
 
-Google Drive に置いた [BudgetBridge](https://github.com/shinyaoguri/budget-bridge) の予算に、Claude のチャットから取引を作ります。スマホで「この領収書を科研費Aに入れて」のように頼むと、AI が値を読み取り、作る内容を見せて確かめてから、取引のフォルダと `メモ.txt` を作ります。
+Google Drive に置いた [BudgetBridge](https://github.com/shinyaoguri/budget-bridge) の予算に、Claude か ChatGPT のチャットから取引を作ります。スマホで「この領収書を科研費Aに入れて」のように頼むと、AI が値を読み取り、作る内容を見せて確かめてから、取引のフォルダと `メモ.txt` を作ります。
 
 ## できること
 
@@ -12,7 +12,7 @@ Google Drive に置いた [BudgetBridge](https://github.com/shinyaoguri/budget-b
 ## 要るもの
 
 - 予算のフォルダを Google Drive に置いていること
-- Claude の Google Drive の連携と、「コード実行とファイル作成」がオンになっていること
+- 使う AI に Google Drive をつないでいること。Claude では「コード実行とファイル作成」もオンにします
 
 ## 外へ送るもの
 
