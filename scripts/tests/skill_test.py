@@ -286,6 +286,153 @@ class GuideTests(unittest.TestCase):
         self.assertEqual(self.sentence("site/index.html"), self.sentence("docs/ai.md"))
 
 
+def listed(paths, files=(), page_size=3):
+    """Drive の代わりに検索へ答える。1 ページに入る数を少なくして、続きのページも通す"""
+    items = [dict(it, mimeType=case.FOLDER) for it in drive(*paths)]
+    for path in files:
+        parent, _, title = path.rpartition("/")
+        items.append({"id": path, "title": title, "parentId": parent or "root", "mimeType": "application/pdf"})
+
+    def search(query):
+        parents = re.findall("parentId = '([^']+)'", query)
+        found = [it for it in items if it["parentId"] in parents
+                 and ("mimeType" not in query or it["mimeType"] == case.FOLDER)]
+        pages = [found[at:at + page_size] for at in range(0, len(found), page_size)] or [[]]
+        return [{"query": query, "page": number, "more": number < len(pages), "files": page}
+                for number, page in enumerate(pages, 1)]
+    return search
+
+
+def status(search, *path, root="研究費", readme=None):
+    """足りない一覧を返されるたびに調べて足し、答えが出るまで続ける"""
+    chain = [{"id": "root", "title": root}]
+    for title in path:
+        parent = chain[-1]["id"]
+        chain.append({"id": title if parent == "root" else f"{parent}/{title}", "title": title, "parentId": parent})
+    request = {"readme": readme, "path": chain, "listings": []}
+    for _ in range(10):
+        result = case.status(request)
+        if result["ok"]:
+            return result, request
+        request["listings"] += [page for query in result["next"] for page in search(query)]
+    raise AssertionError("一覧が揃わない")
+
+
+class StatusTests(unittest.TestCase):
+    """残額と進み具合。数え方は、アプリのテストも読む例 (skill-balances.json) と見本で確かめる"""
+
+    EXAMPLES = json.loads((REPO / "scripts/tests/skill-balances.json").read_text())
+
+    def test_アプリと同じ残額になる(self):
+        for example in self.EXAMPLES:
+            with self.subTest(example["note"]):
+                result, _ = status(listed(example["folders"], example.get("files", ())))
+                found = [{"path": it["path"], "budget": it["budget"], "deducted": it["deducted"],
+                          "notDeducted": it["notDeducted"], "considering": it["considering"],
+                          "consideringUncounted": it["consideringUncounted"],
+                          "uncounted": sorted({at["path"] for at in it["uncounted"]})} for it in result["budgets"]]
+                self.assertEqual(found, example["budgets"])
+                for it in result["budgets"]:
+                    self.assertEqual(it["incomplete"], bool(it["uncounted"]))
+                    self.assertEqual("【不完全】" in result["answer"], it["incomplete"])
+
+    def test_アプリの見本と同じ残額になる(self):
+        count = 0
+        for path in sorted(SAMPLES.glob("format-*/*.json")):
+            data = json.loads(path.read_text())
+            files = [it for it in data.get("files", {})]
+            result, _ = status(listed(data["folders"], files), readme=data.get("files", {}).get("はじめにお読みください.txt"))
+            found = {it["path"].rpartition("/")[0] + "/" + it["name"]: it for it in result["budgets"]}
+            for budget in data["meaning"]["budgets"]:
+                it = found.pop(f"{budget.get('period', '')}/{budget['name']}")
+                self.assertFalse(it["incomplete"] and "balance" in budget, (path.name, it["uncounted"]))
+                balance = budget.get("balance")
+                self.assertEqual(it["remaining"], balance and balance["remaining"])
+                if balance:
+                    self.assertEqual((it["deducted"], it["notDeducted"]), (balance["deducted"], balance["notDeducted"]))
+                self.assertEqual(sorted((at["flow"] or "", at["name"], at["deducts"]) for at in it["stages"]),
+                                 sorted((at.get("flow", ""), at["name"], at["deducts"]) for at in budget["stages"]))
+                self.assertEqual(sum(at["count"] for at in it["stages"]), len(budget["cases"]))
+                count += 1
+            self.assertEqual(found, {}, path.name)
+        self.assertGreater(count, 15)
+
+    def test_1つの予算だけを選んでも同じ残額になる(self):
+        """ほかの予算の中は調べない"""
+        folders = [f"{BUDGET}/10_(検討中)/机_900円", f"{BUDGET}/20_発注済/棚_300円", f"{BUDGET}/80_完了",
+                   "2026年度/別_5万円/20_発注済/椅子_700円", "2026年度/別_5万円/80_完了"]
+        whole, _ = status(listed(folders))
+        alone, request = status(listed(folders), *BUDGET.split("/"))
+        self.assertEqual(alone["budgets"], [it for it in whole["budgets"] if it["path"] == BUDGET])
+        self.assertNotIn("別_5万円", json.dumps(request, ensure_ascii=False))
+
+    def test_読み切れていなければ残額を答えない(self):
+        folders = [f"{BUDGET}/20_発注済/棚{number}_300円" for number in range(8)] + [f"{BUDGET}/80_完了"]
+        _, request = status(listed(folders), *BUDGET.split("/"))
+        self.assertGreater(len(request["listings"]), 4)
+        for index in range(len(request["listings"])):
+            part = dict(request, listings=request["listings"][:index] + request["listings"][index + 1:])
+            with self.subTest(index):
+                try:
+                    result = case.status(part)
+                except case.Problem as problem:
+                    self.assertRegex(str(problem), "続きのページ")
+                else:
+                    self.assertFalse(result["ok"])
+                    self.assertNotIn("budgets", result)
+
+    def test_おかしな一覧では答えない(self):
+        _, request = status(listed([f"{BUDGET}/20_発注済/棚_300円", f"{BUDGET}/80_完了"]), *BUDGET.split("/"))
+        first = request["listings"][0]
+        item = first["files"][0]
+        changes = {
+            "2 つ": [first],
+            "変わりました": [dict(first, query=f"parentId = '{BUDGET}' or parentId = 'x'", files=[dict(item, title="20_(発注済)")])],
+            "調べていない": [dict(first, query="parentId = 'x'")],
+            "整数": [dict(first, page="1")],
+        }
+        for message, added in changes.items():
+            with self.subTest(message), self.assertRaisesRegex(case.Problem, message):
+                case.status(dict(request, listings=request["listings"] + added))
+
+    def test_Driveだけで起きる置き方は不完全にする(self):
+        """同じ名前の 2 つと、ショートカット"""
+        search = listed([f"{BUDGET}/20_発注済/棚_300円", f"{BUDGET}/80_完了"])
+        for extra in (dict(id="x", title="棚_300円", mimeType=case.FOLDER),
+                      dict(id="x", title="机_900円", mimeType=case.SHORTCUT)):
+            def doubled(query):
+                pages = search(query)
+                if f"'{BUDGET}/20_発注済'" in query and "mimeType" not in query:
+                    pages[-1]["files"] = pages[-1]["files"] + [dict(extra, parentId=f"{BUDGET}/20_発注済")]
+                return pages
+            with self.subTest(extra["title"]):
+                budget, = status(doubled, *BUDGET.split("/"))[0]["budgets"]
+                self.assertEqual((budget["deducted"], budget["incomplete"]), (300, True))
+
+    def test_予算でないフォルダと知らない形式では答えない(self):
+        search = listed([f"{BUDGET}/出張/20_申請済/学会_300円", f"{BUDGET}/出張/80_精算済", "写真/春"])
+        for path in ((*BUDGET.split("/"), "出張"), (*BUDGET.split("/"), "出張", "20_申請済"), ("写真",), ("_控え",)):
+            with self.subTest(path), self.assertRaises(case.Problem):
+                status(search, *path)
+        with self.assertRaisesRegex(case.Problem, "知らない形式"):
+            status(search, *BUDGET.split("/"), readme="形式: 2\n")
+        budget, = status(search, *BUDGET.split("/"), readme="形式 1\n")[0]["budgets"]
+        self.assertEqual((budget["remaining"], budget["incomplete"]), (99_700, True))
+
+    def test_進み具合(self):
+        folders = [f"{BUDGET}/{it}" for it in (
+            "10_(検討中)/机_約900円", "10_(検討中)/2026-12-22_棚_300円_#展示", "20_見積中/a_1円", "30a_カードで注文/b_2円",
+            "40a_明細待ち", "30b_発注済/c_4円", "50_事務提出済/d_8円", "90_(見送り)/e_16円")]
+        result, _ = status(listed(folders), *BUDGET.split("/"))
+        stages = result["budgets"][0]["stages"]
+        self.assertEqual([(it["name"], it["progress"]) for it in stages], [
+            ("検討中", "検討中"), ("見積中", "手続きの途中"), ("カードで注文", "手続きの途中"), ("明細待ち", "手続きの途中"),
+            ("発注済", "手続きの途中"), ("事務提出済", "終わり"), ("見送り", "見送り")])
+        self.assertEqual(stages[0]["cases"], ["2026-12-22、棚、300 円、#展示", "日付なし、机、約 900 円"])
+        self.assertIn("残額: 99,985 円 (予算 100,000 円、引いた額 15 円)", result["answer"])
+        self.assertIn("すべて買うと: 98,785 円", result["answer"])
+
+
 class CommandTests(unittest.TestCase):
     def run_script(self, command, text):
         done = subprocess.run([sys.executable, SCRIPT, command], input=text, capture_output=True, text=True)
@@ -301,9 +448,10 @@ class CommandTests(unittest.TestCase):
     def test_手順書の例が動く(self):
         guide = (SCRIPT.parent.parent / "SKILL.md").read_text()
         examples = [json.loads(it) for it in re.findall(r"```json\n(.*?)```", guide, re.S)]
-        self.assertEqual(len(examples), 2)
+        self.assertEqual(len(examples), 3)
         plan = case.plan(examples[0])
         self.assertTrue(case.check(dict(examples[1], plan=plan))["ok"])
+        self.assertEqual(case.status(examples[2])["next"], ["parentId = 'id-first' or parentId = 'id-ordered'"])
 
     def test_配布用の一覧が本体を指す(self):
         entry, = json.loads((REPO / ".claude-plugin/marketplace.json").read_text())["plugins"]

@@ -6,7 +6,7 @@
     {
       "name": "budget-bridge",
       "source": "./plugins/budget-bridge",
-      "description": "Google Drive に置いた BudgetBridge の予算に、チャットから取引を作る"
+      "description": "Google Drive に置いた BudgetBridge の予算に、チャットから取引を作り、残額を答える"
     }
   ]
 }
