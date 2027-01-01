@@ -51,7 +51,7 @@ BudgetBridge のスキルで、この請求書を、科研費Aの発注済に入
 ```text
 次の内容を「BudgetBridge」という名前の自作スキルとして保存し、ほかの会話でも使えるようにしてください。今は保存だけで、取引は作らないでください。
 
-予算に取引を入れてと頼まれたら、毎回、次の 2 つを新しく取得して全文を読み、SKILL.md の手順どおりに進める。保存した写しは使わない。case.py は書き直さず、そのまま実行する。取得か実行ができなければ、何も作らずに知らせる。
+予算に取引を入れてと頼まれるか、残額や進み具合を聞かれたら、毎回、次の 2 つを新しく取得して全文を読み、SKILL.md の手順どおりに進める。保存した写しは使わない。case.py は書き直さず、そのまま実行する。取得か実行ができなければ、何も作らずに知らせる。
 https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-bridge/skills/budget-bridge/SKILL.md
 https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-bridge/skills/budget-bridge/scripts/case.py
 ```
@@ -100,7 +100,7 @@ Muse には、自分のスキルを登録する画面がまだありません。
 
 覚えさせるのは手順の置き場所だけなので、手順が新しくなっても、することはありません。
 
-このページの「最初の 1 回だけ送る文」が変わったときは、保存し直します。[手順 2 の文](#muse)の前に、次の 1 行を足して送ります。
+このページの「最初の 1 回だけ送る文」が変わったときは、保存し直します。2027 年 1 月 2 日に、残額も聞けるように変えました。それより前に保存した人は、もう一度送ってください。[手順 2 の文](#muse)の前に、次の 1 行を足して送ります。
 
 ```text
 前に保存した「BudgetBridge」は、次のものに置き換えてください。
