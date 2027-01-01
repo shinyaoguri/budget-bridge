@@ -21,7 +21,7 @@ import Testing
         spending.rows.map { "\($0.label ?? "なし") \($0.yen)" }
     }
 
-    @Test("額の大きい順に並べ、ラベルの無い案件は、額が大きくても最後にまとめる")
+    @Test("額の大きい順に並べ、ラベルの無い取引は、額が大きくても最後にまとめる")
     func rows() throws {
         let group = try Self.group(
             Self.budget("科研費A_10万円", ordered: ["電球_100円_#展示", "机_9000円", "棚_1円"]),
@@ -31,7 +31,7 @@ import Testing
         #expect(group.total?.deducted == 300 + 150 + 9001)
     }
 
-    @Test("ラベルが 2 つの案件はそれぞれに足して知らせる。同じラベルの重なりは 1 回だけ足す")
+    @Test("ラベルが 2 つの取引はそれぞれに足して知らせる。同じラベルの重なりは 1 回だけ足す")
     func overlap() throws {
         let both = try Self.group(Self.budget("科研費A_1000円", ordered: ["電球_100円_#展示 #授業"])).labelSpending
         #expect(Set(Self.text(both)) == ["展示 100", "授業 100"])
@@ -51,7 +51,7 @@ import Testing
         #expect(Self.text(group.labelSpending) == ["展示 100"])
     }
 
-    @Test("ラベルの付いた案件が無ければ、行を作らない")
+    @Test("ラベルの付いた取引が無ければ、行を作らない")
     func noLabels() throws {
         #expect(try Self.group(Self.budget("科研費A_1000円", ordered: ["電球_100円"])).labelSpending.rows.isEmpty)
         #expect(try Self.group(Self.budget("科研費A_1000円", ordered: [])).labelSpending.rows.isEmpty)

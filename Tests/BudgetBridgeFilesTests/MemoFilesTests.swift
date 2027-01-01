@@ -20,7 +20,7 @@ import Testing
 
     deinit { try? FileManager.default.removeItem(at: root) }
 
-    /// 案件の中にあるものすべて
+    /// 取引の中にあるものすべて
     private func names(in folder: URL? = nil) throws -> [String] {
         try manager.contentsOfDirectory(atPath: (folder ?? self.folder).path).sorted()
     }
@@ -93,7 +93,7 @@ import Testing
         if let current { #expect(try Data(contentsOf: memo) == Data(current.utf8)) }
     }
 
-    @Test("案件のフォルダが無ければ、作らずに失敗する")
+    @Test("取引のフォルダが無ければ、作らずに失敗する")
     func folderMissing() throws {
         let gone = root.appending(path: "10_検討中/無い", directoryHint: .isDirectory)
         for expected in [nil, "前"] {
@@ -130,7 +130,7 @@ import Testing
 
     private static let filled = Data("購入先: \n".utf8)
 
-    /// 書類を入れずに作った案件を取り除く。ゴミ箱の代わりに消す
+    /// 書類を入れずに作った取引を取り除く。ゴミ箱の代わりに消す
     private func discard(_ folder: URL, memo: Data?) throws {
         try FolderWriter.discard(folder, memo: memo, documents: []) {
             try FileManager.default.removeItem(at: $0)

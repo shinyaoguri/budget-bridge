@@ -37,7 +37,7 @@ import Testing
         StageName(try #require(Stage(folderName: folderName)))
     }
 
-    /// 画面に出ている、案件のある段階
+    /// 画面に出ている、取引のある段階
     private func shown(_ store: LedgerStore) -> [String] {
         store.ledger?.budgets.flatMap(\.cases).map(\.stage.name) ?? []
     }

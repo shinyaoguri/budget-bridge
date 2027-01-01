@@ -90,7 +90,7 @@ import Testing
         #expect(bulb.stage == FolderPath(["科研費A_10万円", "80_完了"]))
     }
 
-    @Test("案件や予算が見つからなければ知らせる")
+    @Test("取引や予算が見つからなければ知らせる")
     func missing() throws {
         let gone = FolderPath(["科研費A_10万円", "10_検討中", "無い"])
         #expect(throws: MoveProblem.notFound) {

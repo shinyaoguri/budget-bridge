@@ -3,7 +3,7 @@ import BudgetBridgeDocuments
 import BudgetBridgeFiles
 import Foundation
 
-/// 管理している案件の名前を正解とみなし、中の PDF と写真をどれだけ正しく読めるかを測る。
+/// 管理している取引の名前を正解とみなし、中の PDF と写真をどれだけ正しく読めるかを測る。
 ///
 /// 読むだけで、何も変更しない。出すのは件数・割合・時間だけで、書類の中身や名前は出さない。
 @main
@@ -15,13 +15,13 @@ enum MeasureDocuments {
         let root = URL(filePath: CommandLine.arguments[1], directoryHint: .isDirectory)
         guard let scan = try? FolderScanner.scan(root, fetching: true) else { fail("フォルダを読めません") }
         let ledger = scan.ledger
-        guard !ledger.cards.isEmpty else { fail("案件が見つかりません") }
+        guard !ledger.cards.isEmpty else { fail("取引が見つかりません") }
 
         let (results, cases) = await measure(ledger.cards, in: scan.urls) { done, total in
             FileHandle.standardError.write(Data("\r書類 \(done)/\(total) 件".utf8))
         }
         FileHandle.standardError.write(Data("\n\n".utf8))
-        guard !results.isEmpty else { fail("案件の中に PDF も写真もありません") }
+        guard !results.isEmpty else { fail("取引の中に PDF も写真もありません") }
         print(Report(results: results, cases: cases, isModelAvailable: TitleSuggester.isAvailable).text)
     }
 

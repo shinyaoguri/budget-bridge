@@ -56,7 +56,7 @@ import Testing
         }
     }
 
-    @Test("見ている予算の外の案件も見つけ、結果を残したまま詳細を開く")
+    @Test("見ている予算の外の取引も見つけ、結果を残したまま詳細を開く")
     func opensDetail() async throws {
         let store = try await store()
         store.searchText = "工具"
@@ -64,13 +64,13 @@ import Testing
         store.selectedCase = Self.tool
         #expect(store.shownEdit?.card.id == Self.tool)
         #expect(store.isSearching)
-        // 終えると、見ている予算に無い案件の詳細は閉じる
+        // 終えると、見ている予算に無い取引の詳細は閉じる
         store.searchText = ""
         #expect(store.shownEdit == nil)
         #expect(store.budgetSelection == .budget(Self.budget))
     }
 
-    @Test("カンバンに隠れていた前の案件を、検索を始めたときに出さない")
+    @Test("カンバンに隠れていた前の取引を、検索を始めたときに出さない")
     func hidesPreviousCase() async throws {
         let store = try await store()
         store.selectedCase = Self.bulb
@@ -93,7 +93,7 @@ import Testing
         #expect(store.edit == nil)
     }
 
-    @Test("保存していない入力は、結果から外れても残す。直して外れた案件の詳細も、閉じない")
+    @Test("保存していない入力は、結果から外れても残す。直して外れた取引の詳細も、閉じない")
     func keepsInput() async throws {
         let store = try await store()
         store.searchText = "電球"
@@ -147,7 +147,7 @@ import Testing
         #expect(store.selectedCase == nil)
     }
 
-    @Test("検索中に案件を作ったら、検索を終えて見せる")
+    @Test("検索中に取引を作ったら、検索を終えて見せる")
     func creates() async throws {
         let store = try await store()
         store.searchText = "工具"
@@ -162,7 +162,7 @@ import Testing
     @Test("アプリで書いた請求書番号で探せる")
     func invoiceNumber() async throws {
         let store = try await store()
-        // メモのひな形を読み終えるまでは、案件を作れない
+        // メモのひな形を読み終えるまでは、取引を作れない
         await store.readTemplate()
         var new = NewCase(in: try #require(store.ledger), budget: Self.other)
         new.draft.title = "机"
@@ -175,7 +175,7 @@ import Testing
         #expect(store.searchResults.map(\.memoLines) == [["請求書番号: INV-0002"]])
     }
 
-    @Test("保存していない入力があれば、結果の別の案件を開く前に確かめる")
+    @Test("保存していない入力があれば、結果の別の取引を開く前に確かめる")
     func holdsSelection() async throws {
         let store = try await store()
         store.searchText = "検討中"
@@ -206,7 +206,7 @@ import Testing
         #expect(store.search.hasReadMemos)
     }
 
-    @Test("読み直すと、書き換えられたメモと、増えた案件も探す")
+    @Test("読み直すと、書き換えられたメモと、増えた取引も探す")
     func followsChanges() async throws {
         let store = try await store()
         store.searchText = "INV-0002"

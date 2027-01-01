@@ -85,7 +85,7 @@ import Testing
         #expect(remaining(store) == 199_500)
     }
 
-    @Test("選んでいる予算と案件、開いている案件の入力を追い続ける。取り消しても追う")
+    @Test("選んでいる予算と取引、開いている取引の入力を追い続ける。取り消しても追う")
     func follows() async throws {
         let store = try await store()
         store.budgetSelection = .budget(Self.old)
@@ -180,7 +180,7 @@ import Testing
                 atPath: root.appending(path: "2026年度/科研費A_10万円/80_完了/控え.txt").path))
     }
 
-    @Test("段階を足したあと、その中に案件を作っていれば、取り消さずに理由を残す")
+    @Test("段階を足したあと、その中に取引を作っていれば、取り消さずに理由を残す")
     func undoAfterUse() async throws {
         let store = try await store()
         let budget = try #require(store.ledger?.budgets.first)

@@ -18,7 +18,7 @@ function worldWithStage() {
 
 const caseNames = (stage) => stage.children().map((it) => it.name);
 
-test('添付を案件に入れ、予算のラベルだけを、その予算の済みに替える', () => {
+test('添付を取引に入れ、予算のラベルだけを、その予算の済みに替える', () => {
   const { world, stage } = worldWithStage();
   const thread = world.thread([LABEL, '仕事', '予算/科研費A'], [world.message({ files: ['領収書.pdf', '明細.pdf'] })]);
   world.run('importMail');
@@ -31,7 +31,7 @@ test('添付を案件に入れ、予算のラベルだけを、その予算の�
   assert.deepEqual(thread.labels(), [DONE, '仕事', '予算/科研費A'].sort());
 });
 
-test('1 通ごとに案件を分け、同じ名前には番号を足す', () => {
+test('1 通ごとに取引を分け、同じ名前には番号を足す', () => {
   const { world, stage } = worldWithStage();
   world.thread([LABEL], [world.message(), world.message(), world.message({ files: [] })]);
   world.run('importMail');
@@ -86,7 +86,7 @@ test('作りかけを捨てられていたら、作り直す', () => {
   assert.deepEqual(stage.children().filter((it) => !it.trashed).map((it) => it.name), ['領収書']);
 });
 
-test('入れた案件がゴミ箱にあれば、付け直したときにもう一度入れる', () => {
+test('入れた取引がゴミ箱にあれば、付け直したときにもう一度入れる', () => {
   const { world, stage } = worldWithStage();
   const thread = world.thread([LABEL], [world.message()]);
   world.run('importMail');
@@ -337,7 +337,7 @@ test('長い件名を、文字の途中で切らない', () => {
   assert.equal(world.load().caseTitle('😀'.repeat(80)), '😀'.repeat(60));
 });
 
-test('件名を案件の名前にする (アプリでの読まれ方は GmailImportNameTests)', () => {
+test('件名を取引の名前にする (アプリでの読まれ方は GmailImportNameTests)', () => {
   const world = new World();
   const samples = JSON.parse(readFileSync(new URL('titles.json', import.meta.url), 'utf8'));
   for (const { subject, title } of samples) assert.equal(world.load().caseTitle(subject), title);

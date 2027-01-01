@@ -76,7 +76,7 @@ extension Budget {
         return (order.stages.flatMap { folders[$0] ?? [] }, order)
     }
 
-    /// 案件が次に進む段階
+    /// 取引が次に進む段階
     public func stages(after item: Case) -> [StageFolder] {
         let (folders, order) = ordered(inFlow: item.flow)
         let next = order.next(after: item.stage)

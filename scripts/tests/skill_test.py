@@ -43,7 +43,7 @@ def request(**values):
     return {"readme": "形式: 1\n", "root": "root", "folders": FOLDERS, "place": BUDGET, "title": "Acme 電球", **values}
 
 
-# 見本と同じものを作る依頼。見本の案件と同じ順
+# 見本と同じものを作る依頼。見本の取引と同じ順
 SAMPLE_REQUESTS = [
     dict(yen=500, note="色違いも見る。"),
     dict(stage="20_発注済", date="2026-12-22", title="Acme フィラメント 白 1kg", yen=12800, template=TEMPLATE,
@@ -102,7 +102,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(len(used), 6, used)
         self.assertLessEqual(used, released)
 
-    def test_アプリの見本の案件を同じに読む(self):
+    def test_アプリの見本の取引を同じに読む(self):
         count = 0
         for path in sorted(SAMPLES.glob("format-*/*.json")):
             for budget in json.loads(path.read_text())["meaning"]["budgets"]:
@@ -183,7 +183,7 @@ class PlaceTests(unittest.TestCase):
         self.assertIn("変わらない", plan["confirm"])
         self.assertIn("1,500 円減る", case.plan(request(stage=f"{BUDGET}/20_発注済", yen=[1000, 500]))["confirm"])
 
-    def test_金額の無い案件を引く段階に作るときは知らせる(self):
+    def test_金額の無い取引を引く段階に作るときは知らせる(self):
         self.assertTrue(case.plan(request(stage=f"{BUDGET}/20_発注済"))["notes"])
         self.assertFalse(case.plan(request())["notes"])
 

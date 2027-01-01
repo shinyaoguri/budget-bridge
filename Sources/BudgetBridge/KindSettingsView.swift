@@ -198,5 +198,5 @@ private struct KindSample: View {
 }
 
 extension KindEdit.Loss {
-    var message: String { "「\(kind)」の付いた案件 \(count) 件は、種別なしになります。案件の名前は変わりません" }
+    var message: String { "「\(kind)」の付いた取引 \(count) 件は、種別なしになります。取引の名前は変わりません" }
 }

@@ -1,4 +1,4 @@
-/// 案件のフォルダを、別の段階のフォルダへ移すこと。
+/// 取引のフォルダを、別の段階のフォルダへ移すこと。
 public struct Move: Hashable, Sendable {
     public let item: FolderPath
     /// 移動先の段階のフォルダ
@@ -19,12 +19,12 @@ public enum MoveProblem: Error, Hashable, Sendable {
     case noStage(budget: String, stage: String)
     /// 当てはまる段階が 2 つ以上あり、どちらか決められない
     case ambiguousStage(budget: String, stage: String)
-    /// 読み直している間に、案件か予算が無くなった
+    /// 読み直している間に、取引か予算が無くなった
     case notFound
 }
 
 extension Ledger {
-    /// 案件を、ある予算の、ある列の段階へ移すときの行き先を決める。
+    /// 取引を、ある予算の、ある列の段階へ移すときの行き先を決める。
     ///
     /// 同じ流れの段階だけを見る。流れの分け方は予算ごとに違うことがあるので、
     /// 別の予算へ移すときに限り、流れが違っても段階が 1 つに決まればそこへ移す。

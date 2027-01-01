@@ -17,7 +17,7 @@ import Testing
         try #require(ledger.cards.first { $0.folderName == name })
     }
 
-    @Test("まとめる先には、自分を除いて、同じ予算の案件を先に、新しい順に出す")
+    @Test("まとめる先には、自分を除いて、同じ予算の取引を先に、新しい順に出す")
     func candidates() throws {
         let ledger = ledger(
             ["領収書", "2026-04-01_電球", "2026-05-01_机"], other: ["2026-06-01_電球"])
@@ -42,7 +42,7 @@ import Testing
         #expect(try merge.destination().folderName == "電球")
     }
 
-    @Test("選んでいる間に案件が無くなれば、まとめられない")
+    @Test("選んでいる間に取引が無くなれば、まとめられない")
     func follow() throws {
         let before = ledger(["領収書", "電球"])
         var merge = CaseMerge(try card("領収書", in: before), in: before)

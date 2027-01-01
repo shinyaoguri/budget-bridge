@@ -52,7 +52,7 @@ public struct DocumentFacts: Hashable, Sendable {
     public let amounts: [Int]
     public let foreignAmounts: [ForeignAmount]
     public let datedLabels: [DatedLabel]
-    /// 案件の日付とみてよい、ただ 1 つの日付。決めきれなければ `nil`
+    /// 取引の日付とみてよい、ただ 1 つの日付。決めきれなければ `nil`
     public let decisiveDate: CalendarDate?
     public let kind: DocumentKind?
     /// 請求書や領収書らしいか。種類の言葉があるか、合計と日付の両方があるもの
@@ -146,7 +146,7 @@ public struct DocumentFacts: Hashable, Sendable {
     }
 
     private static let unlabeled = 20
-    /// 「日付」や「請求日」のような、案件の日付とみてよい言葉の確からしさ
+    /// 「日付」や「請求日」のような、取引の日付とみてよい言葉の確からしさ
     private static let meaningful = 60
     /// 「合計」のような、書類の全体の額を表す言葉の確からしさ
     private static let total = 60
@@ -270,7 +270,7 @@ public struct DocumentFacts: Hashable, Sendable {
         return names.firstIndex { name.lowercased().hasPrefix($0) }.map { $0 + 1 }
     }
 
-    /// 案件の日付は決済日。請求書払いでは請求書の日付を使う (docs/folder-format.md)
+    /// 取引の日付は決済日。請求書払いでは請求書の日付を使う (docs/folder-format.md)
     private static func dateScore(_ label: String) -> Int? {
         if contains(
             label,

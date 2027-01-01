@@ -1,16 +1,16 @@
 import Foundation
 
-/// 残額から引いている額を、案件のラベルごとに足したもの
+/// 残額から引いている額を、取引のラベルごとに足したもの
 public struct LabelSpending: Hashable, Sendable {
     public struct Row: Hashable, Sendable {
-        /// ラベルの無い案件をまとめた行なら `nil`
+        /// ラベルの無い取引をまとめた行なら `nil`
         public let label: String?
         public let yen: Int
     }
 
-    /// 額の大きい順。ラベルの無い案件の行は最後。ラベルの付いた案件が 1 件も無ければ空
+    /// 額の大きい順。ラベルの無い取引の行は最後。ラベルの付いた取引が 1 件も無ければ空
     public let rows: [Row]
-    /// ラベルが 2 つ以上の案件を、それぞれの行に足している。行の和は、引いた額より大きくなる
+    /// ラベルが 2 つ以上の取引を、それぞれの行に足している。行の和は、引いた額より大きくなる
     public let hasOverlap: Bool
 
     init(of deductions: [Budget.Deduction]) {

@@ -4,7 +4,7 @@ import CoreTransferable
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// ドラッグで運ぶ、案件の位置
+/// ドラッグで運ぶ、取引の位置
 struct CaseReference: Codable, Transferable {
     let items: [[String]]
 
@@ -24,7 +24,7 @@ extension UTType {
 
 /// 列や予算に落としたもの
 ///
-/// 案件用と書類用に落とす先を 2 つ重ねると、片方しか効かないことがあるので、1 か所で両方を受ける。
+/// 取引用と書類用に落とす先を 2 つ重ねると、片方しか効かないことがあるので、1 か所で両方を受ける。
 enum DroppedItem: Equatable {
     case cases([FolderPath])
     case document(URL)
@@ -88,7 +88,7 @@ enum ReceivedFiles {
         return copy
     }
 
-    /// 書類を読む。ここに写しておいたものは元の場所が無いので、案件に入れても片付けない
+    /// 書類を読む。ここに写しておいたものは元の場所が無いので、取引に入れても片付けない
     ///
     /// - Parameter keepsOriginal: ほかの書類も、元を残す
     static func read(
@@ -103,13 +103,13 @@ enum ReceivedFiles {
 }
 
 extension View {
-    /// 案件と書類を落とせる場所にする。落とせるときは縁を出す
+    /// 取引と書類を落とせる場所にする。落とせるときは縁を出す
     ///
     /// 列の中のカードのように重ねるときは、内側も両方を受ける。片方だけを受けると、もう片方が効かないことがある。
     ///
     /// - Parameters:
-    ///   - isInside: 案件は外側の場所に落としたことになる。案件を重ねたときの縁も、外側に出す
-    ///   - move: 案件を受けないなら `nil`
+    ///   - isInside: 取引は外側の場所に落としたことになる。取引を重ねたときの縁も、外側に出す
+    ///   - move: 取引を受けないなら `nil`
     func dropTarget(
         cornerRadius: CGFloat = Look.panelRadius, isInside: Bool = false, move: (([FolderPath]) -> Void)?,
         importDocuments: @escaping ([URL]) -> Void
@@ -120,7 +120,7 @@ extension View {
     }
 }
 
-/// 案件を、中の場所の上に重ねているか
+/// 取引を、中の場所の上に重ねているか
 private struct CasesOverInside: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }

@@ -5,7 +5,7 @@ import Testing
 
 @testable import BudgetBridge
 
-/// アプリの外で `mv` して、一覧と残額から消えた案件に気付けるか。本物のフォルダで試す
+/// アプリの外で `mv` して、一覧と残額から消えた取引に気付けるか。本物のフォルダで試す
 @MainActor @Suite final class MovedOutsideTests {
     private let root: URL
     private let store: LedgerStore
@@ -36,7 +36,7 @@ import Testing
         Notices(ledger: try #require(store.ledger), scope: FolderPath()).reviews
     }
 
-    @Test("空の案件を無い段階へ移すと、元の名前と一緒に知らせ、元に戻すと消える")
+    @Test("空の取引を無い段階へ移すと、元の名前と一緒に知らせ、元に戻すと消える")
     func caseReadAsStage() async throws {
         try mv("20_発注済/電球_500円", "25_受取済")
         await store.refresh()
@@ -52,7 +52,7 @@ import Testing
         #expect(!(try rows().contains { $0.path == row.path }))
     }
 
-    @Test("同じ名前の案件の中に入った案件を知らせ、対象外にすると消える")
+    @Test("同じ名前の取引の中に入った取引を知らせ、対象外にすると消える")
     func caseInsideCase() async throws {
         try mv("20_発注済/電球_500円", "80_完了/電球_500円")
         await store.refresh()

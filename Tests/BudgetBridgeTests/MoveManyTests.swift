@@ -137,7 +137,7 @@ import Testing
             store.problem?.contains(MoveProblem.noStage(budget: "共同研究B", stage: "発注済").message) == true)
     }
 
-    @Test("取り消して別の予算へ戻った案件は、選択から外す")
+    @Test("取り消して別の予算へ戻った取引は、選択から外す")
     func undoToOtherBudget() async throws {
         let store = try await store()
         await store.move([path("電球_500円"), path("工具_800円")], to: nil, inBudget: Self.budgetB)
@@ -151,7 +151,7 @@ import Testing
         #expect(store.selection.isEmpty)
     }
 
-    @Test("移せなかった案件でも、カンバンに出ていない予算のものは選ばない")
+    @Test("移せなかった取引でも、カンバンに出ていない予算のものは選ばない")
     func failureInOtherBudget() async throws {
         let store = try await store()
         store.budgetSelection = .budget(Self.budgetB)

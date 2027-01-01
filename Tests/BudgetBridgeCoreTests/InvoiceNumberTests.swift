@@ -63,9 +63,9 @@ import Testing
         #expect(two.invoiceNumbers == ["0001", "0002"])
     }
 
-    // MARK: 新しい案件
+    // MARK: 新しい取引
 
-    @Test("新しい案件では、触るまでは読めた番号に合わせ、触った後は変えない")
+    @Test("新しい取引では、触るまでは読めた番号に合わせ、触った後は変えない")
     func newCase() {
         var new = NewCase(in: Ledger())
         new.fill(with: proposal("請求書番号 0001"))
@@ -78,7 +78,7 @@ import Testing
         #expect(new.following().invoiceNumber.isEmpty)
     }
 
-    // MARK: すでにある案件
+    // MARK: すでにある取引
 
     private func edit(memo: String?) throws -> CaseEdit {
         var edit = try unread()

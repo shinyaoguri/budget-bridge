@@ -5,7 +5,7 @@ import BudgetBridgeFiles
 import Observation
 import PDFKit
 
-/// 新しい案件に入れようとしている書類。閉じるまで、フォルダにも元の書類にも触れない
+/// 新しい取引に入れようとしている書類。閉じるまで、フォルダにも元の書類にも触れない
 @MainActor @Observable
 final class DocumentImport {
     typealias Read = @Sendable (URL) throws -> (document: SourceDocument, data: Data)
@@ -49,7 +49,7 @@ final class DocumentImport {
             return DocumentProposal.Source(kind: kind, facts: facts, title: title)
         }
 
-        /// 案件の中で付ける、ディスク上の名前。重なったときの番号はまだ付いていない
+        /// 取引の中で付ける、ディスク上の名前。重なったときの番号はまだ付いていない
         fileprivate var copyDiskName: String { DocumentName.adding(kind, to: diskName) }
         var copyName: String { copyDiskName.replacingOccurrences(of: ":", with: "/") }
     }
@@ -72,14 +72,14 @@ final class DocumentImport {
         case none
     }
 
-    /// 書類が 2 つ以上あるときの、案件への分け方
+    /// 書類が 2 つ以上あるときの、取引への分け方
     enum Grouping {
         case together, separate
     }
 
     private(set) var entries: [Entry]
     private(set) var grouping = Grouping.together
-    /// 1 枚ずつ別の案件にするとき、今が何枚目か。0 から数える
+    /// 1 枚ずつ別の取引にするとき、今が何枚目か。0 から数える
     private var index = 0
     /// 中身を見せている書類
     var shown: Entry.ID?
@@ -101,18 +101,18 @@ final class DocumentImport {
         shown = entries.first?.id
     }
 
-    /// 今作ろうとしている案件に入れる書類
+    /// 今作ろうとしている取引に入れる書類
     var included: [Entry] { grouping == .together ? entries : [entries[index]] }
 
     /// 分け方を選べるか。1 枚ずつ進め始めたら、もう変えられない
     var canRegroup: Bool { entries.count > 1 && index == 0 }
 
-    /// 1 枚ずつ別の案件にするときの、今の枚数と全体。まとめるときは `nil`
+    /// 1 枚ずつ別の取引にするときの、今の枚数と全体。まとめるときは `nil`
     var position: (number: Int, total: Int)? {
         grouping == .separate ? (index + 1, entries.count) : nil
     }
 
-    /// この後に、別の案件にする書類が残っているか
+    /// この後に、別の取引にする書類が残っているか
     var hasNext: Bool { grouping == .separate && index + 1 < entries.count }
 
     func group(_ grouping: Grouping) {
@@ -136,7 +136,7 @@ final class DocumentImport {
         Task { await suggestTitle() }
     }
 
-    /// 案件に入れられる書類。まだ読んでいるか、読めないものがあれば `nil`
+    /// 取引に入れられる書類。まだ読んでいるか、読めないものがあれば `nil`
     var documents: [SourceDocument]? {
         var found: [SourceDocument] = []
         for entry in included {
@@ -210,7 +210,7 @@ final class DocumentImport {
         if grouping == .separate { await suggestTitle() }
     }
 
-    /// 今作ろうとしている案件の分だけを頼む。1 枚ずつのときに、先の書類の案は作らない
+    /// 今作ろうとしている取引の分だけを頼む。1 枚ずつのときに、先の書類の案は作らない
     private func suggestTitle() async {
         await values.suggestTitles {
             DocumentProposal.nextToTitle(included, source: \.source)?.id
@@ -222,7 +222,7 @@ final class DocumentImport {
         }
     }
 
-    /// この書類は案件に入れない
+    /// この書類は取引に入れない
     func remove(_ id: Entry.ID) {
         guard grouping == .together, entries.count > 1,
             let index = entries.firstIndex(where: { $0.id == id })
@@ -237,7 +237,7 @@ final class DocumentImport {
     }
 }
 
-/// 作ろうとしている案件と、入れる書類
+/// 作ろうとしている取引と、入れる書類
 struct CaseEntry: Identifiable {
     var new: NewCase
     /// 手で作るときは `nil`

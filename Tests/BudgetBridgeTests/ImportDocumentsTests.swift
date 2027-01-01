@@ -6,7 +6,7 @@ import Testing
 
 @testable import BudgetBridge
 
-/// 一時的に作った本物のフォルダで、書類を入れた案件の作成を試す
+/// 一時的に作った本物のフォルダで、書類を入れた取引の作成を試す
 @MainActor @Suite final class ImportDocumentsTests {
     private let base: URL
     private let root: URL
@@ -126,7 +126,7 @@ import Testing
 
     // MARK: 作る
 
-    @Test("書類を移した案件ができて、詳細が開く。⌘Z で書類が元の場所へ戻り、やり直すとまたできる")
+    @Test("書類を移した取引ができて、詳細が開く。⌘Z で書類が元の場所へ戻り、やり直すとまたできる")
     func createAndUndo() async throws {
         let store = try await store()
         let source = try file("請求書.pdf")
@@ -136,7 +136,7 @@ import Testing
         try await wait { store.selectedCase == Self.desk }
         #expect(try names("科研費A_10万円/10_検討中/机_700円") == ["請求書.pdf"])
         #expect(!FileManager.default.fileExists(atPath: source.path))
-        #expect(undoManager.undoActionName == "案件の作成")
+        #expect(undoManager.undoActionName == "取引の作成")
 
         undoManager.undo()
         try await wait { store.ledger?.cards.isEmpty == true }
@@ -150,14 +150,14 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: source.path))
     }
 
-    @Test("元の場所から片付けられなくても案件はできて、両方に残っていることを知らせる")
+    @Test("元の場所から片付けられなくても取引はできて、両方に残っていることを知らせる")
     func leftBehind() async throws {
         let store = try await store(stuck: "a.pdf")
         let source = try file("a.pdf")
         let documents = DocumentImport([source])
         await documents.load()
         let notices = try await store.create(newCase(store), documents: #require(documents.documents))
-        #expect(notices == ["「a.pdf」は案件に入れましたが、元の場所から片付けられず、両方に残っています"])
+        #expect(notices == ["「a.pdf」は取引に入れましたが、元の場所から片付けられず、両方に残っています"])
         #expect(FileManager.default.fileExists(atPath: source.path))
     }
 
@@ -165,11 +165,11 @@ import Testing
     func importNote() throws {
         let moving = try SourceDocument.read(try file("a.pdf")).document
         let kept = try SourceDocument.read(try file("b.pdf"), keepsOriginal: true).document
-        #expect(SourceDocument.importNote(for: [moving]) == "書類 1 件を案件へ移します。元の場所からは無くなります")
+        #expect(SourceDocument.importNote(for: [moving]) == "書類 1 件を取引へ移します。元の場所からは無くなります")
         #expect(SourceDocument.importNote(for: [kept]) == "書類 1 件の写しを入れます。元の書類は変わりません")
         #expect(
             SourceDocument.importNote(for: [moving, kept])
-                == "書類 1 件を案件へ移し、1 件は写しを入れます。元の書類は変わりません")
+                == "書類 1 件を取引へ移し、1 件は写しを入れます。元の書類は変わりません")
     }
 
     @Test("作った後に書類が加わっていれば、取り消さずに残して知らせる")
@@ -187,7 +187,7 @@ import Testing
         #expect(try names("科研費A_10万円/10_検討中/机_700円") == ["請求書.pdf", "領収書.pdf"])
     }
 
-    @Test("1 枚ずつ作ると、案件ごとに確定する。取り消しも 1 件ずつ")
+    @Test("1 枚ずつ作ると、取引ごとに確定する。取り消しも 1 件ずつ")
     func createSeparately() async throws {
         let store = try await store()
         let documents = DocumentImport([
@@ -291,7 +291,7 @@ import Testing
         #expect(try Data(contentsOf: url) == text)
         #expect(url.pathExtension == "pdf")
 
-        // 元の場所が無いので、案件に入れても片付けず、残っているとも知らせない。やり直しで使う
+        // 元の場所が無いので、取引に入れても片付けず、残っているとも知らせない。やり直しで使う
         let store = try await store()
         let documents = DocumentImport([url])
         await documents.load()
@@ -307,7 +307,7 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 
-    @Test("案件は、今までどおり案件として受け取る")
+    @Test("取引は、今までどおり取引として受け取る")
     func dropCase() async throws {
         let provider = NSItemProvider()
         let reference = CaseReference([Self.desk])

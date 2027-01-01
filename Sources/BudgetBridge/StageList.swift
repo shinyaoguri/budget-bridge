@@ -7,7 +7,7 @@ struct StageList: View {
     let candidates: StageCandidates
     /// フォーム全体を送る
     let scroller: ScrollViewProxy
-    /// 中に案件などがあって、消せない段階か
+    /// 中に取引などがあって、消せない段階か
     var isFilled: (NewStage) -> Bool = { _ in false }
     /// 足したばかりで、すぐに名前を打てるようにする行
     @State private var added: NewStage.ID?
@@ -116,10 +116,10 @@ struct StageList: View {
                 // 色を決めると、押せないときの薄い表示が無くなる
                 .foregroundStyle(isFilled ? .quaternary : .secondary)
                 .disabled(isFilled)
-                .help(isFilled ? "案件などが入っているので消せません" : "この段階を消す")
-                .accessibilityHint(isFilled ? "案件などが入っているので消せません" : "")
+                .help(isFilled ? "取引などが入っているので消せません" : "この段階を消す")
+                .accessibilityHint(isFilled ? "取引などが入っているので消せません" : "")
             Toggle("\(name)を残額から引く", isOn: stage.deducts).labelsHidden().toggleStyle(.checkbox)
-                .help("この段階の案件を、残額から引く")
+                .help("この段階の取引を、残額から引く")
         }
         .listRowBackground(rowBackground(stage.wrappedValue))
         .contextMenu {
@@ -246,7 +246,7 @@ private struct BranchMenu: View {
     var body: some View {
         Menu {
             Picker("枝", selection: $branch) {
-                Text("― (どの案件も通る)").tag(Character?.none)
+                Text("― (どの取引も通る)").tag(Character?.none)
                 ForEach(used.union("abcd").sorted(), id: \.self) { letter in
                     Label(BranchMark.name(of: letter), systemImage: BranchMark.symbol(of: letter))
                         .tag(Optional(letter))
@@ -261,7 +261,7 @@ private struct BranchMenu: View {
         .frame(width: 24)
         .help("手続きが分かれるときに、どの枝の段階かを選ぶ")
         .accessibilityLabel("\(name)の枝")
-        .accessibilityValue(branch.map(BranchMark.name) ?? "どの案件も通る")
+        .accessibilityValue(branch.map(BranchMark.name) ?? "どの取引も通る")
     }
 }
 

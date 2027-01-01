@@ -1,11 +1,11 @@
 import Foundation
 
-/// 案件の `メモ.txt` の内容。最初の空行までが「項目: 値」、その後が自由な文章。
+/// 取引の `メモ.txt` の内容。最初の空行までが「項目: 値」、その後が自由な文章。
 ///
 /// 書かれた文字のまま持ち、直したところだけを変える。知らない行・空白・改行の種類は、そのまま書き戻す。
 public struct Memo: Hashable, Sendable {
     public static let fileName = "メモ.txt"
-    /// ルートに置くと、新しい案件のメモになる
+    /// ルートに置くと、新しい取引のメモになる
     public static let templateFileName = "メモのひな形.txt"
     /// 書類から読めた番号を入れる項目
     public static let invoiceNumberName = "請求書番号"
@@ -205,7 +205,7 @@ extension Memo.Line {
 }
 
 extension Memo {
-    /// ほかの案件のメモを足したもの。書いてあった行は変えず、どちらの内容も残す (docs/decisions/0151)
+    /// ほかの取引のメモを足したもの。書いてあった行は変えず、どちらの内容も残す (docs/decisions/0151)
     ///
     /// 名前も値も同じ項目は 1 つにする。名前だけが同じなら、空いていればそこへ入れ、値があれば別の行に足す。
     /// 請求書番号だけは、最初の 1 行しか読まれないので、同じ行に並べる。

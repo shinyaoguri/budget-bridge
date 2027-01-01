@@ -73,7 +73,7 @@ import Testing
         #expect(exists(Self.catalogs))
     }
 
-    @Test("書類も対象外にでき、開いている案件は印が付いても入力を失わない")
+    @Test("書類も対象外にでき、開いている取引は印が付いても入力を失わない")
     func documentAndOpenCase() async throws {
         let pdf = FolderPath(["科研費A_10万円", "20_発注済", "_控え.pdf"])
         try Data("x".utf8).write(to: root.appending(path: "科研費A_10万円/20_発注済/_控え.pdf"))
@@ -149,11 +149,11 @@ import Testing
         let actions = Dictionary(
             uniqueKeysWithValues: notices.reviews.map { ($0.path.name ?? "", $0.action) })
         #expect(actions["工具_800"] == .exclude)
-        // 段階を対象外にすると、中の案件まで残額から外れる
+        // 段階を対象外にすると、中の取引まで残額から外れる
         #expect(actions["30_(受取済"] == .some(nil))
     }
 
-    @Test("残額に数えていない案件も対象外にできる。まだ読めていない段階はできない")
+    @Test("残額に数えていない取引も対象外にできる。まだ読めていない段階はできない")
     func uncountedActions() {
         let ledger = Ledger.read(
             root: .folder("科研費A_10万円", [.folder("20_発注済", [.folder("見本")]), .unreadFolder("80_完了")]))

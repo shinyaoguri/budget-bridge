@@ -19,7 +19,7 @@ public struct Ledger: Hashable, Sendable {
     /// 何も見つかっていない状態
     public init() {}
 
-    /// このフォルダの中にある案件の数。中に別の予算があれば、その案件も数える
+    /// このフォルダの中にある取引の数。中に別の予算があれば、その取引も数える
     public func caseCount(in folder: FolderPath) -> Int {
         budgets.flatMap(\.cases).count { $0.path.isInside(folder) }
     }
@@ -30,20 +30,20 @@ public struct Budget: Hashable, Sendable {
     public let name: String
     /// 無ければ残額を計算しない
     public let amount: Amount?
-    /// 見つけた段階。案件の無いものと、流れごとの同じ段階も含む
+    /// 見つけた段階。取引の無いものと、流れごとの同じ段階も含む
     public var stages: [StageFolder] = []
     public var cases: [Case] = []
 
     /// 予算を置いているまとまり。省略されていれば `nil`
     public var period: String? { path.parent.name }
 
-    /// 同じになれば、名前の重なる案件とみなすもの。段階や予算が違っても、まとまりが同じなら重なる
+    /// 同じになれば、名前の重なる取引とみなすもの。段階や予算が違っても、まとまりが同じなら重なる
     struct CaseKey: Hashable {
         fileprivate let period: FolderPath
         fileprivate let name: [String]
     }
 
-    /// - Parameter name: 案件のフォルダ名
+    /// - Parameter name: 取引のフォルダ名
     func caseKey(named name: String) -> CaseKey {
         CaseKey(period: path.parent, name: FolderPath([name]).key)
     }
@@ -74,24 +74,24 @@ public struct Case: Hashable, Sendable {
 /// 「確認が必要」の 1 件。
 public struct Review: Hashable, Sendable {
     public enum Reason: Hashable, Sendable {
-        /// 案件名が決めきれない
+        /// 取引名が決めきれない
         case name(NameIssue)
-        /// 同じまとまりに同じ名前の案件がある
+        /// 同じまとまりに同じ名前の取引がある
         case duplicateName
-        /// 案件らしいが、段階のフォルダに入っていない
+        /// 取引らしいが、段階のフォルダに入っていない
         case caseOutsideStage
         /// 段階らしいが、2 桁の番号で始まっていない
         case stageWithoutNumber
         /// 段階が 1 つしか無く、段階の並びなのか決められない
         case singleStage
-        /// 段階の直下に、書類などのファイルがそのまま置かれている。案件のフォルダが段階として読まれているときも、こうなる
+        /// 段階の直下に、書類などのファイルがそのまま置かれている。取引のフォルダが段階として読まれているときも、こうなる
         case looseDocument
         /// 残額に入れない印のかっこの、片方が欠けた段階
         case unclosedStageMark
-        /// 案件の中に、別の案件らしいフォルダがある。同じ名前の案件がある所へ移すと、こうなる
+        /// 取引の中に、別の取引らしいフォルダがある。同じ名前の取引がある所へ移すと、こうなる
         case caseInsideCase
-        /// 案件だったフォルダが、段階として読まれている。無い段階へ移すと、こうなる
-        /// - Parameter name: 案件だったときのフォルダ名
+        /// 取引だったフォルダが、段階として読まれている。無い段階へ移すと、こうなる
+        /// - Parameter name: 取引だったときのフォルダ名
         case caseReadAsStage(name: String)
         /// 隣の段階と、送り仮名などのほかは同じ名前の段階
         /// - Parameter name: 似ている段階の名前

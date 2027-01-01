@@ -16,7 +16,7 @@ public struct NewBudget: Identifiable, Sendable {
     /// 基本の段階。人が変えていなければ、新しい予算はここから始まる (`StartingStages`)。
     /// ほかの段階は、使ったことのあるものを `StageCandidates` から選んで足す。
     ///
-    /// 先頭の「未整理」は、何でもとりあえず入れておく場所。段階を決めない案件と、Gmail の添付が入る
+    /// 先頭の「未整理」は、何でもとりあえず入れておく場所。段階を決めない取引と、Gmail の添付が入る
     public static let standardStages: [(name: String, deducts: Bool)] = [
         ("未整理", false), ("検討中", false), ("発注済", true), ("完了", true),
     ]
@@ -190,7 +190,7 @@ public enum BudgetProblem: Error, Hashable, Sendable {
     case misread
     case missingStageName
     case missingPeriodName
-    /// 消そうとした段階の中に、案件などがある
+    /// 消そうとした段階の中に、取引などがある
     case stageNotEmpty(String)
     /// 編集を始めた後に、ほかで変わった
     case changedElsewhere

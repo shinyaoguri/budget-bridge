@@ -6,11 +6,11 @@ import Foundation
 /// 手続きが分かれるときは、`30a_発注済` のように番号の後ろの英字で枝を表す (`StageOrder`)。
 public struct Stage: Hashable, Sendable {
     public let number: Int
-    /// どの枝の段階か。`a`〜`z`。どの案件も通る共通の段階なら `nil`
+    /// どの枝の段階か。`a`〜`z`。どの取引も通る共通の段階なら `nil`
     public let branch: Character?
     /// 枝の英字と、残額に入れない印のかっこを含まない名前
     public let name: String
-    /// 中の案件を残額から引くか
+    /// 中の取引を残額から引くか
     public let deducts: Bool
 
     /// 段階のフォルダ名として読めなければ `nil`。

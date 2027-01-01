@@ -24,7 +24,7 @@ import Testing
         #expect(reading.issues.isEmpty)
     }
 
-    @Test("件名だけでも案件になる")
+    @Test("件名だけでも取引になる")
     func titleOnly() {
         let reading = CaseName.read(Self.title)
         #expect(reading.name == CaseName(title: Self.title))

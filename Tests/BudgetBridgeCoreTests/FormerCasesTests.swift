@@ -2,7 +2,7 @@ import Testing
 
 @testable import BudgetBridgeCore
 
-/// 案件だったフォルダが、段階として読まれたことに気付くか
+/// 取引だったフォルダが、段階として読まれたことに気付くか
 @Suite struct FormerCasesTests {
     private static let bulb = "電球_500円"
     private var former = FormerCases()
@@ -24,7 +24,7 @@ import Testing
         return ledger.reviews
     }
 
-    @Test("無い段階へ移されて段階になった、空の案件を、直すまで知らせ続ける")
+    @Test("無い段階へ移されて段階になった、空の取引を、直すまで知らせ続ける")
     mutating func caseReadAsStage() {
         let before = [("20_発注済", UInt64(1), [(Self.bulb, UInt64(9))]), ("80_完了", 2, [])]
         let after = [("20_発注済", UInt64(1), [(String, UInt64)]()), ("25_受取済", 9, []), ("80_完了", 2, [])]
@@ -36,7 +36,7 @@ import Testing
         #expect(reviews(before).isEmpty)
     }
 
-    @Test("段階を足しても、案件の名前を変えても、段階の名前を変えても、知らせない")
+    @Test("段階を足しても、取引の名前を変えても、段階の名前を変えても、知らせない")
     mutating func otherChanges() {
         #expect(reviews([("20_発注済", 1, [(Self.bulb, 9)]), ("80_完了", 2, [])]).isEmpty)
         #expect(

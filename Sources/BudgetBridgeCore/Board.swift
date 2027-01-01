@@ -1,4 +1,4 @@
-/// 1 つの予算の案件を、段階ごとの列に並べたもの。流れをまたいで、同じ名前の段階を 1 列に合わせる。
+/// 1 つの予算の取引を、段階ごとの列に並べたもの。流れをまたいで、同じ名前の段階を 1 列に合わせる。
 public struct Board: Hashable, Sendable {
     public struct Column: Hashable, Sendable, Identifiable {
         /// 番号が違っても、名前が同じなら同じ列にする
@@ -13,7 +13,7 @@ public struct Board: Hashable, Sendable {
 
     public let columns: [Column]
 
-    /// - Parameter filter: 出す案件の条件。合う案件が無い段階も、列は残す
+    /// - Parameter filter: 出す取引の条件。合う取引が無い段階も、列は残す
     public init(budget: Budget, filter: LabelFilter = LabelFilter()) {
         let stages = Dictionary(grouping: budget.stages.map(\.stage), by: StageName.init)
         let cards = Dictionary(

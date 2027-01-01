@@ -1,7 +1,7 @@
 import BudgetBridgeCore
 import SwiftUI
 
-/// 手続きの途中の案件。長くかかっているものから並べ、押すとその案件を開く
+/// 手続きの途中の取引。長くかかっているものから並べ、押すとその取引を開く
 struct UnderwayCasesView: View {
     @Environment(\.amounts) private var amounts
     let cases: [UnderwayCase]
@@ -18,7 +18,7 @@ struct UnderwayCasesView: View {
             detail: cases.isEmpty ? nil : "日付からの日数"
         ) {
             if cases.isEmpty {
-                Text("手続きの途中の案件はありません").foregroundStyle(.secondary)
+                Text("手続きの途中の取引はありません").foregroundStyle(.secondary)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text("\(cases.count)").font(.system(.largeTitle, design: .rounded).weight(.semibold))
@@ -37,7 +37,7 @@ struct UnderwayCasesView: View {
                             UnderwayRow(item: item, today: today)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityHint("この案件を開く")
+                        .accessibilityHint("この取引を開く")
                     }
                 }
                 if cases.count > Self.shortCount {

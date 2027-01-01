@@ -8,7 +8,7 @@ import Testing
 
 /// 一時的に作った本物のフォルダで操作を失敗させ、報告に何が残るかを見る
 @MainActor @Suite final class ProblemReportStoreTests {
-    /// 報告に出てはいけない文字。予算・案件・書類・メモ・場所のすべての名前に入れる
+    /// 報告に出てはいけない文字。予算・取引・書類・メモ・場所のすべての名前に入れる
     private static let secret = "ひみつ"
     private static let stage = FolderPath(["ひみつ予算_987654円", "10_検討中"])
     private static let item = FolderPath(["ひみつ予算_987654円", "10_検討中", "ひみつ電球_4321円"])
@@ -62,7 +62,7 @@ import Testing
             ])
     }
 
-    @Test("案件の移動の失敗を、種類と番号だけで残す。件数は出し、名前は出さない")
+    @Test("取引の移動の失敗を、種類と番号だけで残す。件数は出し、名前は出さない")
     func move() async throws {
         let store = try await store(moveFolder: { source, _ in throw Self.fault(source.path) })
         await store.move(Self.item, to: StageName(name: "発注済"))
@@ -70,9 +70,9 @@ import Testing
         #expect(store.problem?.contains(Self.secret) == true)
         #expect(
             store.recentFailures.map(\.text) == [
-                "案件の移動: その他 (NSCocoaErrorDomain 512 ← NSPOSIXErrorDomain 28)"
+                "取引の移動: その他 (NSCocoaErrorDomain 512 ← NSPOSIXErrorDomain 28)"
             ])
-        #expect(store.problemReport().text.contains("予算 1 / 案件 1 / "))
+        #expect(store.problemReport().text.contains("予算 1 / 取引 1 / "))
         try expectNoSecrets(store)
     }
 
@@ -125,7 +125,7 @@ import Testing
     @Test("変更を始める前に断ったものは、不具合として残さない")
     func refusal() async throws {
         let store = try await store()
-        await store.move(FolderPath(["ひみつ予算_987654円", "10_検討中", "無い案件"]), to: StageName(name: "発注済"))
+        await store.move(FolderPath(["ひみつ予算_987654円", "10_検討中", "無い取引"]), to: StageName(name: "発注済"))
         #expect(store.recentFailures.isEmpty)
     }
 }

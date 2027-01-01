@@ -66,7 +66,7 @@ import Testing
         }
     }
 
-    @Test("案件や書類ごとゴミ箱へ移し、ほかの予算に触れない。選んでいたら「すべての予算」に戻る")
+    @Test("取引や書類ごとゴミ箱へ移し、ほかの予算に触れない。選んでいたら「すべての予算」に戻る")
     func delete() async throws {
         let store = try await store()
         store.budgetSelection = .budget(Self.a)
@@ -178,7 +178,7 @@ import Testing
         #expect(moves == [[.moveDown], [.moveUp, .moveDown], [.moveUp]])
     }
 
-    @Test("警告に、中の別の予算も含めた案件の数を出す。似た名前の予算は数えない")
+    @Test("警告に、中の別の予算も含めた取引の数を出す。似た名前の予算は数えない")
     func warning() throws {
         let ledger = Ledger.read(
             root: .folder(
@@ -190,12 +190,12 @@ import Testing
         let target = try #require(ledger.budgets.first { $0.path == FolderPath(["科研費A_10万円"]) })
         let warning = BudgetDeletionWarning(target, in: ledger)
         #expect(warning.title == "「科研費A」をゴミ箱に入れますか？")
-        #expect(warning.message.contains("案件 4 件"))
+        #expect(warning.message.contains("取引 4 件"))
         #expect(warning.message.contains("⌘Z では戻せません"))
         #expect(!warning.message.contains("まだ読めていない"))
     }
 
-    @Test("案件が無ければ件数を出さず、読めていないフォルダがあれば、そう伝える")
+    @Test("取引が無ければ件数を出さず、読めていないフォルダがあれば、そう伝える")
     func warningWithoutCases() throws {
         let ledger = Ledger.read(
             root: .folder(

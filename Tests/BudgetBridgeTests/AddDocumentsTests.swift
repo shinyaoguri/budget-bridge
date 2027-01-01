@@ -6,7 +6,7 @@ import Testing
 
 @testable import BudgetBridge
 
-/// 一時的に作った本物のフォルダで、すでにある案件に書類を足す。書類は架空のもので、内蔵モデルは使わない
+/// 一時的に作った本物のフォルダで、すでにある取引に書類を足す。書類は架空のもので、内蔵モデルは使わない
 @MainActor @Suite final class AddDocumentsTests {
     private let base: URL
     private let root: URL
@@ -172,7 +172,7 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: source.path))
     }
 
-    @Test("新しい案件に入れるときも、写しを入れる設定に従う", arguments: [true, false])
+    @Test("新しい取引に入れるときも、写しを入れる設定に従う", arguments: [true, false])
     func newCaseFollowsSetting(keepsOriginals: Bool) async throws {
         let store = try await store(keepsOriginals: keepsOriginals)
         let sheets = SheetPresenter { store }
@@ -243,7 +243,7 @@ import Testing
         #expect(try received() == ["a.pdf"])
         let lines = try #require(store.problem).split(separator: "\n")
         #expect(lines.first == "3 件のうち 1 件は、足しませんでした")
-        #expect(lines.last == "「a.pdf」は案件に入れましたが、元の場所から片付けられず、両方に残っています")
+        #expect(lines.last == "「a.pdf」は取引に入れましたが、元の場所から片付けられず、両方に残っています")
     }
 
     @Test("番号を付けて足したときも、取り消すのは足した書類だけ")
@@ -298,7 +298,7 @@ import Testing
         #expect(store.edit?.readings.isStarted == false)
     }
 
-    @Test("ほかの案件に入力の途中なら、その入力を残し、足したことを言葉で知らせる")
+    @Test("ほかの取引に入力の途中なら、その入力を残し、足したことを言葉で知らせる")
     func otherEditIsDirty() async throws {
         let store = try await store()
         store.selectedCase = Self.desk
@@ -315,7 +315,7 @@ import Testing
         #expect(store.notice == nil)
     }
 
-    @Test("同じ案件に入力の途中なら、打った内容を残して空の欄にだけ入れる")
+    @Test("同じ取引に入力の途中なら、打った内容を残して空の欄にだけ入れる")
     func sameEditIsDirty() async throws {
         let store = try await store()
         store.selectedCase = Self.desk
@@ -324,7 +324,7 @@ import Testing
         #expect(store.edit?.nameToSave == "2026-12-22_机_700円")
     }
 
-    @Test("読んでいる間に詳細を閉じても、ほかの案件の欄には入れない")
+    @Test("読んでいる間に詳細を閉じても、ほかの取引の欄には入れない")
     func closedWhileReading() async throws {
         let gate = AsyncStream<Void>.makeStream()
         let store = try await store(gates: ["領収書": gate.stream])
@@ -382,7 +382,7 @@ import Testing
         #expect(try names(Self.desk) == ["IMG_0001.HEIC"])
     }
 
-    @Test("件名が無い案件だけ、件名の案を頼む")
+    @Test("件名が無い取引だけ、件名の案を頼む")
     func suggestsOnlyMissingTitle() async throws {
         try FileManager.default.createDirectory(
             at: root.appending(path: "科研費A_10万円/10_検討中/900円"), withIntermediateDirectories: false)
@@ -400,7 +400,7 @@ import Testing
         #expect(await asked.count == 1)
     }
 
-    /// 件名の無い案件を作る
+    /// 件名の無い取引を作る
     private func untitled() throws -> FolderPath {
         let path = FolderPath(Self.desk.parent.components + ["900円"])
         try FileManager.default.createDirectory(
@@ -514,7 +514,7 @@ import Testing
         #expect(try names(Self.desk).count == 8)
     }
 
-    @Test("案件が見つからなければ、足さずに知らせる")
+    @Test("取引が見つからなければ、足さずに知らせる")
     func missingCase() async throws {
         let store = try await store()
         try FileManager.default.removeItem(at: root.appending(path: "科研費A_10万円/10_検討中/電球_500円"))

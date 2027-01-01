@@ -17,7 +17,7 @@ public struct KindEdit: Hashable, SettingsEdit {
         }
     }
 
-    /// 一覧から消したために、種別なしになる案件
+    /// 一覧から消したために、種別なしになる取引
     public struct Loss: Hashable, Sendable {
         public let kind: String
         public let count: Int
@@ -28,7 +28,7 @@ public struct KindEdit: Hashable, SettingsEdit {
         let kinds: ExpenseKinds
         let hasOwnKinds: Bool
         let isEdited: Bool
-        /// 案件ごとのラベル
+        /// 取引ごとのラベル
         let labels: [[String]]
     }
 
@@ -134,7 +134,7 @@ public struct KindEdit: Hashable, SettingsEdit {
 
     public var canRemove: Bool { isEditable && kinds.count > 1 }
 
-    /// 一覧から消す。案件の名前と、選んだ色は残す
+    /// 一覧から消す。取引の名前と、選んだ色は残す
     public mutating func remove(_ kind: String) {
         guard canRemove, let index = kinds.firstIndex(of: kind) else { return }
         kinds.remove(at: index)
@@ -154,7 +154,7 @@ public struct KindEdit: Hashable, SettingsEdit {
         do { return try input(of: kind).color() } catch { return originalColors[kind] }
     }
 
-    /// 種別の一覧を変えると、種別なしになる案件。元の一覧の順
+    /// 種別の一覧を変えると、種別なしになる取引。元の一覧の順
     public var losses: [Loss] {
         let new = ExpenseKinds(names: kinds)
         var order: [String] = []

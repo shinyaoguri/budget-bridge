@@ -2,7 +2,7 @@ import BudgetBridgeCore
 import CryptoKit
 import Foundation
 
-/// すでにある案件に、書類を足す・取り消す
+/// すでにある取引に、書類を足す・取り消す
 extension FolderWriter {
     /// 書類を 1 つ足し、元の書類を片付ける。名前が重なれば番号を付け、すでにあるものには触れない
     ///
@@ -53,9 +53,9 @@ extension FolderWriter {
         }
     }
 
-    /// 案件に入れ終えた書類の、元を片付ける
+    /// 取引に入れ終えた書類の、元を片付ける
     ///
-    /// 書類は案件に入っているので、片付けられなくても失敗にはしない。確かめた後に変わっていれば残す。
+    /// 書類は取引に入っているので、片付けられなくても失敗にはしない。確かめた後に変わっていれば残す。
     static func clearingOriginal(
         of document: SourceDocument, trash: (URL) throws -> Void
     ) -> SourceDocument {
@@ -65,11 +65,11 @@ extension FolderWriter {
         return document
     }
 
-    /// 片付けた書類を元の場所へ戻してから、案件の側を取り除く。どちらかができなければ、戻した分を片付ける
+    /// 片付けた書類を元の場所へ戻してから、取引の側を取り除く。どちらかができなければ、戻した分を片付ける
     ///
     /// ゴミ箱の中のものは使わない。空にした後でも戻せるようにする。
     ///
-    /// - Parameter remove: 案件の側を取り除く
+    /// - Parameter remove: 取引の側を取り除く
     static func putBack(
         _ documents: [SourceDocument], from folder: URL, trash: (URL) throws -> Void,
         thenRemove remove: () throws(FolderWriteError) -> Void

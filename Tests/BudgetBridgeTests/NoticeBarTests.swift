@@ -49,7 +49,7 @@ import Testing
         #expect(try !isNeeded(await store(Self.tree(ordered: [.folder("電球_300円")]))))
     }
 
-    @Test("数えていない案件があれば、その予算を見ているときも出す")
+    @Test("数えていない取引があれば、その予算を見ているときも出す")
     func shownForUncounted() async throws {
         let store = try await store(Self.tree(ordered: [.folder("見本")]))
         #expect(try isNeeded(store))

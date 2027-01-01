@@ -7,7 +7,7 @@ import Testing
 @testable import BudgetBridge
 @testable import BudgetBridgeFiles
 
-/// 案件の中の PDF をまとめて印刷する。テストでは印刷画面を出さない
+/// 取引の中の PDF をまとめて印刷する。テストでは印刷画面を出さない
 @MainActor @Suite final class PrintCaseTests {
     private let root: URL
     private static let bulb = FolderPath(["科研費A_10万円", "10_検討中", "電球_500円"])
@@ -121,7 +121,7 @@ import Testing
         #expect(shown.widths == [[101]])
     }
 
-    @Test("PDF が無い、どれも開けない、案件が見つからないときは、画面を出さずに理由を出す")
+    @Test("PDF が無い、どれも開けない、取引が見つからないときは、画面を出さずに理由を出す")
     func nothingToPrint() async throws {
         let store = await store()
         let none = await print(in: store)
@@ -133,9 +133,9 @@ import Testing
         #expect(locked.omitted.isEmpty && locked.widths.isEmpty)
         #expect(store.problem?.contains("印刷できる PDF がありません\n「1.pdf」には、パスワード") == true)
 
-        let missing = await print(FolderPath(["科研費A_10万円", "10_検討中", "無い案件"]), in: store)
+        let missing = await print(FolderPath(["科研費A_10万円", "10_検討中", "無い取引"]), in: store)
         #expect(missing.widths.isEmpty)
-        #expect(store.problem?.contains("「無い案件」が見つからない") == true)
+        #expect(store.problem?.contains("「無い取引」が見つからない") == true)
     }
 
     @Test("印刷画面を開けなければ、理由を出す")

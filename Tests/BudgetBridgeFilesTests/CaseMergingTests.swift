@@ -4,7 +4,7 @@ import Testing
 
 @testable import BudgetBridgeFiles
 
-/// 本物のフォルダを一時的に作り、案件をまとめることと、その取り消しを試す
+/// 本物のフォルダを一時的に作り、取引をまとめることと、その取り消しを試す
 @Suite final class CaseMergingTests {
     private let base: URL
     private let source: URL
@@ -62,7 +62,7 @@ import Testing
         try FolderWriter.separate(merged, from: target, trash: trash)
     }
 
-    /// 重なる名前、重なる中身、2 つのメモ、フォルダのすべてが入った 2 つの案件
+    /// 重なる名前、重なる中身、2 つのメモ、フォルダのすべてが入った 2 つの取引
     private func fill() throws {
         try put("見積書.pdf", "見積", in: target)
         try put("a.pdf", "一", in: target)
@@ -90,7 +90,7 @@ import Testing
         #expect(merged.separateMemo == nil)
     }
 
-    @Test("取り消すと、ゴミ箱を空にした後でも、2 つの案件が元のとおりに戻る。もう一度まとめることもできる")
+    @Test("取り消すと、ゴミ箱を空にした後でも、2 つの取引が元のとおりに戻る。もう一度まとめることもできる")
     func separates() throws {
         try fill()
         let before = try snapshot()
@@ -105,14 +105,14 @@ import Testing
         #expect(try snapshot() == after)
     }
 
-    @Test("書類の無い空の案件も、まとめて元に戻せる")
+    @Test("書類の無い空の取引も、まとめて元に戻せる")
     func empty() throws {
         let before = try snapshot()
         try separate(try merge())
         #expect(try snapshot() == before)
     }
 
-    @Test("まとめる案件の中にある同じ中身の書類も 1 つにし、取り消すと 2 つに戻る")
+    @Test("まとめる取引の中にある同じ中身の書類も 1 つにし、取り消すと 2 つに戻る")
     func twinsInSource() throws {
         try put("a.pdf", "同じ", in: source)
         try put("b.pdf", "同じ", in: source)
@@ -134,13 +134,13 @@ import Testing
         #expect(try snapshot() == before)
     }
 
-    @Test("リンクとその先の案件は、どちらからまとめようとしても、何も変えずに断る")
+    @Test("リンクとその先の取引は、どちらからまとめようとしても、何も変えずに断る")
     func linked() throws {
         try put("請求書.pdf", "請求", in: source)
         let link = base.appending(path: "20_発注済/リンク")
         try manager.createSymbolicLink(at: link, withDestinationURL: source)
         for (from, to) in [(source, link), (link, source)] {
-            #expect(throws: FolderWriteError.other("同じ案件です")) {
+            #expect(throws: FolderWriteError.other("同じ取引です")) {
                 try FolderWriter.merge(from, into: to, trash: trash)
             }
         }
@@ -191,7 +191,7 @@ import Testing
         #expect(try snapshot() == before)
     }
 
-    @Test("元の案件をゴミ箱へ移せなければ、移した書類とメモも戻す")
+    @Test("元の取引をゴミ箱へ移せなければ、移した書類とメモも戻す")
     func rollbackTrash() throws {
         try fill()
         let before = try snapshot()
@@ -202,7 +202,7 @@ import Testing
         #expect(try snapshot() == before)
     }
 
-    @Test("途中で元の案件に何かが入れられたら、ゴミ箱へ移さず、始める前の状態に戻す")
+    @Test("途中で元の取引に何かが入れられたら、ゴミ箱へ移さず、始める前の状態に戻す")
     func addedMeanwhile() throws {
         try fill()
         #expect(throws: FolderWriteError.notEmpty) {
@@ -258,14 +258,14 @@ import Testing
         #expect(try contents(of: source) == ["a.pdf": "一"])
     }
 
-    @Test("案件が見つからないか、自分自身にまとめようとしたら、何も変えない")
+    @Test("取引が見つからないか、自分自身にまとめようとしたら、何も変えない")
     func refused() throws {
         try fill()
         let before = try snapshot()
         #expect(throws: FolderWriteError.self) {
             try FolderWriter.merge(target, into: target, trash: trash)
         }
-        let missing = base.appending(path: "20_発注済/無い案件")
+        let missing = base.appending(path: "20_発注済/無い取引")
         #expect(throws: FolderWriteError.sourceMissing) {
             try FolderWriter.merge(source, into: missing, trash: trash)
         }

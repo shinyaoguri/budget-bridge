@@ -1,6 +1,6 @@
 import Foundation
 
-/// すでにある案件の書類から読んだ値。書類は、案件の中での名前で見分ける
+/// すでにある取引の書類から読んだ値。書類は、取引の中での名前で見分ける
 public struct DocumentReadings: Sendable {
     private var waiting: Set<String> = []
     private var sources: [String: DocumentProposal.Source] = [:]

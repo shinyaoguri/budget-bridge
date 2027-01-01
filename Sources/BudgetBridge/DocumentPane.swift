@@ -2,7 +2,7 @@ import BudgetBridgeCore
 import PDFKit
 import SwiftUI
 
-/// 案件に入れる書類の一覧と、中身
+/// 取引に入れる書類の一覧と、中身
 struct DocumentPane: View {
     @Environment(\.amounts) private var amounts
     @Bindable var documents: DocumentImport
@@ -14,7 +14,7 @@ struct DocumentPane: View {
                     HStack {
                         icon(for: entry)
                         Text(amounts.hiding(in: entry.copyName)).lineLimit(1).truncationMode(.middle)
-                            .help("案件に入れるときの名前")
+                            .help("取引に入れるときの名前")
                         Spacer()
                         if case .ready = entry.state, !entry.isKindInName { kindPicker(for: entry) }
                         if documents.included.count > 1 {
@@ -23,7 +23,7 @@ struct DocumentPane: View {
                                 documents.remove(entry.id)
                             }
                             .labelStyle(.iconOnly).buttonStyle(.borderless)
-                            .help("この書類は案件に入れない")
+                            .help("この書類は取引に入れない")
                         }
                     }
                 }
@@ -43,7 +43,7 @@ struct DocumentPane: View {
             ForEach(DocumentKind.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
         }
         .labelsHidden().controlSize(.small).fixedSize()
-        .help("書類の種類。案件に入れるときの名前の始めに付く")
+        .help("書類の種類。取引に入れるときの名前の始めに付く")
     }
 
     @ViewBuilder private func icon(for entry: DocumentImport.Entry) -> some View {
@@ -68,7 +68,7 @@ struct DocumentPane: View {
         case .ready(_, .image(let image)): Image(nsImage: image).resizable().scaledToFit().padding(8)
         case .ready(_, .none):
             ContentUnavailableView(
-                "ここでは中身を表示できません", systemImage: "doc", description: Text("書類は、そのまま案件に入ります"))
+                "ここでは中身を表示できません", systemImage: "doc", description: Text("書類は、そのまま取引に入ります"))
         }
     }
 }

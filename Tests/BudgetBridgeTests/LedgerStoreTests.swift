@@ -175,7 +175,7 @@ private final class FakeFolder: Sendable {
         #expect(reasons["80_完了"] == "まだ中を読めていません (未取得)")
     }
 
-    @Test("小計はカンマと約を付け、足していない案件があれば断る")
+    @Test("小計はカンマと約を付け、足していない取引があれば断る")
     func subtotalDisplay() {
         let ledger = Ledger.read(
             root: .folder(

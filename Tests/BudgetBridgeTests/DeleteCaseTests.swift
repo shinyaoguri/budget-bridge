@@ -5,7 +5,7 @@ import Testing
 
 @testable import BudgetBridge
 
-/// 一時的に作った本物のフォルダで、案件の削除を試す
+/// 一時的に作った本物のフォルダで、取引の削除を試す
 @MainActor @Suite final class DeleteCaseTests {
     private let base: URL
     private let root: URL
@@ -62,7 +62,7 @@ import Testing
         }
     }
 
-    @Test("書類やメモごとゴミ箱へ移し、ほかの案件に触れない。残額に戻り、確認が必要なものは出ない")
+    @Test("書類やメモごとゴミ箱へ移し、ほかの取引に触れない。残額に戻り、確認が必要なものは出ない")
     func delete() async throws {
         let store = try await store()
         store.selection.add([Self.bulb])
@@ -82,7 +82,7 @@ import Testing
             ])
     }
 
-    @Test("開いている案件を削除したら、保存していない入力があっても詳細を閉じる")
+    @Test("開いている取引を削除したら、保存していない入力があっても詳細を閉じる")
     func closesDetail() async throws {
         let store = try await store()
         store.selectedCase = Self.bulb
@@ -94,7 +94,7 @@ import Testing
         #expect(store.heldSelection == nil)
     }
 
-    @Test("ほかの案件に入力の途中なら、その詳細と入力を残す")
+    @Test("ほかの取引に入力の途中なら、その詳細と入力を残す")
     func keepsOtherInput() async throws {
         let store = try await store()
         store.selectedCase = Self.desk
@@ -124,7 +124,7 @@ import Testing
         store.updateEdit(try #require(store.edit).id) { $0.draft.title = "蛍光灯" }
         let before = try contents(of: root)
         #expect(await store.delete(try card(Self.bulb, in: store)) == false)
-        #expect(store.problem == "案件を削除しませんでした: ゴミ箱がありません")
+        #expect(store.problem == "取引を削除しませんでした: ゴミ箱がありません")
         #expect(try contents(of: root) == before)
         #expect(store.edit?.draft.title == "蛍光灯")
         #expect(undoManager.canUndo)
@@ -138,7 +138,7 @@ import Testing
         try FileManager.default.moveItem(
             at: root.appending(path: "科研費A_10万円/10_検討中/電球_500円"), to: moved)
         #expect(await store.delete(target) == false)
-        #expect(store.problem?.hasPrefix("案件のフォルダが見つからないので、案件を削除しませんでした") == true)
+        #expect(store.problem?.hasPrefix("取引のフォルダが見つからないので、取引を削除しませんでした") == true)
         #expect(FileManager.default.fileExists(atPath: moved.path))
     }
 
@@ -153,7 +153,7 @@ import Testing
     }
 }
 
-/// 案件を削除する前の警告
+/// 取引を削除する前の警告
 @Suite struct CaseDeletionWarningTests {
     private func warning(
         _ stage: String, _ name: String, budget: String = "科研費A_10万円", hasUnsavedInput: Bool = false,
@@ -168,13 +168,13 @@ import Testing
         return CaseDeletionWarning(card, in: ledger, hasUnsavedInput: hasUnsavedInput, amounts)
     }
 
-    @Test("どの案件か、書類も一緒なこと、残額の変わり方、戻し方を出す")
+    @Test("どの取引か、書類も一緒なこと、残額の変わり方、戻し方を出す")
     func deducted() throws {
         let warning = try warning("20_発注済", "電球_500円")
         #expect(warning.title == "「電球_500円」をゴミ箱に入れますか？")
         #expect(
             warning.message == """
-                2026年度・科研費Aの「発注済」にある案件のフォルダを、中の書類やメモなどすべてと一緒に、ゴミ箱へ移します。
+                2026年度・科研費Aの「発注済」にある取引のフォルダを、中の書類やメモなどすべてと一緒に、ゴミ箱へ移します。
                 残額から引いている 500円が戻り、残りは 99,200円になります。
                 ⌘Z では戻せません。戻すときは、Finder でゴミ箱から戻します。
                 """)

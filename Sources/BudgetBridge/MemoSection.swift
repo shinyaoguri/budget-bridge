@@ -1,7 +1,7 @@
 import BudgetBridgeCore
 import SwiftUI
 
-/// 案件の `メモ.txt` を読み書きする欄
+/// 取引の `メモ.txt` を読み書きする欄
 struct MemoSection: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.amounts) private var amounts

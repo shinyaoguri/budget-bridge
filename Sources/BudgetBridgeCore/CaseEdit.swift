@@ -1,17 +1,17 @@
 import Foundation
 
-/// 開いている案件と、その編集の途中。
+/// 開いている取引と、その編集の途中。
 ///
 /// フォルダは別の Mac からも変わるので、読み直すたびに `follow` で合わせる。保存していない入力は消さない。
 public struct CaseEdit: Identifiable, Sendable {
-    /// 開いた 1 回ごとに変わる。前に開いていた案件への入力が、遅れて届いても混ざらないようにする
+    /// 開いた 1 回ごとに変わる。前に開いていた取引への入力が、遅れて届いても混ざらないようにする
     public let id = UUID()
     /// 読めた中で最も新しい内容
     public private(set) var card: LocatedCase
     /// ディスク上でのフォルダの番号。名前が変わっても同じ
     public private(set) var folderID: UInt64?
     public var draft: CaseDraft { didSet { filler.notice(draft) } }
-    /// 案件の中の `メモ.txt`。一覧や残額とは別に、開いた後で読む
+    /// 取引の中の `メモ.txt`。一覧や残額とは別に、開いた後で読む
     public var memo = MemoState.loading {
         didSet {
             // 読み込みや保存を待っていた番号も、ここで入る
@@ -67,7 +67,7 @@ public struct CaseEdit: Identifiable, Sendable {
 
     /// 読み直した結果に合わせる
     ///
-    /// - Parameter found: 同じ案件の今の内容。見つからなければ `nil`
+    /// - Parameter found: 同じ取引の今の内容。見つからなければ `nil`
     public mutating func follow(_ found: LocatedCase?, folderID: UInt64? = nil) {
         isSaving = false
         // 保存や行き違いの間に読めた値は、新しい内容に合わせてから入れる

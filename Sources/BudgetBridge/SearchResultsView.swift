@@ -1,7 +1,7 @@
 import BudgetBridgeCore
 import SwiftUI
 
-/// すべての予算から見つけた案件。選ぶと、一覧を残したまま詳細を開く
+/// すべての予算から見つけた取引。選ぶと、一覧を残したまま詳細を開く
 struct SearchResultsView: View {
     @Environment(LedgerStore.self) private var store
     let results: [FoundCase]
@@ -17,9 +17,9 @@ struct SearchResultsView: View {
                 list
             } else if store.search.hasReadMemos {
                 ContentUnavailableView {
-                    Label("案件が見つかりません", systemImage: "magnifyingglass")
+                    Label("取引が見つかりません", systemImage: "magnifyingglass")
                 } description: {
-                    Text("件名・ラベル・段階・予算・金額・日付と、メモから探します。空白で区切ると、すべてを含む案件だけになります")
+                    Text("件名・ラベル・段階・予算・金額・日付と、メモから探します。空白で区切ると、すべてを含む取引だけになります")
                 }
                 .frame(maxHeight: .infinity)
             } else {
@@ -115,7 +115,7 @@ private struct FoundCaseRow: View {
                 .frame(width: 100, alignment: .trailing)
             Button("カンバンで表示", systemImage: "arrow.right.circle", action: showOnBoard)
                 .labelStyle(.iconOnly).buttonStyle(.borderless)
-                .help("この案件のある予算のカンバンへ移る")
+                .help("この取引のある予算のカンバンへ移る")
         }
         .padding(.vertical, 5)
     }

@@ -4,7 +4,7 @@ extension Ledger {
     /// まとまり・予算・流れの 3 階層より深くは、段階を探さない
     public static let maxDepth = 3
 
-    /// フォルダの木から、予算と案件を見つける。
+    /// フォルダの木から、予算と取引を見つける。
     ///
     /// 名前の意味は見ない。2 桁の番号で始まる段階が並ぶ場所を手がかりに、
     /// その上を流れ・予算・まとまりとみなす。合わないものは推測で処理せず `reviews` か `others` に残す。
@@ -139,13 +139,13 @@ private struct LedgerReader {
         BudgetName(folderName: path.name ?? rootName)
     }
 
-    /// 段階と並んで置かれ、中に案件らしいものがある。番号を付け忘れた段階かもしれない
+    /// 段階と並んで置かれ、中に取引らしいものがある。番号を付け忘れた段階かもしれない
     private static func looksLikeStage(_ folder: FolderNode) -> Bool {
         !folder.folders.contains { Stage(folderName: $0.name) != nil }
             && folder.folders.contains(where: looksLikeCase)
     }
 
-    /// 読める深さに流れがあり、その段階に、名前から案件と分かるものがある。
+    /// 読める深さに流れがあり、その段階に、名前から取引と分かるものがある。
     /// 番号を付け忘れた段階とみなして読み飛ばすと、その金額が残額から落ちる
     private static func holdsFlow(_ folder: FolderNode, at path: FolderPath) -> Bool {
         guard path.components.count < Ledger.maxDepth else { return false }
@@ -171,7 +171,7 @@ private struct LedgerReader {
         return name.date != nil || name.amount != nil || name.foreignAmount != nil
     }
 
-    /// 間違えて中に入った、別の案件らしいフォルダを知らせる。対象外にしたものは、戻せるように残す
+    /// 間違えて中に入った、別の取引らしいフォルダを知らせる。対象外にしたものは、戻せるように残す
     private mutating func readInside(_ item: FolderNode, at path: FolderPath) {
         for folder in item.folders {
             let isExcluded = ExclusionMark.isMarked(folder.name)
@@ -185,7 +185,7 @@ private struct LedgerReader {
         }
     }
 
-    /// 案件の中は自由に使えるので、日付だけのフォルダ (`2026-12-22 納品`) は、別の案件とはみなさない
+    /// 取引の中は自由に使えるので、日付だけのフォルダ (`2026-12-22 納品`) は、別の取引とはみなさない
     private static func isCase(_ name: String, insideCase parent: String) -> Bool {
         if FolderPath([name]).key == FolderPath([parent]).key { return true }
         let reading = CaseName.read(name)

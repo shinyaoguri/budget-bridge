@@ -138,7 +138,7 @@ import Testing
         #expect(store.edit?.nameToSave == "電球_600円")
     }
 
-    @Test("種別を選んですぐに別の案件を開いても、確かめずに開き、種別は保存される")
+    @Test("種別を選んですぐに別の取引を開いても、確かめずに開き、種別は保存される")
     func choosesKindAndLeaves() async throws {
         let store = try await store()
         let saving = store.chooseKind("旅費", in: .standard, for: try #require(store.edit).id)
@@ -165,7 +165,7 @@ import Testing
         #expect(try names() == ["A4:B5 電球_15000円+500円", "工具 800円"])
         #expect(
             try Data(contentsOf: folder("10_検討中/A4:B5 電球_15000円+500円/請求書.txt")) == Data("書類".utf8))
-        #expect(undoManager.undoActionName == "案件の名前の変更")
+        #expect(undoManager.undoActionName == "取引の名前の変更")
 
         undoManager.undo()
         try await wait { store.edit?.card.folderName == "電球_500円" }
@@ -241,7 +241,7 @@ import Testing
         #expect(try names() == ["電球 白_500円", "工具 800円"])
     }
 
-    @Test("編集中に案件が無くなっても、同じ名前の別のフォルダが無ければ入力を残す")
+    @Test("編集中に取引が無くなっても、同じ名前の別のフォルダが無ければ入力を残す")
     func removedElsewhere() async throws {
         let store = try await store()
         try edit(store) { $0.amount = "600円" }
@@ -275,7 +275,7 @@ import Testing
         #expect(store.edit?.tidiedName == nil)
     }
 
-    @Test("保存していない入力があれば、確かめるまで別の案件を開かない")
+    @Test("保存していない入力があれば、確かめるまで別の取引を開かない")
     func holdsSelection() async throws {
         let store = try await store()
         let tool = FolderPath(["科研費A_10万円", "10_検討中", "工具 800円"])
@@ -292,7 +292,7 @@ import Testing
         #expect(store.heldSelection == nil)
     }
 
-    @Test("前に開いていた案件への入力が遅れて届いても、今の案件に混ぜない")
+    @Test("前に開いていた取引への入力が遅れて届いても、今の取引に混ぜない")
     func ignoresLateInput() async throws {
         let store = try await store()
         let old = try #require(store.edit).id

@@ -1,6 +1,6 @@
 import Foundation
 
-/// 案件と、それがある予算。カンバン・検索・詳細など、案件を予算の外で扱うところで使う
+/// 取引と、それがある予算。カンバン・検索・詳細など、取引を予算の外で扱うところで使う
 public struct LocatedCase: Hashable, Sendable, Identifiable {
     public let item: Case
     public let budgetPath: FolderPath
@@ -33,27 +33,27 @@ public struct LocatedCase: Hashable, Sendable, Identifiable {
 }
 
 extension Budget {
-    /// 予算のすべての案件
+    /// 予算のすべての取引
     var cards: [LocatedCase] { cases.map { LocatedCase($0, in: self) } }
 }
 
 extension Ledger {
-    /// すべての予算の案件
+    /// すべての予算の取引
     public var cards: [LocatedCase] { budgets.flatMap(\.cards) }
 
-    /// 案件に付いているすべてのラベル
+    /// 取引に付いているすべてのラベル
     public var labels: [String] {
         Set(budgets.flatMap(\.cases).flatMap(\.name.labels))
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 }
 
-/// 案件の金額の合計。残額に入れない段階でも、同じように足す
+/// 取引の金額の合計。残額に入れない段階でも、同じように足す
 public struct CaseTotal: Hashable, Sendable {
     public let yen: Int
     /// 足した中に、まだ確定していない金額がある
     public let isApproximate: Bool
-    /// 金額が無いか決めきれず、足していない案件の数
+    /// 金額が無いか決めきれず、足していない取引の数
     public let uncounted: Int
 
     public init(of cases: [Case]) {

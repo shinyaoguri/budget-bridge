@@ -53,7 +53,7 @@ import Testing
             ])
     }
 
-    @Test("案件の次の段階は、同じ流れの中から選ぶ")
+    @Test("取引の次の段階は、同じ流れの中から選ぶ")
     func budget() throws {
         let ledger = Ledger.read(
             root: .folder(

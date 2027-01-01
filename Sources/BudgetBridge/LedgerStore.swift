@@ -32,9 +32,9 @@ final class LedgerStore {
     var notice: String?
     /// 不具合の報告に添える、最近の失敗。新しい順。ファイルには残さない
     private(set) var recentFailures: [ProblemReport.Failure] = []
-    /// 新しい案件に入れるメモ
+    /// 新しい取引に入れるメモ
     private(set) var template = MemoTemplate.loading
-    /// 詳細を開いている案件と、保存していない入力。移動や改名をしても追い続ける
+    /// 詳細を開いている取引と、保存していない入力。移動や改名をしても追い続ける
     private(set) var edit: CaseEdit? {
         didSet {
             let new = edit.map(OpenedCase.init)
@@ -46,9 +46,9 @@ final class LedgerStore {
     private(set) var openedCase: OpenedCase?
     /// 保存していない入力があるので、まだ応じていない選択
     private(set) var heldSelection: HeldSelection?
-    /// まとめて動かすために選んだ案件
+    /// まとめて動かすために選んだ取引
     var selection = CaseSelection()
-    /// カンバンに出す案件の条件。隠れた案件に気付かないまま使い始めないよう、次に開くときまでは残さない
+    /// カンバンに出す取引の条件。隠れた取引に気付かないまま使い始めないよう、次に開くときまでは残さない
     var labelFilter = LabelFilter() {
         // 見えなくなるものを、選んだままにしない
         didSet { selection.follow([], in: visibleCards(in: ledger)) }
@@ -57,7 +57,7 @@ final class LedgerStore {
     var settings = SettingsState()
     /// 検索欄の文字と、探すために集めたもの。変えるのは `LedgerStore+Search.swift` から
     var search = CaseSearch()
-    /// 印刷する PDF を集めている途中なら、その案件。変えるのは `CasePrinting.swift` から
+    /// 印刷する PDF を集めている途中なら、その取引。変えるのは `CasePrinting.swift` から
     var gathering: PDFGathering?
     /// 左で選んだ範囲。改名をしても追い続ける
     private var shownBudget: BudgetSelection? = .all
@@ -81,13 +81,13 @@ final class LedgerStore {
     @ObservationIgnored private let undoHistory = UndoHistory()
     /// 変更した後、まだ画面に出していないもの
     @ObservationIgnored private var unshownChanges: [FolderChange] = []
-    /// 作ったばかりで、読み直したら詳細を開く案件
+    /// 作ったばかりで、読み直したら詳細を開く取引
     @ObservationIgnored private var createdCase: FolderPath?
-    /// メモを読んでいる途中の案件。取得を待っている間に、同じものを重ねて読まない
+    /// メモを読んでいる途中の取引。取得を待っている間に、同じものを重ねて読まない
     @ObservationIgnored private var memoReads: Set<URL> = []
-    /// 開いている案件の中の書類。別の案件のものを出さないよう、どの編集で読んだかと一緒に持つ
+    /// 開いている取引の中の書類。別の取引のものを出さないよう、どの編集で読んだかと一緒に持つ
     private var listedFiles: ListedFiles?
-    /// 書類の一覧を読んでいる途中の案件と、その間にもう一度頼まれたか
+    /// 書類の一覧を読んでいる途中の取引と、その間にもう一度頼まれたか
     @ObservationIgnored private var fileReads: [URL: Bool] = [:]
     /// メモの保存を始めたか終えた回数。保存より前に始めた読み取りの結果を捨てるために使う
     @ObservationIgnored private var memoChanges = 0
@@ -100,7 +100,7 @@ final class LedgerStore {
     @ObservationIgnored private let trash: Trash
     @ObservationIgnored let extract: DocumentImport.Extract
     @ObservationIgnored let suggest: DocumentImport.Suggest
-    /// 開いている案件の書類から値を読むもの。使うのは `CaseDocuments.swift` だけ
+    /// 開いている取引の書類から値を読むもの。使うのは `CaseDocuments.swift` だけ
     @ObservationIgnored var valueReader: (edit: CaseEdit.ID, reader: DocumentValueReader<String>)?
     @ObservationIgnored private let watch: Watch
 
@@ -139,7 +139,7 @@ final class LedgerStore {
         undoHistory.manager = nil
     }
 
-    /// 案件に入れた書類の元を残すか。読み始めるときの設定に従い、途中では変えない
+    /// 取引に入れた書類の元を残すか。読み始めるときの設定に従い、途中では変えない
     var keepsOriginals: Bool { defaults.bool(forKey: AppSetting.keepsOriginals) }
 
     /// フォルダの変更が、まだ終わっていないか
@@ -199,7 +199,7 @@ final class LedgerStore {
         return ledger?.budgets.first { $0.path == path }
     }
 
-    /// 詳細に出す案件。カンバンに出ている予算のものだけにする。検索中は、どの予算のものでも出す。
+    /// 詳細に出す取引。カンバンに出ている予算のものだけにする。検索中は、どの予算のものでも出す。
     /// 保存していない入力があれば、ほかを見ていても、見つからなくなっても出し続ける
     var shownEdit: CaseEdit? { isShowingEdit ? edit : nil }
 
@@ -327,12 +327,12 @@ final class LedgerStore {
             settings.follow(ledger, renames: renames)
         }
         if urls != scan.urls { urls = scan.urls }
-        // 別の案件に入力の途中なら、そのまま続けてもらう
+        // 別の取引に入力の途中なら、そのまま続けてもらう
         if let createdCase, edit?.hasUnsavedInput != true { open(createdCase) }
         createdCase = nil
     }
 
-    /// カンバンに出ている案件。選んでおけるのはこれだけなので、選んだ案件は必ず 1 つの予算のものになる
+    /// カンバンに出ている取引。選んでおけるのはこれだけなので、選んだ取引は必ず 1 つの予算のものになる
     private func visibleCards(in ledger: Ledger?) -> [LocatedCase] {
         (ledger?.cards ?? []).filter {
             $0.budgetPath == shownBudget?.budget && labelFilter.matches($0.item.name)
@@ -365,13 +365,13 @@ func onOwnThread<Value: Sendable>(
     }
 }
 
-/// ある編集で読んだ、案件の中の書類
+/// ある編集で読んだ、取引の中の書類
 private struct ListedFiles {
     let edit: CaseEdit.ID
     let files: Result<[CaseFile], any Error>
 }
 
-/// 新しい案件に入れるメモの、読み取りの状態
+/// 新しい取引に入れるメモの、読み取りの状態
 enum MemoTemplate: Equatable {
     case loading
     /// 置いていない
@@ -382,15 +382,15 @@ enum MemoTemplate: Equatable {
 }
 
 extension LedgerStore {
-    /// 開いている案件の中の書類。まだ読めていなければ `nil`
+    /// 開いている取引の中の書類。まだ読めていなければ `nil`
     var files: Result<[CaseFile], any Error>? {
         guard let listedFiles, listedFiles.edit == edit?.id else { return nil }
         return listedFiles.files
     }
 
-    /// 開いている案件の中の書類を読む。
+    /// 開いている取引の中の書類を読む。
     ///
-    /// 取得を待って止まることがあるので、同じ案件を重ねて読まない。読んでいる間に頼まれたら、終わってからもう一度読む
+    /// 取得を待って止まることがあるので、同じ取引を重ねて読まない。読んでいる間に頼まれたら、終わってからもう一度読む
     func readFiles() async {
         guard let edit, let folder = urls[edit.card.id] else { return }
         guard fileReads[folder] == nil else {
@@ -401,13 +401,13 @@ extension LedgerStore {
         let list = listFiles
         let found = await onOwnThread { try list(folder) }
         let isStale = fileReads.removeValue(forKey: folder) == true
-        // 待っている間に、別の案件を開いたか、改名した
+        // 待っている間に、別の取引を開いたか、改名した
         guard let now = self.edit, urls[now.card.id] == folder else { return }
         listedFiles = ListedFiles(edit: now.id, files: found)
         if isStale { await readFiles() }
     }
 
-    /// 開いている案件のメモを読む。保存していない文は消さない
+    /// 開いている取引のメモを読む。保存していない文は消さない
     func readMemo() async {
         guard let edit, !edit.isMissing, edit.memo.edit?.isSaving != true, let folder = urls[edit.card.id],
             memoReads.insert(folder).inserted
@@ -418,7 +418,7 @@ extension LedgerStore {
         memoReads.remove(folder)
         // 読んでいる間に保存した。古い中身と比べると、ほかで書き換えられたように見える
         guard changesBefore == memoChanges else { return await readMemo() }
-        // 待っている間に、別の案件を開いたか、改名した
+        // 待っている間に、別の取引を開いたか、改名した
         guard let now = self.edit, urls[now.card.id] == folder else { return }
         if case .failure(let error) = result { recentFailures.remember(.init("メモの読み取り", error)) }
         updateEdit(now.id) {
@@ -471,7 +471,7 @@ extension LedgerStore {
         Task { await refresh() }
     }
 
-    /// 新しい案件に入れるひな形を読む
+    /// 新しい取引に入れるひな形を読む
     func readTemplate() async {
         guard let root else { return }
         template = .loading
@@ -485,7 +485,7 @@ extension LedgerStore {
     }
 }
 
-/// 詳細を開いている案件と、入力の状態。打っている内容は含まない
+/// 詳細を開いている取引と、入力の状態。打っている内容は含まない
 struct OpenedCase: Hashable {
     let card: LocatedCase
     let hasUnsavedInput: Bool
@@ -498,14 +498,14 @@ struct OpenedCase: Hashable {
     }
 }
 
-/// 保存していない入力を捨ててよいと決まったら、次に開く案件
+/// 保存していない入力を捨ててよいと決まったら、次に開く取引
 struct HeldSelection: Hashable {
     /// `nil` なら詳細を閉じる
     let item: FolderPath?
 }
 
 extension LedgerStore {
-    /// 詳細を開いている案件。保存していない入力があれば、変える前に確かめる
+    /// 詳細を開いている取引。保存していない入力があれば、変える前に確かめる
     var selectedCase: FolderPath? {
         get { openedCase?.card.id }
         set {
@@ -518,15 +518,15 @@ extension LedgerStore {
         }
     }
 
-    /// 詳細の欄が開け閉めされたことに応じる。閉じられたら案件を閉じるが、保存していない入力があれば先に確かめる。
-    /// - Returns: 欄を開いておくべきか。案件が無ければ、開こうとしても開かない
+    /// 詳細の欄が開け閉めされたことに応じる。閉じられたら取引を閉じるが、保存していない入力があれば先に確かめる。
+    /// - Returns: 欄を開いておくべきか。取引が無ければ、開こうとしても開かない
     func settleDetail(isOpen: Bool) -> Bool {
-        // ほかの予算を見ていて出していないだけの案件は、閉じない
+        // ほかの予算を見ていて出していないだけの取引は、閉じない
         if !isOpen, isShowingEdit { selectedCase = nil }
         return isShowingEdit
     }
 
-    /// 案件のある予算へ移り、詳細を開く
+    /// 取引のある予算へ移り、詳細を開く
     func show(_ card: LocatedCase) {
         budgetSelection = .budget(card.budgetPath)
         // 開いたのにカードが無いと、違うところへ来たように見える
@@ -547,7 +547,7 @@ extension LedgerStore {
 
     func keepEditing() { heldSelection = nil }
 
-    /// 開いている案件と設定の入力を失う操作の前に呼ぶ。保存していない入力があるときだけ `confirm` で確かめる
+    /// 開いている取引と設定の入力を失う操作の前に呼ぶ。保存していない入力があるときだけ `confirm` で確かめる
     func mayDiscardInput(_ confirm: (_ name: String) -> Bool) -> Bool {
         if let edit, edit.hasUnsavedInput, !confirm(edit.card.folderName) { return false }
         if let name = settings.unsavedName, !confirm(name) { return false }
@@ -559,13 +559,13 @@ extension LedgerStore {
         updateEdit(edit.id) { $0.discardAll() }
     }
 
-    /// - Parameter id: 入力を受けた画面が開いている編集。もう別の案件を開いていれば、何もしない
+    /// - Parameter id: 入力を受けた画面が開いている編集。もう別の取引を開いていれば、何もしない
     func updateEdit(_ id: CaseEdit.ID, _ change: (inout CaseEdit) -> Void) {
         guard edit?.id == id else { return }
         change(&edit!)
     }
 
-    /// 入力した内容で、案件のフォルダ名を変える
+    /// 入力した内容で、取引のフォルダ名を変える
     func save() async {
         guard let edit, let name = edit.nameToSave else { return }
         await rename(edit, to: name)
@@ -623,7 +623,7 @@ struct ChangeFailure: Error {
 }
 
 extension LedgerStore {
-    /// 案件のフォルダを作り、詳細を開く
+    /// 取引のフォルダを作り、詳細を開く
     ///
     /// - Parameter documents: 入れる書類
     /// - Returns: 作れても知らせること。元の場所に残った書類と、書けなかった請求書番号
@@ -648,7 +648,7 @@ extension LedgerStore {
         ].compactMap(\.self)
     }
 
-    /// 案件の中身をすべて別の案件へ移し、まとめた先の詳細を開く。元の案件はゴミ箱へ移す
+    /// 取引の中身をすべて別の取引へ移し、まとめた先の詳細を開く。元の取引はゴミ箱へ移す
     ///
     /// - Returns: できても知らせること
     func merge(_ source: FolderPath, into target: FolderPath) async throws(ChangeRefusal) -> [String] {
@@ -661,16 +661,16 @@ extension LedgerStore {
             throw refusal(.sourceMissing, .merge)
         }
         let done = try await runOrRefuse(.merge(.init(source: from, target: to)))
-        // ほかの案件に入力の途中なら、その詳細を開いたままにする
+        // ほかの取引に入力の途中なら、その詳細を開いたままにする
         if edit?.hasUnsavedInput != true { selectedCase = target }
         if shownEdit?.card.id != target { notice = "「\(target.name ?? "")」にまとめました" }
         guard case .merge(let union) = done, let memo = union.merged?.separateMemo else { return [] }
         return [
-            "「\(Memo.fileName)」が UTF-8 のテキストではないので、1 つにせず、まとめた案件のメモを「\(memo)」として入れました"
+            "「\(Memo.fileName)」が UTF-8 のテキストではないので、1 つにせず、まとめた取引のメモを「\(memo)」として入れました"
         ]
     }
 
-    /// 重ねて落とした案件をまとめる。シートが無いので、できなかった理由は帯に出す
+    /// 重ねて落とした取引をまとめる。シートが無いので、できなかった理由は帯に出す
     func merge(_ overlap: CaseOverlap) async {
         clearNotices()
         do { tell(try await merge(overlap.source.id, into: overlap.target.id)) } catch {
@@ -832,7 +832,7 @@ extension LedgerStore {
             .renamePeriod(.init(source: folder, destination: folder.renamed(to: rename.to.name ?? ""))))
     }
 
-    /// 予算のフォルダを、中の案件や書類ごとゴミ箱へ移す。取り消せないので、人に確かめてから呼ぶ
+    /// 予算のフォルダを、中の取引や書類ごとゴミ箱へ移す。取り消せないので、人に確かめてから呼ぶ
     ///
     /// - Returns: 移せたか。移せなければ `problem` に理由が残る
     @discardableResult
@@ -851,7 +851,7 @@ extension LedgerStore {
         return true
     }
 
-    /// 案件のフォルダを、中の書類やメモごとゴミ箱へ移す。取り消せないので、人に確かめてから呼ぶ
+    /// 取引のフォルダを、中の書類やメモごとゴミ箱へ移す。取り消せないので、人に確かめてから呼ぶ
     ///
     /// - Returns: 移せたか。移せなければ `problem` に理由が残る
     @discardableResult
@@ -865,7 +865,7 @@ extension LedgerStore {
         guard failures.isEmpty else { return false }
         // 予算の削除と同じ理由で、その前の変更も戻せなくする
         undoHistory.removeAll()
-        // 入力が残っていると、無くなった案件の詳細が開いたままになる
+        // 入力が残っていると、無くなった取引の詳細が開いたままになる
         if edit?.card.id == card.id { edit = nil }
         return true
     }
@@ -906,12 +906,12 @@ extension LedgerStore {
     /// 今あるフォルダの場所。見つからなければ `nil`
     func place(_ path: FolderPath) -> Place? { urls[path].map { Place(url: $0, path: path) } }
 
-    /// 案件を、ある予算の、ある列の段階へ移す
+    /// 取引を、ある予算の、ある列の段階へ移す
     func move(_ item: FolderPath, to column: StageName?, inBudget budget: FolderPath? = nil) async {
         await move([item], to: column, inBudget: budget)
     }
 
-    /// 案件をまとめて移す。移せないものがあっても、ほかは移す
+    /// 取引をまとめて移す。移せないものがあっても、ほかは移す
     ///
     /// - Parameters:
     ///   - column: `nil` なら、それぞれの今と同じ段階
@@ -1033,7 +1033,7 @@ extension LedgerStore {
             (["\(total) 件のうち \(failures.count) 件は、\(kept)"] + lines).joined(separator: "\n")
     }
 
-    /// 案件に入れても、元の場所に残った書類を知らせる。できなかった理由があれば、その後に続ける
+    /// 取引に入れても、元の場所に残った書類を知らせる。できなかった理由があれば、その後に続ける
     func reportLeftBehind(in changes: [FolderChange]) {
         tell([SourceDocument.leftBehindMessage(for: changes.flatMap(\.addedDocuments))].compactMap(\.self))
     }

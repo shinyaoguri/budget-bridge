@@ -18,7 +18,7 @@ public struct FolderScan: Sendable {
     }
 }
 
-/// 案件の中の 1 つ。
+/// 取引の中の 1 つ。
 public struct CaseFile: Hashable, Sendable, Identifiable {
     public let url: URL
     public let name: String
@@ -35,9 +35,9 @@ public struct CaseFile: Hashable, Sendable, Identifiable {
 
 /// フォルダを読むだけで、変更はしない。終わるまで戻らないので、画面のスレッドから呼ばない。
 public enum FolderScanner {
-    /// ルートから予算・段階・案件の名前までと、予算のフォルダとルートのメモを読む。
+    /// ルートから予算・段階・取引の名前までと、予算のフォルダとルートのメモを読む。
     ///
-    /// 案件の中は、手元にあるときだけ、すぐ下のフォルダの名前を読む。間違えて中に入った案件に気付くため。
+    /// 取引の中は、手元にあるときだけ、すぐ下のフォルダの名前を読む。間違えて中に入った取引に気付くため。
     /// 手元に無ければ、`fetching` に関わらず取得せず、読めなかったことも知らせない (docs/decisions/0209)。
     ///
     /// - Parameter fetching: `false` なら手元に無いフォルダを取得せず、`.unreadFolder` にしてすぐ戻る。
@@ -79,12 +79,12 @@ public enum FolderScanner {
         }
     }
 
-    /// 案件の中を 1 階層だけ読む
+    /// 取引の中を 1 階層だけ読む
     public static func files(in folder: URL) throws -> [CaseFile] {
         try entries(of: folder).map { CaseFile(url: $0.url, name: $0.name, isFolder: $0.kind != .file) }
     }
 
-    /// 案件の中の PDF をすべて、`files(in:)` と同じ順に返す。中のフォルダにあるものは、名前にフォルダ名を添える
+    /// 取引の中の PDF をすべて、`files(in:)` と同じ順に返す。中のフォルダにあるものは、名前にフォルダ名を添える
     ///
     /// リンクの先と、対象外の印が付いたフォルダは見ない
     public static func pdfs(in folder: URL) throws -> [CaseFile] {
@@ -104,7 +104,7 @@ public enum FolderScanner {
 
     /// すぐ下のフォルダの名前。隠しフォルダとリンクは除く
     ///
-    /// 案件の数だけ呼ぶので、ファイルごとの情報は調べない
+    /// 取引の数だけ呼ぶので、ファイルごとの情報は調べない
     /// - Returns: 手元に無いか、読めなければ `nil`。取得はしない
     fileprivate static func localFolderNames(in folder: URL) -> [String]? {
         withFetching(false) {
@@ -185,7 +185,7 @@ private struct TreeReader {
     var urls: [FolderPath: URL] = [:]
     var identifiers: [FolderPath: UInt64] = [:]
 
-    /// 段階を探す範囲に加えて、番号を付け忘れた段階の中の案件が持つ書類までを見る
+    /// 段階を探す範囲に加えて、番号を付け忘れた段階の中の取引が持つ書類までを見る
     private static let maxDepth = Ledger.maxDepth + 2
 
     mutating func children(of folder: URL, at path: FolderPath, inStage: Bool = false) throws -> [FolderNode]
@@ -206,7 +206,7 @@ private struct TreeReader {
         if entry.kind == .file { return .file(entry.name) }
         // 対象外のものは中を使わない。まだ手元に無いものを取得しに行かない
         if ExclusionMark.isMarked(entry.name) { return .folder(entry.name) }
-        // 段階の中にあるのは案件
+        // 段階の中にあるのは取引
         if inStage { return caseNode(for: entry, at: path) }
         let isStage = Stage(folderName: entry.name) != nil
         if entry.kind == .linkedFolder {
@@ -219,7 +219,7 @@ private struct TreeReader {
         return .folder(entry.name, children)
     }
 
-    /// 案件。中は、手元にあるフォルダの名前だけを使う
+    /// 取引。中は、手元にあるフォルダの名前だけを使う
     private mutating func caseNode(for entry: FolderScanner.Entry, at path: FolderPath) -> FolderNode {
         guard entry.kind == .folder, let names = FolderScanner.localFolderNames(in: entry.url) else {
             return .unreadFolder(entry.name)

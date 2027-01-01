@@ -67,7 +67,7 @@ public enum FolderWriter {
             do {
                 // メモや書類の足りないまま残ることがないよう、組み立ててから改名 1 回で置く
                 try withTemporaryFolder(near: stage) { temporary in
-                    let new = temporary.appending(component: "案件", directoryHint: .isDirectory)
+                    let new = temporary.appending(component: "取引", directoryHint: .isDirectory)
                     try FileManager.default.createDirectory(at: new, withIntermediateDirectories: false)
                     try memo?.write(to: new.appending(component: Memo.fileName))
                     for document in documents {

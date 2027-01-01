@@ -28,7 +28,7 @@ extension LedgerStore {
         set {
             guard newValue != search.text else { return }
             let isStarting = !isSearching && CaseQuery(newValue) != nil
-            // カンバンに隠れていた前の案件が、結果の横に突然出ないようにする
+            // カンバンに隠れていた前の取引が、結果の横に突然出ないようにする
             if isStarting, !isShowingEdit { selectedCase = nil }
             search.text = newValue
             if isStarting {
@@ -72,7 +72,7 @@ extension LedgerStore {
         }
     }
 
-    /// 打ち変えて結果から外れた案件の詳細を、見つかったもののように残さない。
+    /// 打ち変えて結果から外れた取引の詳細を、見つかったもののように残さない。
     /// 内容を直して外れたときは、直した途端に閉じないように、開いたままにする
     private func closeUnfoundCase() {
         guard isSearching, let edit, !edit.hasUnsavedInput,
@@ -108,7 +108,7 @@ extension LedgerStore {
             var index = search.index
         else { return }
         for (item, memo) in memos { index.take(memo, of: item) }
-        // 読んでいる間に、無くなった案件や改名された案件の分を捨てる
+        // 読んでいる間に、無くなった取引や改名された取引の分を捨てる
         index.follow(self.ledger ?? Ledger(), renames: [])
         search.index = index
         search.hasReadMemos = true

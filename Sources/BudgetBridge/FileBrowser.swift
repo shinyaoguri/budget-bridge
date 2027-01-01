@@ -19,7 +19,7 @@ struct PreviewedFile: Equatable {
     }
 
     private var files: [CaseFile] = []
-    /// 選んでいる書類の名前。案件が動くと場所は変わるので、場所では覚えない
+    /// 選んでいる書類の名前。取引が動くと場所は変わるので、場所では覚えない
     private(set) var selection: String?
     private var fetches: [URL: Fetching] = [:]
     @ObservationIgnored private let fetch: Fetch

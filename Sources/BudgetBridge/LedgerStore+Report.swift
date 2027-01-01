@@ -32,24 +32,24 @@ extension FolderChange.Operation {
     /// 報告に載せる名前。取り消しも見分けられるように、`undoName` より細かく分ける
     var reportName: StaticString {
         switch self {
-        case .move: "案件の移動"
-        case .rename: "案件の改名"
-        case .create: "案件の作成"
-        case .uncreate: "案件の作成の取り消し"
+        case .move: "取引の移動"
+        case .rename: "取引の改名"
+        case .create: "取引の作成"
+        case .uncreate: "取引の作成の取り消し"
         case .createBudget: "予算の作成"
         case .discardBudget: "予算の作成の取り消し"
         case .exclude: "対象外にする"
         case .include: "対象に戻す"
         case .addDocument: "書類の追加"
         case .discardDocument: "書類の追加の取り消し"
-        case .merge: "案件のまとめ"
-        case .separate: "案件のまとめの取り消し"
+        case .merge: "取引のまとめ"
+        case .separate: "取引のまとめの取り消し"
         case .editBudget: "予算の変更"
         case .editKinds: "支出の種別の変更"
         case .editStartingStages: "新しい予算の段階の変更"
         case .renamePeriod: "まとまりの改名"
         case .deleteBudget: "予算の削除"
-        case .deleteCase: "案件の削除"
+        case .deleteCase: "取引の削除"
         }
     }
 }

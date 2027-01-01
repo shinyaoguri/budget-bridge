@@ -48,12 +48,12 @@ public struct BudgetEdit: Identifiable, Sendable {
             != BudgetEdit(original).flows.map { $0.stages.map(\.content) }
     }
 
-    /// 消してよい段階か。中に案件などがあれば消せない
+    /// 消してよい段階か。中に取引などがあれば消せない
     ///
     /// ここで分かるのは、読み取ったものだけ。ほかのファイルがあるかは、消す直前に確かめる。
     public func canRemove(_ stage: NewStage, in ledger: Ledger) -> Bool {
         guard let path = stage.folder?.path else { return true }
-        // 段階の中の案件は、必ずその予算のもの
+        // 段階の中の取引は、必ずその予算のもの
         let holdsCase = ledger.budgets.contains { budget in
             path.isInside(budget.path) && budget.cases.contains { $0.path.isInside(path) }
         }

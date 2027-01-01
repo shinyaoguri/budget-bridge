@@ -7,7 +7,7 @@ import Testing
 @testable import BudgetBridge
 @testable import BudgetBridgeFiles
 
-/// 開いた案件の中の書類の一覧。取得を待って止まる場合は、読み取りを差し替えて試す
+/// 開いた取引の中の書類の一覧。取得を待って止まる場合は、読み取りを差し替えて試す
 @MainActor @Suite struct CaseFilesTests {
     private static let bulb = FolderPath(["科研費A_10万円", "10_検討中", "電球_500円"])
     private static let tool = FolderPath(["科研費A_10万円", "10_検討中", "工具_800円"])
@@ -48,7 +48,7 @@ import Testing
         }
     }
 
-    @Test("開いた案件の書類を出す。読めなければ理由を残し、次に読めたら替える")
+    @Test("開いた取引の書類を出す。読めなければ理由を残し、次に読めたら替える")
     func reads() async throws {
         let isBroken = Mutex(true)
         let store = await store { folder in
@@ -89,7 +89,7 @@ import Testing
         #expect(!store.isShowingEdit)
     }
 
-    @Test("読み取りが終わるまで、同じ案件を重ねて読まない。待っている間に頼まれた分は、終わってから 1 度だけ読む")
+    @Test("読み取りが終わるまで、同じ取引を重ねて読まない。待っている間に頼まれた分は、終わってから 1 度だけ読む")
     func doesNotOverlap() async throws {
         let gate = DispatchSemaphore(value: 0)
         let reads = Mutex(0)
@@ -113,7 +113,7 @@ import Testing
         #expect(try names(store) == ["2.pdf"])
     }
 
-    @Test("待っている間に別の案件を開いたら、前の案件の書類を出さない")
+    @Test("待っている間に別の取引を開いたら、前の取引の書類を出さない")
     func openedAnother() async throws {
         let gate = DispatchSemaphore(value: 0)
         let reads = Mutex(0)
@@ -126,7 +126,7 @@ import Testing
         let first = Task { await store.readFiles() }
         try await wait { reads.withLock { $0 } == 1 }
         store.selectedCase = Self.tool
-        // 止まっている案件があっても、別の案件は読める
+        // 止まっている取引があっても、別の取引は読める
         await store.readFiles()
         #expect(try names(store) == ["工具_800円.pdf"])
         gate.signal()

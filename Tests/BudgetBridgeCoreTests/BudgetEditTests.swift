@@ -197,7 +197,7 @@ import Testing
         #expect(Self.problem(edit, in: ledger) == .tooFewStages)
     }
 
-    @Test("案件・確認が必要なもの・対象外のものがある段階は消せない", arguments: ["電球_500円", "請求書.pdf", "_写真", "_控え.pdf"])
+    @Test("取引・確認が必要なもの・対象外のものがある段階は消せない", arguments: ["電球_500円", "請求書.pdf", "_写真", "_控え.pdf"])
     func removeFilled(name: String) throws {
         let ledger = Ledger.read(
             root: .folder(
@@ -291,7 +291,7 @@ import Testing
         #expect(Self.problem(edit, in: ledger) == .tooManyStages)
     }
 
-    @Test("開いた後にほかで変わっていれば断る。案件が増えただけなら変えられる")
+    @Test("開いた後にほかで変わっていれば断る。取引が増えただけなら変えられる")
     func changedElsewhere() throws {
         let edit = try Self.edit(Self.ledger())
         #expect(Self.problem(edit, in: Self.ledger(stages: ["10_検討中", "30_発注済"])) == .changedElsewhere)

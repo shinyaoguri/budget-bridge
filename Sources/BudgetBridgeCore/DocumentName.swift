@@ -1,10 +1,10 @@
 import Foundation
 
-/// 案件に入れる書類の名前
+/// 取引に入れる書類の名前
 public enum DocumentName {
     /// 同じフォルダに入れられるよう、重なる名前には番号を付ける。順番は変えない
     ///
-    /// `メモ.txt` は案件のメモとして読まれるので、書類には使わない。
+    /// `メモ.txt` は取引のメモとして読まれるので、書類には使わない。
     ///
     /// - Parameter existing: すでにフォルダにあるものの名前
     public static func unique(_ names: [String], besides existing: [String] = []) -> [String] {

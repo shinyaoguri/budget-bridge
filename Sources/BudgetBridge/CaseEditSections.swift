@@ -1,7 +1,7 @@
 import BudgetBridgeCore
 import SwiftUI
 
-/// 案件の項目を直す欄と、できあがる名前
+/// 取引の項目を直す欄と、できあがる名前
 struct CaseEditSections: View {
     @Environment(LedgerStore.self) private var store
     @Environment(\.amounts) private var amounts
@@ -95,7 +95,7 @@ struct CaseEditSections: View {
     @ViewBuilder private var interruption: some View {
         if edit.isMissing {
             Label(
-                "編集中に、この案件が見つからなくなりました。ほかで動かされたか、まだ取得できていないのかもしれません。入力は残してあります",
+                "編集中に、この取引が見つからなくなりました。ほかで動かされたか、まだ取得できていないのかもしれません。入力は残してあります",
                 systemImage: "questionmark.folder.fill"
             )
             .foregroundStyle(.red)

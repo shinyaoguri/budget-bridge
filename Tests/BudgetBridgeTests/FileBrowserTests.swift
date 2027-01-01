@@ -100,7 +100,7 @@ import Testing
         #expect(browser.problem == nil)
     }
 
-    @Test("案件が動いても同じ名前の書類を選んだままにし、無くなったら選ばない")
+    @Test("取引が動いても同じ名前の書類を選んだままにし、無くなったら選ばない")
     func follows() {
         let browser = FileBrowser(fetch: { _ in }, isPreviewing: { false })
         browser.follow(Self.files)

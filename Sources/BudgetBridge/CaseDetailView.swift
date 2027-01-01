@@ -3,7 +3,7 @@ import BudgetBridgeCore
 import BudgetBridgeFiles
 import SwiftUI
 
-/// 選んだ案件の内容の編集と、中の書類
+/// 選んだ取引の内容の編集と、中の書類
 struct CaseDetailView: View {
     @Environment(LedgerStore.self) private var store
     let edit: CaseEdit
@@ -33,11 +33,11 @@ struct CaseDetailView: View {
             Button("Finder で開く", systemImage: "folder") { store.openFolder(of: card.id) }
                 .labelStyle(.titleAndIcon)
                 .disabled(url == nil)
-                .help("この案件のフォルダを Finder で開く")
+                .help("この取引のフォルダを Finder で開く")
             PrintCaseButton(item: card.id).labelStyle(.iconOnly).disabled(!mayHavePDF)
             Button("詳細を閉じる", systemImage: "sidebar.trailing", action: close)
         }
-        // 読み直すたびに、開いている案件の中も読み直す
+        // 読み直すたびに、開いている取引の中も読み直す
         .task(id: Reading(url: url, at: store.lastRead)) { await store.readFiles() }
         .task(id: Reading(url: url, at: store.lastRead)) { await store.readMemo() }
     }
@@ -84,7 +84,7 @@ struct CaseDetailView: View {
         ) { result in
             Task { await store.addChosenDocuments(result, to: card.id) }
         }
-        // 選んでいる間に案件が無くなると、閉じたことが届かない。開いたままとみなすと、何も開けなくなる
+        // 選んでいる間に取引が無くなると、閉じたことが届かない。開いたままとみなすと、何も開けなくなる
         .onDisappear { sheets.close(.addedDocuments) }
     }
 
@@ -111,7 +111,7 @@ private struct AddDocumentsButton: View {
         Button(action: choose) {
             VStack(spacing: 4) {
                 Label("書類を追加…", systemImage: "plus").foregroundStyle(.tint)
-                Text("クリックして選ぶか、ここにドロップすると、この案件\(keepsOriginals ? "に写しを入れます" : "へ移します")")
+                Text("クリックして選ぶか、ここにドロップすると、この取引\(keepsOriginals ? "に写しを入れます" : "へ移します")")
                     .font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
@@ -127,7 +127,7 @@ private struct AddDocumentsButton: View {
         .onHover { isHovering = $0 }
         .help(
             keepsOriginals
-                ? "選んだ書類の写しを、この案件に入れます。元の書類は変わりません"
-                : "選んだ書類を、この案件へ移します。元の場所からは無くなり、⌘Z で戻せます")
+                ? "選んだ書類の写しを、この取引に入れます。元の書類は変わりません"
+                : "選んだ書類を、この取引へ移します。元の場所からは無くなり、⌘Z で戻せます")
     }
 }

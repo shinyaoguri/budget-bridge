@@ -4,7 +4,7 @@ import BudgetBridgeFiles
 @preconcurrency import QuickLookUI
 import SwiftUI
 
-/// 開いている案件の中の書類。Finder のように、選んでスペースキーを押すと中身を見られる
+/// 開いている取引の中の書類。Finder のように、選んでスペースキーを押すと中身を見られる
 struct CaseFileList: View {
     @Environment(\.amounts) private var amounts
     let files: [CaseFile]

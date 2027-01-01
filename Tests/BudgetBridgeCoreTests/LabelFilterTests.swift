@@ -31,14 +31,14 @@ import Testing
         Set(budgets.flatMap(\.cases).map(\.name).filter(filter.matches).map(\.title))
     }
 
-    @Test("何も選んでいなければ、ラベルの無い案件も出す")
+    @Test("何も選んでいなければ、ラベルの無い取引も出す")
     func empty() {
         #expect(titles(filter()) == ["電球", "工具", "本棚", "机"])
         // 2 回選ぶと外れる
         #expect(filter("展示", "展示").isEmpty)
     }
 
-    @Test("選んだラベルがすべて付いた案件だけにする。名前の一部が同じラベルは別のもの")
+    @Test("選んだラベルがすべて付いた取引だけにする。名前の一部が同じラベルは別のもの")
     func matchesAll() {
         #expect(titles(filter("カード")) == ["電球", "工具"])
         #expect(titles(filter("展示")) == ["電球"])
@@ -46,7 +46,7 @@ import Testing
         #expect(titles(filter("カード", "展示会")).isEmpty)
     }
 
-    @Test("選べるのは、加えても案件が残るラベルだけ。選んであるものは、0 件でも外せるように残す")
+    @Test("選べるのは、加えても取引が残るラベルだけ。選んであるものは、0 件でも外せるように残す")
     func choices() throws {
         let budget = try #require(budgets.first)
         func choices(_ filter: LabelFilter) -> [String: Int] {

@@ -29,7 +29,7 @@ import Testing
     }
 
     /// 金額や日付と読まれると、人が確かめていない値が残額に入りうる
-    @Test func 案件の名前を件名だけの名前として読む() throws {
+    @Test func 取引の名前を件名だけの名前として読む() throws {
         let samples: [Title] = try samples("titles.json")
         // 同じ名前があると、後ろに番号が付く
         for name in samples.flatMap({ [$0.title, "\($0.title) 2"] }) {

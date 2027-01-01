@@ -4,7 +4,7 @@ import Testing
 
 @testable import BudgetBridge
 
-/// 案件のフォルダを Finder で開く。テストでは Finder を呼ばない
+/// 取引のフォルダを Finder で開く。テストでは Finder を呼ばない
 @MainActor @Suite final class OpenFolderTests {
     private let root: URL
     private static let bulb = FolderPath(["科研費A_10万円", "10_検討中", "電球_500円"])
@@ -26,7 +26,7 @@ import Testing
         return store
     }
 
-    @Test("段階のフォルダではなく、案件のフォルダそのものを開く")
+    @Test("段階のフォルダではなく、取引のフォルダそのものを開く")
     func opensCaseFolder() async throws {
         let store = try await open()
         var opened: [String] = []
@@ -45,15 +45,15 @@ import Testing
         #expect(store.problem?.contains("「電球_500円」を Finder で開けません") == true)
     }
 
-    @Test("場所の分からない案件は、何も開かずに理由を出す")
+    @Test("場所の分からない取引は、何も開かずに理由を出す")
     func unknownCase() async throws {
         let store = try await open()
         var opened = 0
-        store.openFolder(of: FolderPath(["科研費A_10万円", "10_検討中", "無い案件"])) { _ in
+        store.openFolder(of: FolderPath(["科研費A_10万円", "10_検討中", "無い取引"])) { _ in
             opened += 1
             return true
         }
         #expect(opened == 0)
-        #expect(store.problem?.contains("「無い案件」") == true)
+        #expect(store.problem?.contains("「無い取引」") == true)
     }
 }

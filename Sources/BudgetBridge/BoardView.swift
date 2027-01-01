@@ -7,11 +7,11 @@ struct BoardView: View {
     @Environment(LedgerStore.self) private var store
     let board: Board
     @Binding var selectedCase: FolderPath?
-    /// この列に新しい案件を作る
+    /// この列に新しい取引を作る
     let create: (StageName) -> Void
-    /// 書類を入れた新しい案件を、この列に作る
+    /// 書類を入れた新しい取引を、この列に作る
     let importDocuments: ([URL], StageName) -> Void
-    /// 案件を、別の案件のカードに重ねて落とした。扱わなければ `false` を返し、その列へ移す
+    /// 取引を、別の取引のカードに重ねて落とした。扱わなければ `false` を返し、その列へ移す
     let dropOnCard: ([FolderPath], LocatedCase) -> Bool
 
     var body: some View {
@@ -51,7 +51,7 @@ struct BoardView: View {
         Task { await store.move(items, to: column.id) }
     }
 
-    /// 詳細を開いている案件。この画面にカードが見えていなければ `nil`
+    /// 詳細を開いている取引。この画面にカードが見えていなければ `nil`
     private var shownCase: FolderPath? {
         board.columns.contains { !isFolded($0) && $0.cards.contains { $0.id == selectedCase } }
             ? selectedCase : nil
@@ -122,7 +122,7 @@ private struct FoldedColumn: View {
     }
 }
 
-/// 列の案件の合計と、足していない件数
+/// 列の取引の合計と、足していない件数
 private struct SubtotalView: View {
     @Environment(\.amounts) private var amounts
     let subtotal: CaseTotal
@@ -133,7 +133,7 @@ private struct SubtotalView: View {
             Text(subtotal.text(amounts)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
             if let note = subtotal.uncountedNote {
                 Text(note).font(.caption).foregroundStyle(.orange)
-                    .help("金額が無いか、確認が必要な案件は、小計に足していません")
+                    .help("金額が無いか、確認が必要な取引は、小計に足していません")
             }
         }
         .lineLimit(1).minimumScaleFactor(0.8)
@@ -147,9 +147,9 @@ private struct ColumnView: View {
     @Environment(\.amounts) private var amounts
     let column: Board.Column
     @Binding var selectedCase: FolderPath?
-    /// 詳細を開いていて、カードも見えている案件
+    /// 詳細を開いていて、カードも見えている取引
     let shownCase: FolderPath?
-    /// 案件をこの列へ移す
+    /// 取引をこの列へ移す
     let move: ([FolderPath]) -> Void
     let dropOnCard: ([FolderPath], LocatedCase) -> Bool
     let create: () -> Void
@@ -182,8 +182,8 @@ private struct ColumnView: View {
             Text("\(column.cards.count)").foregroundStyle(.secondary).monospacedDigit()
             Spacer()
             Group {
-                Button("\(column.name)に新しい案件を作る", systemImage: "plus", action: create)
-                    .help("この段階に新しい案件を作る")
+                Button("\(column.name)に新しい取引を作る", systemImage: "plus", action: create)
+                    .help("この段階に新しい取引を作る")
                 Button("\(column.name)を畳む", systemImage: "chevron.left", action: fold)
                     .help("この列を畳む")
             }
@@ -203,7 +203,7 @@ private struct ColumnView: View {
             named: store.selection.items.contains(card.id) ? "選択から外す" : "選択に加える"
         ) { store.selection.toggle(card.id, opened: shownCase) }
         .draggable(CaseReference(dragged(with: card))) {
-            // 表示のたびに作られるので、すべての案件から数え直さない
+            // 表示のたびに作られるので、すべての取引から数え直さない
             DragPreview(card: card, count: isPicked(card) ? store.selection.items.count : 1)
                 // ドラッグ中の絵は別の所で描かれるので、今の設定を渡す
                 .environment(\.amounts, amounts)

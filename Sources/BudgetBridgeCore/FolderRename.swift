@@ -46,7 +46,7 @@ extension [FolderRename] {
 }
 
 extension Ledger {
-    /// 改名した後のフォルダが、これらの予算としてそのまま読まれるか。中の案件は見ない
+    /// 改名した後のフォルダが、これらの予算としてそのまま読まれるか。中の取引は見ない
     ///
     /// - Parameter rootName: ルートの名前。金額が付いていると、中の予算の読まれ方が変わる
     static func reads(_ budgets: [Budget], rootName: String) -> Bool {

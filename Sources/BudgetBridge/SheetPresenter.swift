@@ -31,9 +31,9 @@ enum OpenSheet: Identifiable {
     /// ファイルの選択画面
     enum FilePicker {
         case root
-        /// 新しい案件に入れる書類
+        /// 新しい取引に入れる書類
         case documents
-        /// 開いている案件に足す書類
+        /// 開いている取引に足す書類
         case addedDocuments
     }
 
@@ -42,9 +42,9 @@ enum OpenSheet: Identifiable {
     private(set) var filePicker: FilePicker?
     /// ゴミ箱へ移すかを確かめている予算。閉じるときは `nil` にする
     private(set) var budgetToDelete: Budget?
-    /// ゴミ箱へ移すかを確かめている案件。閉じるときは `nil` にする
+    /// ゴミ箱へ移すかを確かめている取引。閉じるときは `nil` にする
     private(set) var caseToDelete: LocatedCase?
-    /// 別の案件に重ねて落とした案件。まとめるかを確かめている。閉じるときは `nil` にする
+    /// 別の取引に重ねて落とした取引。まとめるかを確かめている。閉じるときは `nil` にする
     private(set) var overlap: CaseOverlap?
     /// 印刷画面か、その前の確認を出しているか
     private(set) var isPrinting = false
@@ -73,7 +73,7 @@ enum OpenSheet: Identifiable {
                 new: NewCase(in: ledger, budget: budget ?? store.budgetSelection?.budget, column: column)))
     }
 
-    /// 書類を見ながら新しい案件を作る画面を開く。ほかの入力の途中なら、何もしない
+    /// 書類を見ながら新しい取引を作る画面を開く。ほかの入力の途中なら、何もしない
     ///
     /// - Parameter budget: `nil` なら、左で選んでいる予算
     func importDocuments(_ urls: [URL], to budget: FolderPath? = nil, column: StageName? = nil) {
@@ -88,7 +88,7 @@ enum OpenSheet: Identifiable {
                     urls, read: { try ReceivedFiles.read($0, keepsOriginal: keepsOriginal) })))
     }
 
-    /// 案件をまとめる先を選ぶ画面を開く
+    /// 取引をまとめる先を選ぶ画面を開く
     func merge(_ card: LocatedCase) {
         guard canOpen, let ledger = store.ledger else { return }
         sheet = .mergeCase(CaseMerge(card, in: ledger))
@@ -138,7 +138,7 @@ enum OpenSheet: Identifiable {
         caseToDelete = nil
     }
 
-    /// 案件を別の案件に重ねて落とした。1 件だけなら、まとめるかを確かめる
+    /// 取引を別の取引に重ねて落とした。1 件だけなら、まとめるかを確かめる
     ///
     /// - Returns: 扱ったか。いくつかをまとめて落としたときは、列へ移すつもりとみなして扱わない
     func drop(_ items: [FolderPath], on target: LocatedCase) -> Bool {
@@ -152,7 +152,7 @@ enum OpenSheet: Identifiable {
 
     func closeOverlap() { overlap = nil }
 
-    /// 案件の中の PDF を集めて、1 つの印刷画面を出す。入らないものがあれば、先に確かめる
+    /// 取引の中の PDF を集めて、1 つの印刷画面を出す。入らないものがあれば、先に確かめる
     ///
     /// - Parameters:
     ///   - confirm: 残りだけを印刷してよいか

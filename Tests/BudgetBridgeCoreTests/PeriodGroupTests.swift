@@ -74,7 +74,7 @@ import Testing
         #expect(group.needsAttention)
     }
 
-    @Test("金額の無い予算は、案件の金額も足さずに、数だけを知らせる")
+    @Test("金額の無い予算は、取引の金額も足さずに、数だけを知らせる")
     func budgetsWithoutAmount() throws {
         let group = try Self.group(
             Self.budget("科研費A_1000円", "電球_300円"), Self.budget("科研費B", "椅子_600円"))
@@ -87,7 +87,7 @@ import Testing
         #expect(onlyWithout.budgetsWithoutAmount == 1)
     }
 
-    @Test("数えられない案件が 1 つでもあれば、合計も不完全にする")
+    @Test("数えられない取引が 1 つでもあれば、合計も不完全にする")
     func incompleteTotal() throws {
         let group = try Self.group(
             Self.budget("科研費A_1000円", "電球", "机"), Self.budget("科研費B_500円", "椅子"),

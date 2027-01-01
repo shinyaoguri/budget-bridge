@@ -75,7 +75,7 @@ import Testing
         #expect(ledger.balance(of: budget)?.remaining == 749_000)
     }
 
-    @Test("円が決まらない案件があると、残額は不完全になる", arguments: ["Acme 電球", "Acme 電球_$120", "Acme 電球_12800"])
+    @Test("円が決まらない取引があると、残額は不完全になる", arguments: ["Acme 電球", "Acme 電球_$120", "Acme 電球_12800"])
     func missingYen(name: String) throws {
         let ledger = Ledger.read(root: budget([.folder("20_発注済", [.folder(name)]), .folder("80_完了")]))
         let balance = try #require(ledger.balance(of: ledger.budgets[0]))
@@ -83,7 +83,7 @@ import Testing
         #expect(balance.uncounted == [path("2026年度", "科研費A_10万円", "20_発注済", name)])
     }
 
-    @Test("複製らしい案件は数えず、知らせる")
+    @Test("複製らしい取引は数えず、知らせる")
     func copiedCase() throws {
         let ledger = Ledger.read(
             root: budget([
@@ -148,7 +148,7 @@ import Testing
         #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == true)
     }
 
-    @Test("無い段階へ案件を移して段階と読まれても、中の書類から気付ける")
+    @Test("無い段階へ取引を移して段階と読まれても、中の書類から気付ける")
     func caseReadAsStage() {
         let ledger = Ledger.read(
             root: budget([
@@ -159,7 +159,7 @@ import Testing
     }
 
     @Test(
-        "案件の中の、別の案件らしいフォルダを知らせ、残額を不完全にする。日付だけのフォルダや対象外では知らせない",
+        "取引の中の、別の取引らしいフォルダを知らせ、残額を不完全にする。日付だけのフォルダや対象外では知らせない",
         arguments: [
             ("電球_500円", true), ("机_900円", true), ("机_$120", true), ("机_900円_100円", true),
             ("控え", false), ("2026-12-22 納品", false), ("10_見積", false), ("_机_900円", false), ("_控え", false),
@@ -178,7 +178,7 @@ import Testing
         #expect(balance.isIncomplete == isReported)
     }
 
-    @Test("金額の無い案件も、大文字と小文字だけが違う同じ名前の案件に入れば知らせる")
+    @Test("金額の無い取引も、大文字と小文字だけが違う同じ名前の取引に入れば知らせる")
     func sameNameInsideCase() {
         let ledger = Ledger.read(
             root: budget([.folder("20_(検討中)", [.folder("Cable", [.folder("cable")])]), .folder("80_完了")]))
@@ -255,7 +255,7 @@ import Testing
         #expect(single.budgets.isEmpty)
     }
 
-    @Test("同じまとまりの同名の案件だけを重複として知らせる")
+    @Test("同じまとまりの同名の取引だけを重複として知らせる")
     func duplicates() {
         let stages: [FolderNode] = [
             .folder("10_検討中", [.folder("2026-12-22_Acme 電球_500円")]),
@@ -273,7 +273,7 @@ import Testing
         #expect(reviews.allSatisfy { $0.path.components.first == "2026年度" })
     }
 
-    @Test("大文字と小文字だけが違う案件も、作るときと同じように重複とみなす")
+    @Test("大文字と小文字だけが違う取引も、作るときと同じように重複とみなす")
     func duplicatesIgnoringCase() {
         let root = FolderNode.folder(
             "研究費",
@@ -304,7 +304,7 @@ import Testing
     }
 
     @Test(
-        "書類らしい名前のものが入ったフォルダは、段階に入っていない案件として知らせる",
+        "書類らしい名前のものが入ったフォルダは、段階に入っていない取引として知らせる",
         arguments: [
             "packingslip.pdf", "Packing Slip.pdf", "quotation.pdf", "Estimate 0001.pdf", "Delivery Note.pdf",
             "請　求　書.pdf", "領収証.pdf", "請求.pdf", "見積依頼.pdf", "納品.pdf",
@@ -317,7 +317,7 @@ import Testing
         #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == true)
     }
 
-    @Test("書類らしい名前のフォルダが並んでいても、中の流れの案件を数え続ける", arguments: ["quotation.pdf", "一覧.txt", "invoice.pdf"])
+    @Test("書類らしい名前のフォルダが並んでいても、中の流れの取引を数え続ける", arguments: ["quotation.pdf", "一覧.txt", "invoice.pdf"])
     func flowBesideDocuments(name: String) {
         // まとまりがあると、階層が深すぎて、もともと流れを探さない
         let budget = FolderNode.folder(
@@ -348,7 +348,7 @@ import Testing
         #expect(ledger.balance(of: ledger.budgets[0])?.isIncomplete == true)
     }
 
-    @Test("番号を付け忘れた段階の案件は、中に番号の付いたフォルダが並んでいても、流れとみなさない")
+    @Test("番号を付け忘れた段階の取引は、中に番号の付いたフォルダが並んでいても、流れとみなさない")
     func numberedFoldersInCase() {
         let folders: [FolderNode] = [.folder("10_見積", [.folder("机_900円")]), .folder("20_写真")]
         let budget = FolderNode.folder(
@@ -375,7 +375,7 @@ import Testing
         #expect(ledger.reviews.isEmpty)
     }
 
-    @Test("先頭に _ の付いたものは、案件にも確認にも出さず、対象外として残す")
+    @Test("先頭に _ の付いたものは、取引にも確認にも出さず、対象外として残す")
     func excluded() {
         let root = budget([
             .folder(

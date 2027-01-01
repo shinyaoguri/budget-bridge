@@ -29,7 +29,7 @@ struct ProblemReportView: View {
                 .frame(maxHeight: 220)
                 .fixedSize(horizontal: false, vertical: true)
                 .background(Look.well, in: .rect(cornerRadius: Look.controlRadius))
-                Text("これがすべてです。予算や案件の名前、金額、フォルダの場所、メモは入っていません。")
+                Text("これがすべてです。予算や取引の名前、金額、フォルダの場所、メモは入っていません。")
                     .font(.callout).foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 8) {

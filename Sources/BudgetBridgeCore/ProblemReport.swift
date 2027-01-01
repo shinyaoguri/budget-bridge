@@ -70,10 +70,10 @@ public struct ProblemReport: Hashable, Sendable {
         if let ledger {
             let cases = ledger.budgets.map(\.cases.count).reduce(0, +)
             lines.append(
-                "予算 \(ledger.budgets.count) / 案件 \(cases) / 確認が必要 \(ledger.reviews.count) / 未取得 \(ledger.unread.count)"
+                "予算 \(ledger.budgets.count) / 取引 \(cases) / 確認が必要 \(ledger.reviews.count) / 未取得 \(ledger.unread.count)"
             )
         } else {
-            lines.append("予算と案件: 読めていない")
+            lines.append("予算と取引: 読めていない")
         }
         lines.append("最近の失敗 (新しい順):" + (failures.isEmpty ? " なし" : ""))
         lines += failures.prefix(Self.failureLimit).map { "- \($0.text)" }

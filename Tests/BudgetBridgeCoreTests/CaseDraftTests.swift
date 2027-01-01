@@ -344,7 +344,7 @@ import Testing
         #expect(draft.day == (try expected.map { try day($0) }))
     }
 
-    @Test("名前を決められない案件で種別を選んだら、入力に残して「保存」に任せる", arguments: ["電球_500円_600円"])
+    @Test("名前を決められない取引で種別を選んだら、入力に残して「保存」に任せる", arguments: ["電球_500円_600円"])
     func choosesKindWithoutName(folderName: String) throws {
         var edit = CaseEdit(card: try card(folderName))
         #expect(edit.chooseKind("旅費", in: .standard) == nil)

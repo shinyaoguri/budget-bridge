@@ -131,7 +131,7 @@ struct FolderMeaning: Decodable, Equatable {
 }
 
 extension FolderMeaning.Budget {
-    /// 案件と段階から、残額を計算し直す
+    /// 取引と段階から、残額を計算し直す
     mutating func recount() {
         guard let amount else {
             balance = nil
@@ -154,7 +154,7 @@ extension FolderMeaning.Budget {
 }
 
 extension FolderMeaning {
-    /// 案件や段階を変えた後の意味
+    /// 取引や段階を変えた後の意味
     var recounted: FolderMeaning {
         var result = self
         for index in result.budgets.indices { result.budgets[index].recount() }
