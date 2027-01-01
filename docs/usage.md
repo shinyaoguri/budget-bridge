@@ -20,37 +20,9 @@
 - すでに `AGENTS.md` があれば、変えません。自分の決まりを書き足しても構いません
 - 前から使っているフォルダには、次に予算を作るときに置きます
 
-### スマホの Claude・ChatGPT・Muse から取引を作る (試作)
+### スマホの AI から取引を作る (試作)
 
-予算のフォルダを Google Drive に置いているなら、Claude・ChatGPT・Meta の Muse に「この領収書を科研費Aに入れて」と頼んで、取引を作れます。Mac を開いていなくても使えます。使いたい人だけが、自分の AI のアカウントに設定します ([ADR 0265](decisions/0265-skill-for-phone.md))。
-
-Claude では、チャットと Duet で使えます。
-
-1. パソコンのブラウザーで [claude.ai](https://claude.ai/customize/plugins) を開き、「Customize」→「Plugins」→「Add」→「Add marketplace」に `shinyaoguri/budget-bridge` と入れる
-2. 出てきた「BudgetBridge」を追加する。「Sync automatically」があれば、オンにする。直したものが自動で届く。すぐに新しくしたいときは「Check for updates」を押す
-3. Claude の設定で、Google Drive の連携と「コード実行とファイル作成」をオンにする
-
-ChatGPT では、Plus か Pro のプランが要ります。
-
-1. パソコンの ChatGPT のアプリで「Plugins」→「Add」→「Add a marketplace」に `shinyaoguri/budget-bridge` と入れ、「BudgetBridge」を追加する
-2. 同じ画面で Google Drive もつなぐ
-3. 「BudgetBridge のスキルで」と添えて頼む。PDF を添えると、取引に一緒に入る
-
-Muse には、スキルを登録する公式の方法がまだありません。Google Drive をつなぎ、新しい会話の始めに次の文を送ります。毎回最新のものを読むので、更新は要りません。最後の行は頼みたいことに直し、書類があれば添えます。
-
-```text
-次の 2 つのファイルを取得し、要約ではなく全文を読んで、SKILL.md の手順どおりに進めてください。case.py は書き直さず、そのまま実行してください。取得か実行ができなければ、何も作らずに教えてください。
-https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-bridge/skills/budget-bridge/SKILL.md
-https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-bridge/skills/budget-bridge/scripts/case.py
-
-頼みたいこと: <科研費Aの発注済に、今日買った電球 500 円を入れて>
-```
-
-作る前に、場所・名前・残額の変わり方・メモを見せて、作ってよいかを聞きます。できるのは新しく作ることだけです。すでにある取引の移動・改名・削除と、予算の変更は、アプリか Finder で行います。残額もアプリで見てください。
-
-- フォルダの名前 (予算と取引の名前と金額) と、渡した書類は、使っている AI のサービスへ送られます。開発者には届きません。名前の重複を調べるため、同じまとまり (年度など) にあるほかの予算の、フォルダの名前も含みます
-- 途中で止まると、`_作成中` で始まるフォルダが残ることがあります。残額には入りません。もう一度頼むと続きから行い、要らなければ消して構いません
-- AI や Google Drive の側が変わると、使えなくなることがあります。そのときも、アプリはそのまま使えます
+予算のフォルダを Google Drive に置いているなら、Claude・ChatGPT・Meta の Muse に「この請求書を、科研費Aの発注済に入れて」と頼んで、取引を作れます。追加の方法、頼み方、AI に渡るものは、[スマホの AI から取引を作る](ai.md)にあります。
 
 ## ほかの方法から引っ越す
 

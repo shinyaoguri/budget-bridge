@@ -26,6 +26,7 @@
       <li><a href="#idea">考え方</a></li>
       <li><a href="#features">できること</a></li>
       <li><a href="#start">始め方</a></li>
+      <li><a href="#ai">スマホの AI</a></li>
       <li><a href="#faq">質問</a></li>
     </ul>
   </nav>
@@ -150,7 +151,7 @@
       <div class="cloud"><b>いつものクラウド</b><span>Google ドライブ、OneDrive、iCloud Drive など</span></div>
       <div><b>自宅の Mac</b><span>カードも「受取済」に移っている</span></div>
     </div>
-    <p>BudgetBridge のためのアカウントも、サーバーもありません。Windows の PC やスマートフォンからも、そのクラウドのフォルダとして書類を開けます。</p>
+    <p>BudgetBridge のためのアカウントも、サーバーもありません。Windows の PC やスマートフォンからも、そのクラウドのフォルダとして書類を開けます。Google ドライブなら、<a href="#ai">スマホの AI に頼んで</a>取引を作ることもできます。</p>
 
     <div class="leave">
       <h3>やめても、<wbr>フォルダが残る</h3>
@@ -234,12 +235,62 @@
   </div>
 </section>
 
+<section class="ai" id="ai">
+  <div class="wrap">
+    <h2>外出先では、<wbr>スマホの AI に頼む</h2>
+    <p>外出先で請求書を受け取ったら、いつもの AI に「科研費Aの発注済に入れて」と頼めます。作る内容を見せて確かめてから、決まった名前のフォルダを Google ドライブに作り、書類を入れます。Mac を開くと、カードが並んでいます。</p>
+    <p>まだ試作です。使いたい人だけが、自分の AI に設定します。予算のフォルダを Google ドライブに置き、その Google アカウントを AI につないでおきます。</p>
+    <div class="ways">
+      <div>
+        <h3>Claude <small>Duet も</small></h3>
+        <p class="plan">Duet は Pro 以上の有料プラン</p>
+        <ol>
+          <li>パソコンで Claude の<a href="https://claude.ai/customize/plugins">プラグインの画面</a>を開き、「Add」から「Add marketplace」を選ぶ</li>
+          <li>次の名前を入れ、出てきた BudgetBridge を追加する<code class="copy">shinyaoguri/budget-bridge</code></li>
+          <li>設定で Google Drive をつなぎ、「Code execution and file creation」をオンにする</li>
+        </ol>
+        <p>スマホでは、書類を添えて頼みます。</p>
+        <p class="copy">この請求書を、科研費Aの発注済に入れて</p>
+      </div>
+      <div>
+        <h3>ChatGPT <small>dot も</small></h3>
+        <p class="plan">dot は Plus 以上のプラン</p>
+        <ol>
+          <li>パソコンの ChatGPT の<b>アプリ</b>で「Plugins」を開き、「Add」から「Add a marketplace」を選ぶ</li>
+          <li>次の名前を入れ、出てきた BudgetBridge を追加する<code class="copy">shinyaoguri/budget-bridge</code></li>
+          <li>同じ「Plugins」で、Google Drive もつなぐ</li>
+        </ol>
+        <p>スマホでは、スキルの名前と書類を添えて頼みます。</p>
+        <p class="copy">BudgetBridge のスキルで、この請求書を、科研費Aの発注済に入れて</p>
+      </div>
+      <div>
+        <h3>Muse</h3>
+        <p class="plan">無料でも使える (量に上限あり)</p>
+        <ol>
+          <li>「Settings」の「Connectors」で、Google Drive をつなぐ</li>
+          <li>新しい会話の始めに、次の文を送る。最後の行は、頼みたいことに直す</li>
+        </ol>
+        <p class="copy long">次の 2 つのファイルを取得し、要約ではなく全文を読んで、SKILL.md の手順どおりに進めてください。case.py は書き直さず、そのまま実行してください。取得か実行ができなければ、何も作らずに教えてください。
+https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-bridge/skills/budget-bridge/SKILL.md
+https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-bridge/skills/budget-bridge/scripts/case.py
+
+頼みたいこと: 科研費Aの発注済に、今日買った電球 500 円を入れて</p>
+      </div>
+    </div>
+    <p class="hint">枠の中は、クリックすると全体が選ばれます。スマホでは長押しします。ボタンでコピーしたいときや、うまくいかないときは、<a href="https://github.com/shinyaoguri/budget-bridge/blob/main/docs/ai.md">くわしい手順</a>を見てください。画面の言葉は、AI の側の更新で変わることがあります。</p>
+    <dl>
+      <div><dt>AI に渡るもの</dt><dd>頼んだ AI のサービスに、渡した書類と、フォルダの名前が渡ります。名前が重ならないかを調べるため、<strong>同じ年度にあるほかの予算の、予算名・段階・取引の件名と金額も含みます</strong>。BudgetBridge の開発者には届きません。つながなければ、AI には何も渡りません。</dd></div>
+      <div><dt>できないこと</dt><dd>できるのは、新しい取引を作ることだけです。残額は答えません。作った後の移動や削除も、予算の変更もしません。Mac のアプリか Finder で行います。</dd></div>
+    </dl>
+  </div>
+</section>
+
 <section class="faq" id="faq">
   <div class="wrap">
     <h2>使う前に気になること</h2>
     <dl>
       <div><dt>大学の会計システムの代わりになりますか</dt><dd>なりません。申請や支払いは、これまでどおり大学のシステムで行います。BudgetBridge は、手もとの書類と、どこまで進んだか、あといくら使えるかを管理するためのものです。</dd></div>
-      <div><dt>書類や金額は、外へ送られますか</dt><dd>BudgetBridge は送りません。書類の読み取りも、件名を作る AI も、すべて Mac の中で動きます。開発者がデータを集めることもありません。クラウドの中のフォルダを選んだときは、そのサービスがフォルダを同期します。インターネットへつなぐのは、新しい版を GitHub で確かめてダウンロードするときだけです。不具合を報告するときは、名前や金額の入らない診断情報を、中身を確かめてから GitHub に渡せます。</dd></div>
+      <div><dt>書類や金額は、外へ送られますか</dt><dd>BudgetBridge は送りません。書類の読み取りも、件名を作る AI も、すべて Mac の中で動きます。開発者がデータを集めることもありません。<a href="#ai">スマホの AI</a> を自分でつないだときだけ、フォルダの名前と渡した書類が、その AI のサービスに渡ります。クラウドの中のフォルダを選んだときは、そのサービスがフォルダを同期します。インターネットへつなぐのは、新しい版を GitHub で確かめてダウンロードするときだけです。不具合を報告するときは、名前や金額の入らない診断情報を、中身を確かめてから GitHub に渡せます。</dd></div>
       <div><dt>大事な書類が消えませんか</dt><dd>同じ名前のものがあれば、上書きせずに知らせます。フォルダに入れた書類の元はゴミ箱に残ります。設定で、元の場所に残すこともできます。予算や取引を削除したときも、中身ごとゴミ箱へ移すだけです。ただし削除は ⌘Z では戻せないので、Finder でゴミ箱から戻します。</dd></div>
       <div><dt>読み取りは正確ですか</dt><dd>間違えることがあります。だから、読み取った値は入力欄に入れるところまでにし、書類と見比べてから作るようにしています。件名の案は、Apple Intelligence を使えない Mac では出ないので、自分で入れます。</dd></div>
       <div><dt>2 台以上の Mac で使えますか</dt><dd>使えます。Google ドライブや OneDrive など、クラウドの中のフォルダを両方の Mac で選びます。2 台で同じ買い物を同時に変えたときは、どちらが残るかをそのサービスの同期が決めます。</dd></div>
@@ -258,6 +309,7 @@
     <p class="brand"><img src="images/icon.png" alt="" width="36" height="36" loading="lazy">BudgetBridge</p>
     <ul>
       <li><a href="https://github.com/shinyaoguri/budget-bridge/blob/main/docs/usage.md">使い方</a></li>
+      <li><a href="https://github.com/shinyaoguri/budget-bridge/blob/main/docs/ai.md">スマホの AI の使い方</a></li>
       <li><a href="https://github.com/shinyaoguri/budget-bridge/blob/main/docs/folder-format.md">フォルダの規則</a></li>
       <li><a href="https://github.com/shinyaoguri/budget-bridge/releases">これまでの版</a></li>
       <li><a href="https://github.com/shinyaoguri/budget-bridge/issues">不具合と要望</a></li>

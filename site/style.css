@@ -193,6 +193,26 @@ h3 { font-size: 18px; line-height: 1.5; margin-top: 6px; }
 .start li p { font-size: 16px; margin-top: 6px; }
 code { font: .92em ui-monospace, Menlo, monospace; }
 
+/* スマホの AI。追加のしかたを並べて見比べる */
+.ai { padding-top: clamp(56px, 8vw, 104px); }
+.ai .wrap > p { max-width: 42em; margin-top: 18px; color: var(--soft); }
+.ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px clamp(24px, 3vw, 44px); margin-top: 36px; }
+.ways > div { border-top: 2px solid var(--teal); padding-top: 14px; font-size: 16px; }
+.ways h3 { margin: 0; font-size: 22px; }
+.ways small { margin-left: 4px; font-size: 15px; font-weight: 400; color: var(--soft); }
+.plan { font-size: 15px; color: var(--soft); }
+.ways ol { margin-top: 14px; padding-left: 1.5em; list-style: decimal; }
+.ways li + li { margin-top: 8px; }
+.ways ol + p { margin-top: 14px; }
+/* 送る文。スクリプトを使わず、1 回の操作で全体を選べるようにする */
+.copy { display: block; margin-top: 8px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: light-dark(#f2f7f6, #1a2321); color: var(--ink); font-size: 15px; line-height: 1.7; -webkit-user-select: all; user-select: all; }
+.long { white-space: pre-wrap; word-break: normal; font-size: 14px; }
+.ai .hint { font-size: 15px; }
+.ai dl { margin-top: 32px; }
+.ai dl div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 4px clamp(28px, 5vw, 72px); padding-block: 22px; border-top: 1px solid var(--line); }
+.ai dd { font-size: 16px; color: var(--soft); }
+.ai strong { color: var(--ink); }
+
 .faq { padding-block: clamp(56px, 8vw, 104px); }
 .faq dl { margin-top: 32px; }
 .faq dl div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 4px clamp(28px, 5vw, 72px); padding-block: 22px; border-top: 1px solid var(--line); }
@@ -205,13 +225,13 @@ footer li a { display: block; padding-block: 8px; }
 
 @media (max-width: 900px) {
   .start ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .move, .how { grid-template-columns: minmax(0, 1fr); }
+  .move, .how, .ways { grid-template-columns: minmax(0, 1fr); }
   .feature, .flip { grid-template-columns: minmax(0, 1fr); }
   .flip > div { order: 0; }
 }
 @media (max-width: 600px) {
   body { font-size: 16px; }
-  .map, .start ol, .more, .faq dl div { grid-template-columns: minmax(0, 1fr); }
+  .map, .start ol, .more, .faq dl div, .ai dl div { grid-template-columns: minmax(0, 1fr); }
   .name { flex-direction: column; font-size: 24px; gap: 16px; }
   .bar { display: none; }
   /* 小さな画面では、左端の残額が読める大きさで見せる */

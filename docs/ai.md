@@ -1,0 +1,92 @@
+# スマホの AI から取引を作る (試作)
+
+Claude (Duet も)・ChatGPT (dot も)・Meta の Muse に「この請求書を、科研費Aの発注済に入れて」と頼むと、予算のフォルダに取引を作れます。Mac を開いていなくても使えます。使いたい人だけが、自分の AI に設定します。設定しなければ、アプリの動きは何も変わりません。
+
+## 始める前に
+
+- アプリで予算を作り、そのフォルダを **Google Drive** に置いておきます。OneDrive や iCloud Drive では使えません
+- 使う AI に、予算のフォルダがある Google アカウントをつなぎます
+- **フォルダの名前と渡した書類は、その AI のサービスへ送られます。** 先に「[AI に渡るもの](#ai-に渡るもの)」を読んでください
+
+| | 設定の方法 | プラン |
+|---|---|---|
+| [Claude](#claude) | プラグインを追加する | Duet は Pro 以上の[有料プラン](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet) |
+| [ChatGPT](#chatgpt) | プラグインを追加する。パソコンのアプリが要る | dot は [Plus 以上](https://learn.chatgpt.com/docs/dots) |
+| [Muse](#muse) | 追加するものは無い。頼むたびに文を送る | 無料でも使える。量に上限がある |
+
+2027 年 1 月に確かめた内容です。画面の言葉は、AI の側の更新や言語の設定で変わることがあります。
+
+## Claude
+
+1. パソコンのブラウザーで、Claude の[プラグインの画面](https://claude.ai/customize/plugins)を開く (「Customize」→「Plugins」)
+2. 「Add」→「Add marketplace」に `shinyaoguri/budget-bridge` と入れる
+3. 出てきた「BudgetBridge」を追加する。「Sync automatically」があればオンにすると、新しい版が自動で届く
+4. 設定で Google Drive をつなぎ、「Capabilities」の「Code execution and file creation」をオンにする。新しい画面では「Create and edit files」という名前になっている
+
+追加したプラグインは、同じアカウントのスマホのアプリと Duet でも使えます。次のように頼みます。
+
+```text
+この請求書を、科研費Aの発注済に入れて
+```
+
+すぐに新しい版にしたいときは、プラグインの画面で「Check for updates」を押します。
+
+## ChatGPT
+
+1. パソコンの ChatGPT のアプリで「Plugins」を開き、「Add」→「Add a marketplace」に `shinyaoguri/budget-bridge` と入れる。ブラウザーの ChatGPT からは追加できない
+2. 出てきた「BudgetBridge」を追加する
+3. 同じ「Plugins」で、Google Drive もつなぐ
+
+追加したプラグインは、同じアカウントのスマホのアプリと dot でも使えます。次のように、スキルの名前を添えて頼みます。
+
+```text
+BudgetBridge のスキルで、この請求書を、科研費Aの発注済に入れて
+```
+
+## Muse
+
+Muse には、自分でスキルを追加する公式の方法がまだありません。代わりに、手順の置き場所を書いた文を送ります。毎回いちばん新しい手順を読むので、更新は要りません。
+
+1. Muse の「Settings」→「Connectors」で、Google Drive をつなぐ
+2. 新しい会話の始めに、次の文を送る。最後の行は頼みたいことに直し、書類があれば添える
+
+```text
+次の 2 つのファイルを取得し、要約ではなく全文を読んで、SKILL.md の手順どおりに進めてください。case.py は書き直さず、そのまま実行してください。取得か実行ができなければ、何も作らずに教えてください。
+https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-bridge/skills/budget-bridge/SKILL.md
+https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-bridge/skills/budget-bridge/scripts/case.py
+
+頼みたいこと: 科研費Aの発注済に、今日買った電球 500 円を入れて
+```
+
+同じ会話で続けて頼むときは、最後の行だけで構いません。
+
+## 頼んだ後の動き
+
+場所・名前・残額の変わり方・メモを見せて、作ってよいかを聞いてきます。日付と金額を書類と見比べてから答えてください。「はい」と答えると、取引のフォルダと `メモ.txt` を作り、渡した書類を入れます。
+
+同じ名前の取引がもうあれば、作らずに知らせます。
+
+## できないこと
+
+- 残額や進み具合は答えません。アプリで見てください
+- すでにある取引の移動・改名・削除と、予算の変更はしません。アプリか Finder で行います
+
+## AI に渡るもの
+
+BudgetBridge の開発者には、何も届きません。アプリが外へ送るものも変わりません。あなたが頼んだ AI が、つないだ Google Drive を読み、次のものがその AI のサービスに渡ります。
+
+- 渡した書類と、話した内容
+- 頼んだ予算の、段階と取引のフォルダの名前。件名と金額が入っています
+- **同じまとまり (年度など) にある、ほかの予算のフォルダの名前。** 予算名・段階・取引の件名と金額が入っています。名前が重ならないかを調べるためです
+
+ほかの取引に入っている書類は、読まない手順にしています。ただし、Google Drive をつなぐと、AI はそのほかのファイルも読めるようになります。渡った内容の扱いは、それぞれの AI のサービスの決まりに従います。
+
+## うまくいかないとき
+
+- **「プログラムを動かせない」「取得できない」と言って止まる**: 何も作られていません。Claude なら手順 4 の設定を確かめます
+- **スキルを使わずに答える**: 「BudgetBridge のスキルで」と添えて、新しい会話で頼みます
+- **作ったはずの取引がアプリに出ない**: Google Drive の同期を 1 分ほど待ちます。出なければ、AI につないだ Google アカウントを確かめます
+- **`_作成中` で始まるフォルダが残っている**: 途中で止まったものです。残額には入りません。もう一度頼むと続きから行い、要らなければ消して構いません
+- **急に使えなくなった**: AI や Google Drive の側が変わったのかもしれません。アプリはそのまま使えます。[知らせて](https://github.com/shinyaoguri/budget-bridge/issues)もらえると助かります
+
+しくみと、この形にした理由は [ADR 0265](decisions/0265-skill-for-phone.md) にあります。
