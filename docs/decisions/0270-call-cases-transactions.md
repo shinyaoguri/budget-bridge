@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用 (2027-01-01、[#270](https://github.com/shinyaoguri/budget-bridge/issues/270))
+採用 (2027-01-01、[#270](https://github.com/shinyaoguri/budget-bridge/issues/270))。案内のページの説明を「買い物」のままにすることは、[#289](https://github.com/shinyaoguri/budget-bridge/issues/289) で改めた。初めに「物品の購入や出張」と例で書き、その後は「取引」と「手続き」を使う
 
 ## 文脈
 
