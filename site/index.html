@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BudgetBridge — 研究費の書類をフォルダで管理する Mac アプリ</title>
-<meta name="description" content="手もとの見積書・請求書・領収書を買い物ごとのフォルダに入れ、進み具合をフォルダの移動で管理する無料の Mac アプリです。データベースを使わず、残額とカンバンが見えます。">
+<meta name="description" content="手もとの見積書・請求書・領収書を、物品の購入や出張ごとのフォルダに入れ、進み具合をフォルダの移動で管理する無料の Mac アプリです。データベースを使わず、残額とカンバンが見えます。">
 <link rel="canonical" href="https://shinyaoguri.github.io/budget-bridge/">
 <link rel="icon" href="images/icon.png" type="image/png">
 <link rel="apple-touch-icon" href="images/icon.png">
@@ -33,7 +33,7 @@
 
   <div class="lead" id="top">
     <h1>研究費の請求書や領収書を、<wbr>フォルダを移して管理する。</h1>
-    <p>買い物のたびに、手もとには見積書や請求書の PDF がたまります。BudgetBridge は、それを入れたフォルダを「検討中」「発注済」「受取済」と移すだけで、どこまで進んだか、あといくら使えるかが見える Mac アプリです。データベースは使わず、やめてもフォルダが残ります。</p>
+    <p>物品の購入や出張のたびに、手もとには見積書・請求書・領収書の PDF がたまります。BudgetBridge は、それを入れたフォルダを「検討中」「発注済」「受取済」と移すだけで、どこまで進んだか、あといくら使えるかが見える Mac アプリです。データベースは使わず、やめてもフォルダが残ります。</p>
     <p class="get">
       <a class="button" href="https://github.com/shinyaoguri/budget-bridge/releases/latest/download/BudgetBridge.dmg">ダウンロード</a>
       <span>無料。macOS 26 以上の Apple シリコンの Mac で動きます。</span>
@@ -44,7 +44,7 @@
   <div class="folder">
     <picture>
       <source srcset="images/board-dark.webp" media="(prefers-color-scheme: dark)">
-      <img src="images/board-light.webp" width="2200" height="1306" alt="科研費の予算を開いた画面。上に残り 390,190 円と予算の使い方の棒、下に検討中・見積中・発注済・受取済の列が並び、買い物のカードが入っている。">
+      <img src="images/board-light.webp" width="2200" height="1306" alt="科研費の予算を開いた画面。上に残り 390,190 円と予算の使い方の棒、下に検討中・見積中・発注済・受取済の列が並び、取引のカードが入っている。">
     </picture>
   </div>
 </header>
@@ -53,8 +53,8 @@
 
 <section class="front" id="idea">
   <div class="wrap">
-    <h2>買い物が進んだら、<wbr>フォルダを移す</h2>
-    <p>申請や支払いは大学のシステムで行っても、書類は手もとに残り、「注文したか」「届いたか」は自分で覚えておくことになります。そこで、買い物 1 件をフォルダ 1 つにし、進んだら次の段階のフォルダへ移します。書類をしまう場所が、そのままやることの一覧になります。</p>
+    <h2>手続きが進んだら、<wbr>フォルダを移す</h2>
+    <p>申請や支払いは大学のシステムで行っても、書類は手もとに残り、「注文したか」「届いたか」は自分で覚えておくことになります。そこで、物品の購入や出張など、研究費を使う 1 件ごとにフォルダを 1 つ作り、手続きが進んだら次の段階のフォルダへ移します。書類をしまう場所が、そのままやることの一覧になります。</p>
 
     <div class="move">
       <fieldset>
@@ -122,7 +122,7 @@
     <h3>データベースの代わりに、フォルダがある</h3>
     <p>管理のアプリの多くは、入力した内容を自分のデータベースにしまいます。BudgetBridge は、フォルダそのものを記録にします。</p>
     <dl class="map">
-      <div><dt>買い物 1 件</dt><dd>フォルダ 1 つ。書類はその中に入れます。アプリでは「取引」と呼びます。</dd></div>
+      <div><dt>購入や出張などの 1 件</dt><dd>フォルダ 1 つ。書類はその中に入れます。アプリでは「取引」と呼びます。</dd></div>
       <div><dt>手続きの進み具合</dt><dd>どの段階のフォルダに入っているか。</dd></div>
       <div><dt>日付・件名・金額</dt><dd>フォルダの名前。書き方は、アプリが揃えます。</dd></div>
       <div><dt>残額</dt><dd>どこにも保存しません。名前の金額から、そのつど計算します。</dd></div>
@@ -137,7 +137,7 @@
     <table class="versus">
       <thead><tr><td></td><th scope="col">管理サービスに入力する</th><th scope="col">フォルダを移すだけ</th></tr></thead>
       <tbody>
-        <tr><th scope="row">手間</th><td data-head="管理サービスに入力する">書類はフォルダに、進み具合はサービスに。同じ買い物を 2 か所に書きます。</td><td data-head="フォルダを移すだけ">書類の入ったフォルダを移すだけ。書き写しはありません。</td></tr>
+        <tr><th scope="row">手間</th><td data-head="管理サービスに入力する">書類はフォルダに、進み具合はサービスに。同じ取引を 2 か所に書きます。</td><td data-head="フォルダを移すだけ">書類の入ったフォルダを移すだけ。書き写しはありません。</td></tr>
         <tr><th scope="row">費用</th><td data-head="管理サービスに入力する">使う人数や機能によって、料金がかかり続けることがあります。</td><td data-head="フォルダを移すだけ">アプリは無料です。</td></tr>
         <tr><th scope="row">預け先</th><td data-head="管理サービスに入力する">金額や購入先を、サービスの会社に預けます。</td><td data-head="フォルダを移すだけ">自分で選んだ場所に置きます。アプリは外へ送りません。</td></tr>
         <tr><th scope="row">やめるとき</th><td data-head="管理サービスに入力する">書き出して、次の道具に合わせて直します。サービスが終わるときも同じです。</td><td data-head="フォルダを移すだけ">何もしません。フォルダがそのまま残ります。</td></tr>
@@ -188,7 +188,7 @@
         <div>
           <p class="paper"><mark>Acme フィラメント 白 1kg</mark><br>送料</p>
           <h4>件名は、Mac の中の LLM が作る</h4>
-          <p>書き方が書類ごとに違う品名は、Apple Intelligence に明細を読ませ、買った物だけを挙げさせます。</p>
+          <p>書き方が書類ごとに違う品名は、Apple Intelligence に明細を読ませ、購入した品目だけを挙げさせます。</p>
         </div>
         <div>
           <p class="paper">小計 11,636円 / 消費税 1,164円<br><mark>ご請求金額 12,800円</mark></p>
@@ -201,12 +201,12 @@
     <div class="feature flip">
       <div>
         <h2>年度末までに<wbr>使い切れるかが見える</h2>
-        <p>「すべての予算」を開くと、手続きの途中の買い物が日付の古い順に並びます。止まっている手続きに気付けます。</p>
+        <p>「すべての予算」を開くと、手続きの途中の取引が日付の古い順に並びます。止まっている手続きに気付けます。</p>
         <p>予算ごとの棒には、使った額と検討中の額に、年度がどこまで過ぎたかの線を重ねます。期限が年度末と違う予算には、日付を決められます。</p>
       </div>
       <picture>
         <source srcset="images/summary-dark.webp" media="(prefers-color-scheme: dark)">
-        <img src="images/summary-light.webp" width="1600" height="1117" loading="lazy" alt="手続きの途中の買い物 14 件と、予算ごとの残りを棒で示したサマリーの画面。">
+        <img src="images/summary-light.webp" width="1600" height="1117" loading="lazy" alt="手続きの途中の取引 14 件と、予算ごとの残りを棒で示したサマリーの画面。">
       </picture>
     </div>
 
@@ -214,7 +214,7 @@
       <div><dt>種別ごとの合計を見る</dt><dd>消耗品・設備・旅費などの種別を付けると、予算ごとに、何にいくら使ったかが出ます。種別もフォルダの名前に残ります。</dd></div>
       <div><dt>すべての予算から探す</dt><dd>件名・金額・ラベルのほか、メモに書いた購入先や請求書番号でも見つかります。</dd></div>
       <div><dt>手続きに合わせて段階を作る</dt><dd>見積、発注、受取、事務への提出。段階の名前と順番は予算ごとに決められ、途中で分かれる手続きも表せます。</dd></div>
-      <div><dt>まとめて動かす・見る・印刷する</dt><dd>いくつか選んで、次の段階や別の予算へドラッグします。同じ買い物のフォルダが 2 つあれば、1 つにまとめられます。間違えたら ⌘Z で戻せます。フォルダの中の書類はスペースキーで中身を見られ、PDF は 1 回でまとめて印刷できます。</dd></div>
+      <div><dt>まとめて動かす・見る・印刷する</dt><dd>いくつか選んで、次の段階や別の予算へドラッグします。同じ取引のフォルダが 2 つあれば、1 つにまとめられます。間違えたら ⌘Z で戻せます。フォルダの中の書類はスペースキーで中身を見られ、PDF は 1 回でまとめて印刷できます。</dd></div>
     </dl>
   </div>
 </section>
@@ -297,7 +297,7 @@ https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-
       <div><dt>書類や金額は、外へ送られますか</dt><dd>BudgetBridge は送りません。書類の読み取りも、件名を作る AI も、すべて Mac の中で動きます。開発者がデータを集めることもありません。<a href="#ai">スマホの AI</a> を自分でつないだときだけ、フォルダの名前と渡した書類が、その AI のサービスに渡ります。クラウドの中のフォルダを選んだときは、そのサービスがフォルダを同期します。インターネットへつなぐのは、新しい版を GitHub で確かめてダウンロードするときだけです。不具合を報告するときは、名前や金額の入らない診断情報を、中身を確かめてから GitHub に渡せます。</dd></div>
       <div><dt>大事な書類が消えませんか</dt><dd>同じ名前のものがあれば、上書きせずに知らせます。フォルダに入れた書類の元はゴミ箱に残ります。設定で、元の場所に残すこともできます。予算や取引を削除したときも、中身ごとゴミ箱へ移すだけです。ただし削除は ⌘Z では戻せないので、Finder でゴミ箱から戻します。</dd></div>
       <div><dt>読み取りは正確ですか</dt><dd>間違えることがあります。だから、読み取った値は入力欄に入れるところまでにし、書類と見比べてから作るようにしています。件名の案は、Apple Intelligence を使えない Mac では出ないので、自分で入れます。</dd></div>
-      <div><dt>2 台以上の Mac で使えますか</dt><dd>使えます。Google ドライブや OneDrive など、クラウドの中のフォルダを両方の Mac で選びます。2 台で同じ買い物を同時に変えたときは、どちらが残るかをそのサービスの同期が決めます。</dd></div>
+      <div><dt>2 台以上の Mac で使えますか</dt><dd>使えます。Google ドライブや OneDrive など、クラウドの中のフォルダを両方の Mac で選びます。2 台で同じ取引を同時に変えたときは、どちらが残るかをそのサービスの同期が決めます。</dd></div>
       <div><dt>研究費でなくても使えますか</dt><dd>使えます。予算と段階の名前は自由です。年度は 4 月から翌年 3 月として数え、違うときは期間を決められます。</dd></div>
       <div><dt>Intel の Mac や Windows では</dt><dd>アプリは動きません。フォルダはそのまま開けるので、ほかの人が名前を読んだり、書類を取り出したりはできます。</dd></div>
       <div><dt>お金はかかりますか</dt><dd>無料です。ソースコードも MIT ライセンスで公開しています。</dd></div>
@@ -320,7 +320,7 @@ https://raw.githubusercontent.com/shinyaoguri/budget-bridge/main/plugins/budget-
       <li><a href="https://github.com/sponsors/shinyaoguri">開発を応援する</a></li>
       <li><a href="https://github.com/shinyaoguri/budget-bridge">ソースコード</a></li>
     </ul>
-    <p class="small">画面の予算と買い物は、すべて見本です。</p>
+    <p class="small">画面の予算と取引は、すべて見本です。</p>
   </div>
 </footer>
 
